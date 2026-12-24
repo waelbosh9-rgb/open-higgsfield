@@ -30,5 +30,23 @@ for (const l of LESSONS) {
     if (w.k === 'tab') { const p = M.parseTab(w.src), n = w.beats || 4; let last = 0; for (const e of [...p.events, {bar:1, t:p.beats}]) if (e.bar) { if (Math.abs(e.t - last - n) > 1e-6) fail(`${l.id} "${w.name}" bar at beat ${last} has ${e.t - last} beats`); last = e.t; } }
   } catch (e) { fail(l.id + ': ' + e.message); }
 }
+// Every language must cover every lesson, glossary word and piece of interface text.
+globalThis.LANG = {}; const src = ['app.js','school.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
+for (const m of src.matchAll(/(?<![A-Za-z])T\('((?:[^'\\]|\\.)*)'/g)) used.add(m[1]); for (const m of src.matchAll(/data-t="([^"]*)"/g)) used.add(m[1]);
+for (const m of src.matchAll(/\bg:'([A-Z][^']*)'/g)) used.add(m[1]);
+for (const re of [/const LEVELS = .*/, /const CHEER = .*/, /const WHY = .*/, /const LEN = .*/, /const SIGN = .*/, /const FORM = .*/, /const FINGER = .*/]) for (const m of src.match(re)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]);
+['Folk','Blues','Funk','Bossa','Jazz','Drums','Bass','(bend up)','(hammer on)','(pull off)','(slide)','(vibrato)'].forEach(x => used.add(x));
+LESSONS.forEach(l => l.w.forEach(w => { if (w.name) used.add(w.name); if (w.label) used.add(w.label); })); Object.values(Jam.JAMS).forEach(j => [j.n, j.g, j.tip].forEach(x => used.add(x)));
+Object.values(M.SCALES).forEach(s => { used.add(s.n); used.add(s.use); }); Object.values(M.QUALITIES).forEach(q => used.add(q.n));
+const slots = s => (s.match(/\{\w+\}/g) || []).sort().join();
+for (const code of ['ar','fr']) {
+  vm.runInThisContext(fs.readFileSync(new URL(`lang-${code}.js`, import.meta.url), 'utf8')); const D = LANG[code];
+  for (const k of used) if (!D.ui[k]) fail(`${code} lacks "${k}"`); else if (slots(k) !== slots(D.ui[k])) fail(`${code} placeholders in "${k}"`);
+  for (const k in D.ui) if (!used.has(k)) fail(`${code} has unused "${k}"`);
+  if (D.words.length !== WORDS.length || D.words.some(w => !w[0] || !w[1])) fail(code + ' glossary'); for (const u of COURSE) if (D.units[u.id]?.length !== 2) fail(`${code} unit ${u.id}`);
+  for (const l of LESSONS) { const d = D.lessons[l.id], g = D.guide[l.id]; if (!d || d[2].length !== l.s.length || !d[3] || d[4][1].length !== 3 || new Set(d[4][1]).size !== 3) fail(`${code} lesson ${l.id}`); if (!g || g[2].length !== GUIDE[l.id][2].length || !g[0] || !g[1]) fail(`${code} guide ${l.id}`);
+    // Chord names in each step must survive translation.
+    l.s.forEach((s, i) => { const ch = x => [...new Set(x.match(/\b[A-G](?:#|b)?(?:maj7|m7b5|m7|m|dim|7b9|13b9|7)(?![a-z0-9])/g) || [])].sort().join(); if (ch(s) !== ch(d[2][i])) fail(`${code} ${l.id} step ${i + 1} chords: ${ch(s)} / ${ch(d[2][i])}`);}); }
+}
 for (const id in Jam.JAMS) for (const k of M.ROOTS) { const c = Jam.chart(id, k); c.chords.forEach(x => assert(Jam.compGrip(x.name), x.name)); Jam.build(id, k, {}, () => {}); }
-console.log(`${LESSONS.length} lessons, ${names.length} chords, ${bad} problems`); process.exit(bad ? 1 : 0);
+console.log(`${LESSONS.length} lessons, ${names.length} chords, ${used.size} interface texts in 3 languages, ${bad} problems`); process.exit(bad ? 1 : 0);

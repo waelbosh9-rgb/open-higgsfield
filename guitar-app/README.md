@@ -16,3 +16,9 @@ npx serve guitar-app
 - `app.js`: pages, drawings, and the guided steps, which are built from each lesson's tab, chords, scales and tracks.
 
 `node guitar-app/test.mjs` checks every chord spelling, bar length and quiz.
+
+## Languages, notes and motivation
+
+- `school.js`: language switching, note names (C D E and Do Re Mi), the classroom drawings, badges, practice diary and music staff.
+- `lang-ar.js`, `lang-fr.js`: the full course and interface in Arabic (right to left) and French. Interface text is keyed by the English sentence, so changing an English sentence means changing its key here too. `node test.mjs` reports anything missing.
+- To add a language, copy `lang-fr.js`, translate it, and add it to `LANGS` in `school.js`.
