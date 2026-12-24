@@ -1,6 +1,6 @@
 # Fretwise
 
-An interactive guitar course: 52 lessons from holding the guitar to solo jazz, with playable tab, chord
+An interactive guitar course: 62 guided lessons from holding the guitar to solo jazz, with playable tab, chord
 boxes, scales, backing tracks, a tuner, a metronome and ear training. Plain HTML, CSS and JavaScript, with no
 build step and no connection to the Next.js studio in this repository.
 
@@ -12,6 +12,7 @@ npx serve guitar-app
 
 - `lessons.js`: the course content. The tab notation is described in `music.js`.
 - `music.js`: chords, scales and notation. `jam.js`: backing tracks. `audio.js`: the synth and scheduler.
-- `app.js`: pages and drawings.
+- `guide.js`: why each lesson matters, easier versions, ready checks and word meanings.
+- `app.js`: pages, drawings, and the guided steps, which are built from each lesson's tab, chords, scales and tracks.
 
 `node guitar-app/test.mjs` checks every chord spelling, bar length and quiz.

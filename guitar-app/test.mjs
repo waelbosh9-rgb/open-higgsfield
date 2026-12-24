@@ -1,6 +1,6 @@
 // node test.mjs: checks the music in the course is right (chord spellings, bar lengths, quiz data).
 import vm from 'node:vm'; import fs from 'node:fs'; import assert from 'node:assert';
-for (const f of ['music.js','jam.js','lessons.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
+for (const f of ['music.js','jam.js','lessons.js','guide.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
 const M = Music; let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
 const names = [...Object.keys(M.OPEN), ...M.ROOTS.flatMap(r => Object.keys(M.QUALITIES).map(q => r + q))];
 for (const n of names) {
@@ -19,6 +19,8 @@ for (const n of names) {
 }
 for (const [a, i, n] of [['A',6,'Eb'],['A',4,'C#'],['E',4,'G#'],['G',3,'Bb'],['F',5,'Bb']]) if (M.spell(a, i) !== n) fail(`${a}+${i} is ${n}`);
 const ids = new Set();
+for (const id in GUIDE) if (!LESSONS.some(l => l.id === id)) fail('guide without lesson ' + id);
+for (const l of LESSONS) { const g = GUIDE[l.id]; if (!g) { fail('no guide for ' + l.id); continue; } if (g[3].length !== l.s.length || g[2].length < 2) fail(`${l.id} guide has ${g[3].length} steps, lesson has ${l.s.length}`); for (const c of g[3]) if (c !== '-' && !l.w[c]) fail(l.id + ' guide points to missing item ' + c); }
 for (const l of LESSONS) {
   if (ids.has(l.id)) fail('duplicate id ' + l.id); ids.add(l.id);
   if (!l.x || l.q?.length !== 3 || l.q[1].length !== 3) fail(l.id + ' quiz');

@@ -77,7 +77,10 @@ const voicings = name => {
   }
   return out;
 };
+// Beginner versions on the three thinnest strings, asked for as G@mini.
+const MINI = {G:'xxx003 xxx003', C:'xxx010 xxx010', G7:'xxx001 xxx001'};
 const voicing = name => {
+  if (name.endsWith('@mini')) { const label = name.slice(0, -5), [f, g] = MINI[label].split(' '); return {label, form:'mini', frets:[...f].map(x => x === 'x' ? X : +x), fingers:g}; }
   const v = voicings(name), {form} = parseChord(name);
   const hit = form ? v.find(x => x.form === form) : v.find(x => x.form === 'open') || [...v].sort((a, b) => a.base - b.base)[0];
   if (!hit) throw Error('No voicing for ' + name);
