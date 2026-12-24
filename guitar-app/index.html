@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fretwise guitar course</title>
+<meta name="claude:search" content="Interactive guitar course from first notes to solo jazz, with playable tab, chord boxes, scales and quizzes for every lesson. Includes backing tracks for blues, funk, bossa and jazz, a chord library, a scale explorer, a microphone tuner, a metronome, and ear and fretboard games. Bright blue and red with a realistic rosewood guitar neck.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#learn">Fretwise</a>
+  <nav class="scroll" aria-label="Sections">
+    <a href="#learn">Course</a><a href="#jam">Backing tracks</a><a href="#chords">Chords</a><a href="#scales">Scales</a><a href="#tune">Tuner</a><a href="#train">Ear and neck</a>
+  </nav>
+  <label class="sw"><input type="checkbox" id="lefty"> Left-handed</label>
+</header>
+<main id="view" tabindex="-1"></main>
+<p id="say" class="sr" aria-live="polite"></p>
+<script src="music.js"></script>
+<script src="audio.js"></script>
+<script src="jam.js"></script>
+<script src="lessons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
