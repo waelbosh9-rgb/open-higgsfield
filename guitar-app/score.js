@@ -21,19 +21,21 @@ const parse = src => {
   return {notes, bars, beats: t};
 };
 const KEYS = {'#':'FCGDAEB', b:'BEADGCF'}, sig = k => { const s = {}; for (let i = 0; i < Math.abs(k); i++) s[KEYS[k > 0 ? '#' : 'b'][i]] = k > 0 ? '#' : 'b'; return s; };
-const G = 6.5;   // half the space between two lines
+const G = 7.5;   // half the space between two lines
 /* o: {clef:'g'|'f', key, ts:[4,4]|null, names, perc, cols} */
 const draw = (box, p, o = {}) => {
-  const f = o.clef === 'f', top = f ? 26 : 38, key = o.key || 0, ts = o.ts, W = Math.max(280, box.clientWidth), left = 40 + Math.abs(key) * 10 + (ts ? 24 : 0), n = p.bars.length;
-  const cnt = p.bars.map((b, i) => p.notes.filter(x => x.bar === i).length), wide = p.notes.some(x => x.marks.some(m => /^[@=]/.test(m))), need = Math.max(...cnt) * (o.names || wide ? 34 : 27) + 30;
-  const cols = o.cols || Math.max(1, Math.min(4, n, Math.floor((W - left - 8) / Math.max(need, 110)))), rows = Math.ceil(n / cols), bw = (W - left - 8) / cols, rowH = o.rowH || 156, Y0 = 56; let h = '';
-  const Y = (r, s) => r * rowH + Y0 + (top - s) * G, X = x => { const b = p.bars[x.bar], c = x.bar % cols; return left + c * bw + 20 + (x.t - b.t) / b.len * (bw - 26); };
+  const f = o.clef === 'f', top = f ? 26 : 38, key = o.key || 0, ts = o.ts, W = Math.max(280, box.clientWidth), left = 42 + Math.abs(key) * 11 + (ts ? 24 : 0), n = p.bars.length;
+  const cnt = p.bars.map((b, i) => p.notes.filter(x => x.bar === i).length), wide = p.notes.some(x => x.marks.some(m => /^[@=]/.test(m))), sp = p.bars.map((b, i) => Phrase.spread(p.notes.filter(x => x.bar === i).map(x => x.t - b.t), b.len)), need = Math.max(...sp.map((x, i) => Math.max(cnt[i] * (wide ? 30 : 24), 20 / x.min))) + 30;
+  const cols = o.cols || Math.max(1, Math.min(4, n, Math.floor((W - left - 8) / Math.max(need, 110)))), rows = Math.ceil(n / cols), bw = (W - left - 8) / cols, all = p.notes.flatMap(x => x.hs.map(z => z.step)), hiS = Math.max(top, ...all), loS = Math.min(top - 8, ...all), mk = p.notes.flatMap(x => x.marks), tall = p.bars.some(b => b.volta) || mk.some(m => /^[=^]/.test(m)), dynm = mk.some(m => /^(pp?|m[pf]|ff?|<|})$/.test(m));
+  // Each row is only as tall as its notes need.
+  const Y0 = Math.max(tall ? 58 : 38, (hiS - top) * G + 40) + (mk.some(m => m[0] === '@') ? 8 : 0), rowH = Y0 + (top - loS) * G + (dynm ? 46 : 34); let h = '';
+  const Y = (r, s) => r * rowH + Y0 + (top - s) * G, X = x => { const b = p.bars[x.bar], c = x.bar % cols; return left + c * bw + 20 + sp[x.bar].at(x.t - b.t) * (bw - 26); };
   const glyph = (a, x, y, cls = 'acc2') => a === 'h' ? `<path class="stem" d="M${x-3} ${y-13}V${y+5}C${x+7} ${y-1} ${x+4} ${y-7} ${x-3} ${y-2}M${x-8} ${y-6}L${x+4} ${y-11}"/>` : a === 't' ? `<path class="stem" d="M${x} ${y-9}V${y+9}M${x-5} ${y-1}L${x+5} ${y-5}M${x-5} ${y+5}L${x+5} ${y+1}"/>` : `<text class="${cls}" x="${x}" y="${y}">${{'#':'♯', b:'♭', n:'♮'}[a]}</text>`;
   for (let r = 0; r < rows; r++) {
     const k = Math.min(cols, n - r * cols), end = left + k * bw, y = i => Y(r, top - i * 2);
     h += [0,1,2,3,4].map(i => `<line x1="6" x2="${end}" y1="${y(i)}" y2="${y(i)}"/>`).join('') + (o.perc ? '' : `<text class="clef" x="21" y="${f ? y(1) : y(3)}">${f ? '𝄢' : '𝄞'}</text>`) + `<line class="bar" x1="6" x2="6" y1="${y(0)}" y2="${y(4)}"/>`;
     const ks = f ? {'#':[24,21,25,22,19,23,20], b:[20,23,19,22,18,21,17]} : {'#':[38,35,39,36,33,37,34], b:[34,37,33,36,32,35,31]};
-    for (let i = 0; i < Math.abs(key); i++) h += glyph(key > 0 ? '#' : 'b', 42 + i * 10, Y(r, ks[key > 0 ? '#' : 'b'][i]), 'acc2');
+    for (let i = 0; i < Math.abs(key); i++) h += glyph(key > 0 ? '#' : 'b', 44 + i * 11, Y(r, ks[key > 0 ? '#' : 'b'][i]), 'acc2');
     if (ts && !r) h += `<text class="ts" x="${left - 12}" y="${y(1)}">${ts[0]}</text><text class="ts" x="${left - 12}" y="${y(3)}">${ts[1]}</text>`;
     for (let c = 0; c < k; c++) { const b = p.bars[r * cols + c], x = left + (c + 1) * bw, x0 = left + c * bw, dots = q => `<circle class="full" cx="${q}" cy="${y(1.5)}" r="2.6"/><circle class="full" cx="${q}" cy="${y(2.5)}" r="2.6"/>`, thick = q => `<rect class="full" x="${q}" y="${y(0)}" width="4" height="${8*G}"/>`;
       h += `<line class="bar" x1="${x}" x2="${x}" y1="${y(0)}" y2="${y(4)}"/>`; if (b.end === ':|' || b.end === '|.') h += thick(x - 1) + `<line class="bar" x1="${x-5}" x2="${x-5}" y1="${y(0)}" y2="${y(4)}"/>`; if (b.end === ':|') h += dots(x - 11); if (b.end === '||') h += `<line class="bar" x1="${x-4}" x2="${x-4}" y1="${y(0)}" y2="${y(4)}"/>`;
@@ -43,7 +45,7 @@ const draw = (box, p, o = {}) => {
   // beams join notes shorter than a beat inside the same beat
   const beat = ts?.[1] === 8 ? 1.5 : 1, groups = []; let g = null;
   p.notes.forEach((x, i) => { const k = x.bar + ':' + Math.floor((x.t - p.bars[x.bar].t) / beat + 1e-4); if (x.ms.length && x.dur < 1) { if (g && g.k === k && g.m.at(-1) === i - 1) g.m.push(i); else groups.push(g = {k, m: [i]}); } else g = null; });
-  const mid = top - 4, beam = {}; groups.forEach(q => { if (q.m.length < 2) { if (p.notes[q.m[0]].marks.includes('3')) q.solo = 1; return; } const r = Math.floor(p.notes[q.m[0]].bar / cols), ss = q.m.flatMap(i => p.notes[i].hs.map(z => z.step)), up = o.perc || ss.reduce((a, b) => a + b, 0) / ss.length < mid, end = up ? Y(r, Math.max(...ss)) - 30 : Y(r, Math.min(...ss)) + 30, dx = up ? 7 : -7; q.m.forEach(i => beam[i] = {up, end});
+  const mid = top - 4, beam = {}; groups.forEach(q => { if (q.m.length < 2) { if (p.notes[q.m[0]].marks.includes('3')) q.solo = 1; return; } const r = Math.floor(p.notes[q.m[0]].bar / cols), ss = q.m.flatMap(i => p.notes[i].hs.map(z => z.step)), up = o.perc || ss.reduce((a, b) => a + b, 0) / ss.length < mid, end = up ? Y(r, Math.max(...ss)) - 30 : Y(r, Math.min(...ss)) + 30, dx = up ? 8.8 : -8.8; q.m.forEach(i => beam[i] = {up, end});
     const x1 = X(p.notes[q.m[0]]) + dx, x2 = X(p.notes[q.m.at(-1)]) + dx, s2 = up ? 7 : -7; h += `<path class="beam" d="M${x1} ${end}H${x2}"/>`;
     q.m.forEach((i, j) => { const nx = q.m[j + 1], a = p.notes[i].dur <= .25, x = X(p.notes[i]) + dx; if (a && nx != null && p.notes[nx].dur <= .25) h += `<path class="beam" d="M${x} ${end + s2}H${X(p.notes[nx]) + dx}"/>`; else if (a && !(j && p.notes[q.m[j-1]].dur <= .25)) h += `<path class="beam" d="M${x} ${end + s2}h${j ? -8 : 8}"/>`; });
     if (p.notes[q.m[0]].marks.includes('3')) h += `<text class="sub" x="${(x1 + x2) / 2}" y="${end + (up ? -10 : 12)}">3</text>`; });
@@ -56,9 +58,9 @@ const draw = (box, p, o = {}) => {
       const ss = x.hs.map(z => z.step), lo = Math.min(...ss), hi = Math.max(...ss), open = x.dur >= 2, bm = beam[i], up = bm ? bm.up : o.perc || (lo + hi) / 2 < mid;
       s += `<rect class="hl" x="${cx-13}" y="${y(hi)-13}" width="26" height="${y(lo)-y(hi)+26}" rx="7"/>`;
       for (let q = top + 2; q <= hi; q += 2) s += `<path class="led" d="M${cx-13} ${y(q)}h26"/>`; for (let q = top - 10; q >= lo; q -= 2) s += `<path class="led" d="M${cx-13} ${y(q)}h26"/>`;
-      let was = -9, sh = false; [...x.hs].sort((a, b) => a.step - b.step).forEach(z => { sh = z.step - was === 1 && !sh; was = z.step; const nx = cx + (sh ? 14 : 0), ny = y(z.step); s += `<ellipse class="${open ? 'open' : 'full'}" cx="${nx}" cy="${ny}" rx="8.4" ry="6.2"/>`; if (o.names) s += `<text class="lt ${open ? 'dk2' : ''}" x="${nx}" y="${ny+.5}">${z.l}</text>`; const id = z.l + z.o, cur = acc[id] ?? acc[z.l] ?? ''; if (!o.perc && cur !== z.a) { s += glyph(z.a || 'n', cx - 16, ny); acc[id] = z.a; } });
-      if (x.dur < 4) { const sx = cx + (up ? 7.6 : -7.6), y1 = up ? y(lo) : y(hi), y2 = bm ? bm.end : up ? y(hi) - 34 : y(lo) + 34; s += `<path class="stem" d="M${sx} ${y1}V${y2}"/>`; if (!bm && x.dur < 1) for (let f = 0; f < (x.dur <= .25 ? 2 : 1); f++) s += `<path class="flag" d="M${sx} ${y2 + (up ? f*8 : -f*8)}q3 ${up ? 8 : -8} 9 ${up ? 13 : -13}"/>`; }
-      if ([6, 3, 1.5, .75].includes(x.dur)) s += `<circle class="full" cx="${cx+14}" cy="${y(hi % 2 ? hi : hi + 1)}" r="2.4"/>`;
+      let was = -9, sh = false; [...x.hs].sort((a, b) => a.step - b.step).forEach(z => { sh = z.step - was === 1 && !sh; was = z.step; const nx = cx + (sh ? 17 : 0), ny = y(z.step); s += `<ellipse class="${open ? 'open' : 'full'}" cx="${nx}" cy="${ny}" rx="9.8" ry="7.2"/>`; if (o.names) s += `<text class="lt ${open ? 'dk2' : ''}" x="${nx}" y="${ny+.5}">${z.l}</text>`; const id = z.l + z.o, cur = acc[id] ?? acc[z.l] ?? ''; if (!o.perc && cur !== z.a) { s += glyph(z.a || 'n', cx - 18, ny); acc[id] = z.a; } });
+      if (x.dur < 4) { const sx = cx + (up ? 8.8 : -8.8), y1 = up ? y(lo) : y(hi), y2 = bm ? bm.end : up ? y(hi) - 34 : y(lo) + 34; s += `<path class="stem" d="M${sx} ${y1}V${y2}"/>`; if (!bm && x.dur < 1) for (let f = 0; f < (x.dur <= .25 ? 2 : 1); f++) s += `<path class="flag" d="M${sx} ${y2 + (up ? f*8 : -f*8)}q3 ${up ? 8 : -8} 9 ${up ? 13 : -13}"/>`; }
+      if ([6, 3, 1.5, .75].includes(x.dur)) s += `<circle class="full" cx="${cx+16}" cy="${y(hi % 2 ? hi : hi + 1)}" r="2.4"/>`;
       const by = up ? y(lo) + 14 : y(hi) - 14; if (has('.')) s += `<circle class="full" cx="${cx}" cy="${by}" r="2.4"/>`; if (has('-')) s += `<path class="stem" d="M${cx-6} ${by}h12"/>`; if (has('>')) s += `<path class="stem" d="M${cx-6} ${by-4}L${cx+6} ${by}L${cx-6} ${by+4}"/>`;
       if (has('^')) { const fy = Math.min(y(top) - 14, y(hi) - (up ? 46 : 18)); s += `<path class="stem" d="M${cx-9} ${fy}a9 9 0 0 1 18 0"/><circle class="full" cx="${cx}" cy="${fy-2}" r="2.2"/>`; }
       const arc = (a, b, dn, ya, yb) => `<path class="stem" d="M${a} ${ya}Q${(a+b)/2} ${(ya+yb)/2 + (dn ? 13 : -13)} ${b} ${yb}"/>`;

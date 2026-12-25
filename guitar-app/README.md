@@ -27,7 +27,8 @@ npx serve guitar-app
 
 ## Three ways to see the music, and the jazz studio
 
-- `look.js`: tab lines, sheet music, or chords and neck. The choice is `S.look`; every guitar and bass piece follows it.
+- `look.js`: four views of the same piece: chord boxes, neck, tab lines or sheet music. The choice is `S.look`; every guitar and bass piece follows it. Bass has no chord boxes.
+- `easy.js`: the pages for beginners. `#basics` explains music in ten plain cards with sound, `#chords` shows one chord in four separate pictures, `#loop` has the ready loops (songs, bass lines, oud pieces with a drum, chord rounds). All loops are original. `node test.mjs` checks that every bar is full and that easy loops stay near the nut.
 - `jazz.js`: the jazz studio (`#jazz`): voicings, comping (walking lines for bass), 24 licks, 7 solos and backing tracks. All lines are original, written in C and moved to any key.
 - "My own track" plays the student's own audio file with an A to B loop and slower speeds. Files stay in the browser (IndexedDB). "Find more" only links to searches; other people's recordings are never copied.
 - `Jam.FORMS` in `jam.js`: 17 more jazz progressions. The deck shows title, bar, chord and loop, and writes `S.log`, which My page lists.

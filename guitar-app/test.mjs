@@ -1,6 +1,6 @@
 // node test.mjs: checks the music in the course is right (chord spellings, bar lengths, quiz data).
 import vm from 'node:vm'; import fs from 'node:fs'; import assert from 'node:assert';
-for (const f of ['music.js','phrase.js','jam.js','library.js','lessons.js','guide.js','courses.js','oud.js','reading.js','first.js','texts.js','jazz.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
+for (const f of ['music.js','phrase.js','jam.js','library.js','lessons.js','guide.js','courses.js','oud.js','reading.js','first.js','texts.js','easy.js','jazz.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
 const M = Music; let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
 const names = [...Object.keys(M.OPEN), ...M.ROOTS.flatMap(r => Object.keys(M.QUALITIES).map(q => r + q))];
 for (const n of names) {
@@ -31,7 +31,7 @@ for (const l of LS) {
   } catch (e) { fail(l.id + ': ' + e.message); }
 }
 // Every language must cover every lesson, glossary word and piece of interface text.
-globalThis.LANG = {}; const src = ['app.js','duo.js','look.js','jazz.js','school.js','studio.js','score.js','teacher.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
+globalThis.LANG = {}; const src = ['app.js','easy.js','duo.js','look.js','jazz.js','school.js','studio.js','score.js','teacher.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
 for (const m of src.matchAll(/(?<![A-Za-z])T\('((?:[^'\\]|\\.)*)'/g)) used.add(m[1]); for (const m of src.matchAll(/data-t="([^"]*)"/g)) used.add(m[1]);
 for (const m of src.matchAll(/\bg:'([A-Z][^']*)'/g)) used.add(m[1]);
 for (const re of [/const CHEER = .*/, /const WHY = .*/, /const LEN = .*/, /const SIGN = .*/, /const FORM = .*/, /const FINGER = .*/, /const MASTERS = [^;]*;/]) for (const m of src.match(re)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]);
@@ -68,6 +68,8 @@ for (const s of Library.SONGS) { const n = bars(s.mel, s.beats, s.n); if (n !== 
   for (const [n, f, t, w] of [['F#','C','G','C#'],['Eb','C','G','Bb'],['Dbm7'.slice(0, 2),'C','D','Eb'],['Bb','C','F','Eb'],['C#','C','A','A#']]) if (M.move(n, f, t) !== w) fail(`move ${n} ${f} ${t} gives ${M.move(n, f, t)}`); }
 for (const l of LS) for (const w of l.w) { if (w.k === 'keys') { const a = w.r && bars(w.r, w.beats || 4, l.id), b = w.l && bars(w.l, w.beats || 4, l.id); if (a && b && a !== b) fail(l.id + ' hands differ'); } if (w.k === 'cards') w.v.forEach(v => Phrase.hands(v, w.style)); }
 for (const id in Jam.JAMS) for (const key of M.ROOTS) for (const inst of ['guitar','bass','piano']) { const c = Jam.chart(id, key), j = Jam.JAMS[id], s = Phrase.solo({chords: c.chords, beats: c.beats, scale: j.scale[1], root: key, feel: j.feel, seed: 1, inst}); if (Math.abs(Phrase.total(s) - c.beats) > 1e-6) fail('solo length ' + id); if (inst !== 'piano') Phrase.toTab(s, inst); }
+for (const [inst, l] of [['guitar', EasyMusic.TUNES], ['piano', EasyMusic.TUNES], ['bass', EasyMusic.BASS], ['oud', EasyMusic.OUD]]) for (const x of l) { const ns = Phrase.parse(x.s), n = x.s.split('|').length; if (Math.abs(Phrase.total(ns) - n * 4) > 1e-6 || x.ch && x.ch.split(' ').length !== n) fail(`loop ${x.id} length`); x.s.split('|').forEach((b, i) => { if (Math.abs(Phrase.total(Phrase.parse(b)) - 4) > 1e-6) fail(`loop ${x.id} bar ${i + 1}`); }); if (x.iqa && !M.IQA[x.iqa] || x.feel && !Jam.DRUM[x.feel]) fail(`loop ${x.id} rhythm`); if (inst !== 'piano') { const t = inst !== 'guitar' || x.lv < 2 ? EasyMusic.easyTab(ns, inst) : Phrase.toTab(Phrase.fit(ns, inst), inst, 4); const f = Math.max(...M.parseTab(t).events.flatMap(e => e.notes?.map(k => k.f) || [0])); if (x.lv < 2 && f > 5) fail(`loop ${x.id} too high on ${inst}: ${f}`); } }
+for (const r of EasyMusic.ROUNDS) { if (!Jam.DRUM[r[2]]) fail('round ' + r[1]); r[4].forEach(M.voicing); }
 const slots = s => (s.match(/\{\w+\}/g) || []).sort().join();
 for (const code of ['ar','fr']) {
   vm.runInThisContext(fs.readFileSync(new URL(`lang-${code}.js`, import.meta.url), 'utf8')); const D = LANG[code];

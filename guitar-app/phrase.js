@@ -4,6 +4,8 @@ const M = Music, mod = M.mod;
 /* Notation: C4 is an eighth note (or `unit` beats), C4*1.5 is a beat and a half, C4+E4 two notes together, r a rest, | a bar line, C4*2~ vibrato, C4*2= tremolo. Eh4 is E half flat, Ft4 is F half sharp. */
 const midi = n => { const m = n.match(/^([A-G](?:#|b|h|t)?)(\d)$/); if (!m) throw Error('Bad note ' + n); const i = 'C D EF G A B'.indexOf(m[1][0]) + ({'#':1, b:-1, h:-.5, t:.5}[m[1][1]] || 0); return 12 * (+m[2] + 1) + i; };
 const parse = (src, unit = .5) => { const out = []; let t = 0; for (const tok of src.trim().split(/\s+/)) { if (tok === '|') continue; const [b, d] = tok.replace(/[~=]/, '').split('*'), dur = d ? +d : unit; if (!(dur > 0)) throw Error('Bad duration ' + tok); out.push({t, dur, tech: tok.includes('~') ? 'v' : tok.includes('=') ? 't' : '', ms: b === 'r' ? [] : b.split('+').map(midi)}); t += dur; } return out; };
+// Places in one bar for drawing: a short note gets a little more room than its time, so notes never sit on each other. ts: the starts in the bar. Gives a place from 0 to 1 for any time, and the smallest gap.
+const spread = (ts, per) => { const a = [...new Set([0, ...ts].map(t => +t.toFixed(4)))].filter(t => t < per).sort((x, y) => x - y), w = a.map((t, i) => ((a[i + 1] ?? per) - t) ** .5), sum = w.reduce((x, y) => x + y, 0), p = [0]; w.forEach((x, i) => p.push(p[i] + x / sum)); const at = t => { let i = a.length - 1; while (i && a[i] > t + 1e-6) i--; const end = a[i + 1] ?? per; return p[i] + (p[i + 1] - p[i]) * Math.min(1, Math.max(0, (t - a[i]) / (end - a[i]))); }; return {at, n: a.length, min: Math.min(...w) / sum}; };
 const total = ns => ns.length ? ns.at(-1).t + ns.at(-1).dur : 0;
 const shift = (ns, by) => ns.map(n => ({...n, ms: n.ms.map(m => m + by)}));
 const TUNES = {guitar: M.TUNE, bass: [null, null, 28, 33, 38, 43], oud: [36, 41, 45, 50, 55, 60]};
@@ -82,5 +84,5 @@ const solo = ({chords, beats, scale, root, feel, seed, inst}) => {
   }
   return out;
 };
-globalThis.Phrase = {midi, parse, total, shift, fit, toTab, hands, shellGrip, grips, solo, TUNES, RANGE};
+globalThis.Phrase = {spread, midi, parse, total, shift, fit, toTab, hands, shellGrip, grips, solo, TUNES, RANGE};
 }

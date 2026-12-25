@@ -8,15 +8,22 @@ const LOC = {en:'en-US', fr:'fr-FR', ar:'ar-SA'}, ACC = {en:{'#':' sharp', b:' f
 const lang = () => School.lang, name = n => (lang() === 'en' && S.names !== 'sol' ? n[0] : sol(n[0])) + (ACC[lang()][n.slice(1)] || '');
 const clean = s => String(s).replace(/[\u2066-\u2069]/g, '').replace(/\b([A-G])(#|b|½♭|½♯)(?![a-z0-9])/g, (_, l, a) => l + ACC[lang()][a]).replace(/[♪·|→]/g, ' ').replace(/\s+/g, ' ').trim();
 let tts = null, turn = 0, busyTill = 0, quiet = 0; use('tts').then(t => { tts = t; });
-const synth = window.speechSynthesis, local = () => synth?.getVoices?.().find(v => v.lang.replace('_', '-').toLowerCase().startsWith(lang()));
+const synth = window.speechSynthesis, LCL = v => v.lang.replace('_', '-').toLowerCase();
+// The best voice of the device first: natural ones before the old robot voices.
+const GOOD = /natural|neural|enhanced|premium|siri|google|wavenet|améliorée|محسّن/i, BAD = /espeak|compact|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley/i;
+const voices = () => { const l = lang(), home = LOC[l].toLowerCase(), pt = v => (GOOD.test(v.name) ? 4 : 0) - (BAD.test(v.name) ? 8 : 0) + (LCL(v) === home ? 2 : 0) + (l === 'en' && LCL(v) === 'en-gb' ? 1 : 0) + (v.default ? .5 : 0); return (synth?.getVoices?.() || []).filter(v => LCL(v).startsWith(l)).map((v, i) => [v, pt(v), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]); };
+const local = () => { const l = voices(); return l.find(v => v.voiceURI && v.voiceURI === S.voice.pick[lang()]) || l[0]; };
+// Long texts are spoken sentence by sentence: it breathes better, and no browser cuts it off.
+const breaths = t => { const out = []; for (const x of t.match(/[^.!?؟:]+[.!?؟:]*\s*/g) || [t]) { if (out.length && out.at(-1).length + x.length < 90) out[out.length - 1] += x; else out.push(x); } return out; };
 const hush = () => { turn++; busyTill = 0; quiet = Date.now(); try { tts?.stop(); } catch {} try { synth?.cancel(); } catch {} };
 const busy = () => Date.now() < busyTill || Date.now() - quiet < 280;
 // quick: short words while playing. The voice of the device answers at once, so it goes first there.
 const say = async (text, {quick = false} = {}) => {
-  hush(); text = clean(text).slice(0, 1900); if (!text) return true; const me = ++turn; busyTill = Date.now() + 2500 + text.length * 95; const end = ok => { if (me === turn) { busyTill = 0; quiet = Date.now(); } return ok; };
-  const device = () => new Promise(ok => { if (!synth || !window.SpeechSynthesisUtterance) return ok(false); const u = new SpeechSynthesisUtterance(text), v = local(); if (!v && lang() !== 'en' && synth.getVoices().length) return ok(false); u.lang = LOC[lang()]; if (v) u.voice = v; u.rate = .95; let began = false; u.onstart = () => { began = true; }; u.onend = () => ok(true); u.onerror = () => ok(me !== turn); synth.speak(u); setTimeout(() => { if (!began && me === turn) { ok(false); } }, 2500); });
+  hush(); text = clean(text).slice(0, 1900); if (!text) return true; const me = ++turn; busyTill = Date.now() + 2500 + text.length * (S.voice.rate === 'slow' ? 125 : 95); const end = ok => { if (me === turn) { busyTill = 0; quiet = Date.now(); } return ok; };
+  const slow = S.voice.rate === 'slow', one = text => new Promise(ok => { if (!synth || !window.SpeechSynthesisUtterance) return ok(false); const u = new SpeechSynthesisUtterance(text), v = local(); if (!v && lang() !== 'en' && synth.getVoices().length) return ok(false); u.lang = LOC[lang()]; if (v) u.voice = v; u.rate = slow ? .75 : .92; let began = false; u.onstart = () => { began = true; }; u.onend = () => ok(true); u.onerror = () => ok(me !== turn); synth.speak(u); setTimeout(() => { if (!began && me === turn) { ok(false); } }, 2500); });
+  const device = async () => { for (const x of breaths(text)) { if (me !== turn) return true; if (!await one(x.trim())) return false; } return true; };
   const cloud = async () => { if (!tts) return false; try { await tts.speak(text, {language: lang()}); return true; } catch (e) { if (e?.code === 'not_granted') tts = null; return me !== turn; } };
-  for (const f of quick && local() ? [device, cloud] : [cloud, device]) if (me === turn && await f()) return end(true);
+  for (const f of (quick || slow || S.voice.pick[lang()]) && local() ? [device, cloud] : [cloud, device]) if (me === turn && await f()) return end(true);
   return end(me !== turn);
 };
 // Spoken only when the student has the practice voice on.
@@ -113,5 +120,5 @@ const send = async q => {
 };
 let from = null; const open = () => { from = document.activeElement; panel.hidden = false; render(); $('textarea', panel).focus({preventScroll: true}); }, close = () => { panel.hidden = true; hush(); from?.isConnected && from.focus({preventScroll: true}); };
 panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-return {say, tell, hush, reader, listen, coach, verdict, open, close, get shown() { return !panel.hidden; }, IDEAS, name, chroma};
+return {voices, say, tell, hush, reader, listen, coach, verdict, open, close, get shown() { return !panel.hidden; }, IDEAS, name, chroma};
 };

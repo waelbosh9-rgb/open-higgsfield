@@ -151,14 +151,12 @@ I play songs and want style, speed and theory.|Je joue des morceaux et je veux d
 Advanced|Avancé|متقدم
 Thirteen maqamat: notes, phrases, rhythm, taqsim.|Treize maqamat : notes, phrases, rythme, taqsim.|ثلاثة عشر مقامًا: نغمات وجمل وإيقاع وتقاسيم.
 Eleven rhythms with drum, to play along.|Onze rythmes avec tambour, pour jouer avec.|أحد عشر إيقاعًا مع الطبلة لتعزف معها.
-Repeat any piece and make it faster little by little.|Répète un morceau et accélère peu à peu.|كرر أي قطعة وزد سرعتها شيئًا فشيئًا.
 Tuner and metronome|Accordeur et métronome|الموالف والمترونوم
 Tune your strings and keep time.|Accorde tes cordes et garde le tempo.|اضبط أوتارك وحافظ على الإيقاع.
 Every note, its names and where to find it.|Chaque note, ses noms et où la trouver.|كل نغمة وأسماؤها ومكانها.
 Two small games for your ear and your eyes.|Deux petits jeux pour l'oreille et les yeux.|لعبتان صغيرتان لأذنك وعينيك.
 41 styles, 20 songs, and your own song with a band.|41 styles, 20 chansons, et ta propre chanson avec un groupe.|41 أسلوبًا و20 أغنية، وأغنيتك أنت مع فرقة.
 Play over a band in any key.|Joue avec un groupe dans toutes les tonalités.|اعزف مع فرقة بأي مقام.
-Every chord, with its sound and shape.|Chaque accord, avec son son et sa forme.|كل كورد بصوته وشكله.
 Every scale on your instrument.|Chaque gamme sur ton instrument.|كل سلم على آلتك.
 Keep steady time.|Garde un tempo stable.|حافظ على إيقاع ثابت.
 The notes|Les notes|النغمات
@@ -295,7 +293,6 @@ What I practised|Ce que j'ai travaillé|ما تمرّنت عليه
 Open a track of your own|Ouvrir ta propre piste|افتح مقطوعة من عندك
 Lines (tab)|Lignes (tablature)|خطوط (تابلاتشر)
 On the neck|Sur le manche|على الرقبة
-Chords and neck|Accords et manche|الكوردات والرقبة
 Each line is a string. The bottom line is the thickest one. The number is the fret to press, 0 is the open string.|Chaque ligne est une corde. La ligne du bas est la plus grosse. Le chiffre est la case à presser, 0 est la corde à vide.|كل خط هو وتر. الخط السفلي هو الوتر الأغلظ. الرقم هو الدستان الذي تضغطه، و0 يعني الوتر المفتوح.
 Six lines are the six strings. The bottom line is the thickest one. The number is the fret to press, 0 is the open string.|Les six lignes sont les six cordes. La ligne du bas est la plus grosse. Le chiffre est la case à presser, 0 est la corde à vide.|الخطوط الستة هي الأوتار الستة. الخط السفلي هو الوتر الأغلظ. الرقم هو الدستان الذي تضغطه، و0 يعني الوتر المفتوح.
 Each dot is a note. Higher on the lines means a higher sound. Its shape says how long it lasts.|Chaque point est une note. Plus il est haut, plus le son est aigu. Sa forme dit combien de temps elle dure.|كل نقطة هي نغمة. كلما ارتفعت صار الصوت أحدّ. وشكلها يخبرك كم تدوم.
@@ -556,4 +553,146 @@ I already bought it|Je l'ai déjà acheté|اشتريتها من قبل
 Try again|Réessayer|حاول من جديد
 Full school|École complète|المدرسة الكاملة
 See the prices|Voir les prix|اعرض الأسعار
+Drum|Percussion|الإيقاع
+Band: drums and piano|Groupe : batterie et piano|الفرقة: درامز وبيانو
+New to music? Start here|Tu débutes en musique ? Commence ici|جديد في الموسيقى؟ ابدأ من هنا
+What is a note, a beat, a chord? Ten small cards with sound.|C'est quoi une note, un temps, un accord ? De petites cartes avec du son.|ما النغمة؟ وما النبضة؟ وما الكورد؟ بطاقات صغيرة مع الصوت.
+Play with a band today|Joue avec un groupe dès aujourd'hui|اعزف مع فرقة من اليوم
+Easy loops with two or three notes.|Des boucles faciles de deux ou trois notes.|لوبات سهلة بنغمتين أو ثلاث.
+Hello! I am your teacher. We go slowly, one step at a time.|Bonjour ! Je suis ton professeur. On avance doucement, un pas à la fois.|مرحبًا! أنا معلّمك. سنمشي بهدوء، خطوة خطوة.
+Chords, made easy|Les accords, tout simplement|الكوردات بطريقة سهلة
+A chord is a few notes that sound together. Choose one. You see it in four pictures, each one alone. Use the picture you like best.|Un accord, c'est quelques notes qui sonnent ensemble. Choisis-en un. Tu le vois en quatre images, chacune à part. Utilise celle que tu préfères.|الكورد هو بضع نغمات تُسمع معًا. اختر واحدًا. ستراه في أربع صور، كل صورة وحدها. استعمل الصورة التي تعجبك أكثر.
+Start with these|Commence par ceux-ci|ابدأ بهذه
+One note at a time|Une note à la fois|نغمة بعد نغمة
+Every chord|Tous les accords|كل الكوردات
+It sounds happy and open.|Il sonne joyeux et ouvert.|صوته فرِح ومشرق.
+It sounds soft and a little sad.|Il sonne doux et un peu triste.|صوته ناعم وفيه قليل من الحزن.
+It sounds restless. It wants to move on.|Il sonne agité. Il a envie d'avancer.|صوته متحرّك، كأنه يريد أن يكمل الطريق.
+It sounds warm and dreamy.|Il sonne chaud et rêveur.|صوته دافئ وحالم.
+It sounds soft and calm.|Il sonne doux et calme.|صوته ناعم وهادئ.
+Its notes|Ses notes|نغماته
+Chord box|Grille d'accord|مربّع الكورد
+The picture is the neck standing up. Put your fingers on the dots: 1 is the first finger, 2 the middle, 3 the ring, 4 the little one. A circle at the top is an open string, × means do not play it.|L'image est le manche debout. Pose tes doigts sur les points : 1 est l'index, 2 le majeur, 3 l'annulaire, 4 le petit doigt. Un rond en haut est une corde à vide, × veut dire : ne la joue pas.|الصورة هي رقبة الآلة وهي واقفة. ضع أصابعك على النقاط: 1 السبابة، 2 الوسطى، 3 البنصر، 4 الخنصر. الدائرة في الأعلى وتر مفتوح، و× تعني لا تعزفه.
+Do not play string {n}.|Ne joue pas la corde {n}.|لا تعزف الوتر {n}.
+The same fingers, but the neck lies down, as you see it when you look at the guitar. The thin string is on top.|Les mêmes doigts, mais le manche est couché, comme quand tu regardes la guitare. La corde fine est en haut.|الأصابع نفسها، لكن الرقبة نائمة كما تراها عندما تنظر إلى الغيتار. الوتر الرفيع في الأعلى.
+The notes of the chord stand on top of each other, because you play them together. You do not need this one to begin.|Les notes de l'accord sont empilées, parce que tu les joues ensemble. Tu n'as pas besoin de cette image pour commencer.|نغمات الكورد فوق بعضها لأنك تعزفها معًا. لا تحتاج هذه الصورة لتبدأ.
+On the keys|Sur les touches|على المفاتيح
+Press the lit keys together, with a relaxed hand.|Appuie ensemble sur les touches allumées, la main détendue.|اضغط المفاتيح المضيئة معًا، ويدك مرتاحة.
+Which fingers|Quels doigts|أي أصابع
+Right hand. The thumb is 1, the little finger is 5.|Main droite. Le pouce est 1, le petit doigt est 5.|اليد اليمنى. الإبهام 1 والخنصر 5.
+Tap the names. Then say them while you play.|Touche les noms. Puis dis-les en jouant.|المس الأسماء. ثم قلها وأنت تعزف.
+A bass plays the notes of the chord one after the other. Tap the names. The first one is the most important.|Une basse joue les notes de l'accord l'une après l'autre. Touche les noms. La première est la plus importante.|الباص يعزف نغمات الكورد واحدة بعد الأخرى. المس الأسماء. الأولى هي الأهم.
+Red is the home note. The others are its friends.|Le rouge est la note de base. Les autres sont ses amies.|الأحمر هو نغمة الأساس، والباقي أصدقاؤها.
+Other ways to play {n}|Autres façons de jouer {n}|طرق أخرى لعزف {n}
+Music in plain words|La musique avec des mots simples|الموسيقى بكلمات بسيطة
+Never played before? Good. Read one card, listen, then the next one. It takes five minutes and you need nothing but your ears.|Tu n'as jamais joué ? Parfait. Lis une carte, écoute, puis passe à la suivante. Cinq minutes, et tes oreilles suffisent.|لم تعزف من قبل؟ ممتاز. اقرأ بطاقة، استمع، ثم انتقل إلى التالية. خمس دقائق، ولا تحتاج إلا أذنيك.
+Your first day|Ton premier jour|يومك الأول
+Take the first lesson|Fais la première leçon|خذ الدرس الأول
+The teacher plays one small thing, then you play it.|Le professeur joue une petite chose, puis c'est à toi.|يعزف المعلّم شيئًا صغيرًا، ثم تعزفه أنت.
+Play with a band|Joue avec un groupe|اعزف مع فرقة
+Choose the first ready loop. Two or three notes are enough.|Choisis la première boucle prête. Deux ou trois notes suffisent.|اختر أول لوب جاهز. نغمتان أو ثلاث تكفي.
+Look at one chord|Regarde un accord|انظر إلى كورد واحد
+Four simple pictures. Choose the one you understand.|Quatre images simples. Choisis celle que tu comprends.|أربع صور بسيطة. اختر التي تفهمها.
+Come back tomorrow|Reviens demain|عد غدًا
+Your page remembers where you stopped.|Ta page se souvient de l'endroit où tu t'es arrêté.|صفحتك تتذكر أين توقفت.
+Choose a loop, press play and join in. It goes round until you stop it. If it is too fast, press minus.|Choisis une boucle, lance-la et joue avec. Elle tourne jusqu'à ce que tu l'arrêtes. Trop rapide ? Appuie sur moins.|اختر لوبًا، اضغط تشغيل واعزف معه. يدور حتى توقفه. إن كان سريعًا فاضغط ناقص.
+Loops with the drum|Boucles avec percussion|لوبات مع الإيقاع
+Loops with a band|Boucles avec un groupe|لوبات مع فرقة
+Chords that go round|Des accords qui tournent|كوردات تدور
+The band plays, you change chord every four beats. Start with two easy chords.|Le groupe joue, tu changes d'accord tous les quatre temps. Commence par deux accords faciles.|الفرقة تعزف وأنت تغيّر الكورد كل أربع نبضات. ابدأ بكوردين سهلين.
+Put your own chords here.|Mets tes propres accords ici.|ضع كورداتك أنت هنا.
+Loop a piece from a lesson|Mettre un morceau de leçon en boucle|كرّر قطعة من درس
+Lines|Lignes|خطوط
+Sheet|Partition|نوتة
+Teacher's voice|Voix du professeur|صوت المعلّم
+Normal speed|Vitesse normale|سرعة عادية
+Slow and clear|Lente et claire|بطيء وواضح
+Who speaks|Qui parle|من يتكلم
+Ready loops with the drum. Press play and join in.|Des boucles prêtes avec percussion. Lance et joue avec.|لوبات جاهزة مع الإيقاع. اضغط تشغيل واعزف معها.
+One chord in four simple pictures: box, neck, lines, sheet.|Un accord en quatre images simples : grille, manche, lignes, partition.|كورد واحد في أربع صور بسيطة: مربّع، رقبة، خطوط، نوتة.
+Ready loops with a band. Press play and join in.|Des boucles prêtes avec un groupe. Lance et joue avec.|لوبات جاهزة مع فرقة. اضغط تشغيل واعزف معها.
+First steps|Premiers pas|الخطوات الأولى
+Two notes|Deux notes|نغمتان
+Only E and G, slowly, with a band.|Seulement mi et sol, lentement, avec un groupe.|فقط مي وصول، ببطء، مع فرقة.
+Three-note walk|Promenade à trois notes|مشوار بثلاث نغمات
+Three neighbours, up and down.|Trois voisines, en montant et en descendant.|ثلاث جارات، صعودًا ونزولًا.
+Sunny morning|Matin ensoleillé|صباح مشمس
+A small song you can hum.|Une petite chanson à fredonner.|أغنية صغيرة يمكنك أن تدندنها.
+Quiet evening|Soir tranquille|مساء هادئ
+Long notes. Let every one sing.|Des notes longues. Laisse chanter chacune.|نغمات طويلة. دع كل واحدة تغنّي.
+Feel the groove|Sens le groove|اشعر بالإيقاع
+Easy rock riff|Riff rock facile|ريف روك سهل
+Play, then leave a hole. The hole is the groove.|Joue, puis laisse un vide. Le vide, c'est le groove.|اعزف ثم اترك فراغًا. الفراغ هو سرّ الإيقاع.
+Sing-along|À chanter ensemble|غنّوا معًا
+Short, short, long. Everybody knows this feeling.|Court, court, long. Tout le monde connaît cette sensation.|قصير، قصير، طويل. الكل يعرف هذا الإحساس.
+Reggae sun|Soleil reggae|شمس الريغي
+Rest on one, play after it.|Silence sur le un, joue juste après.|اسكت على الواحد، واعزف بعده.
+Blues and jazz|Blues et jazz|بلوز وجاز
+Blues answer|Réponse blues|جواب البلوز
+One bar asks, the next one answers.|Une mesure demande, la suivante répond.|مازورة تسأل، والتالية تجيب.
+First swing|Premier swing|أول سوينغ
+Long, short, long, short. Lazy and light.|Long, court, long, court. Nonchalant et léger.|طويل، قصير، طويل، قصير. بكسل وخفّة.
+Bossa beach|Plage bossa|شاطئ البوسا
+Soft and even, like small waves.|Doux et régulier, comme de petites vagues.|ناعم ومنتظم، كأمواج صغيرة.
+Going home (ii–V–I)|Retour à la maison (ii–V–I)|العودة إلى البيت (ii–V–I)
+The most famous road in jazz.|Le chemin le plus connu du jazz.|أشهر طريق في الجاز.
+Funky steps|Pas funky|خطوات فانكي
+Short notes. Keep them dry.|Des notes courtes. Garde-les bien sèches.|نغمات قصيرة. اجعلها جافة.
+One note, steady|Une note, régulière|نغمة واحدة ثابتة
+Four even notes in a bar. You are the heart of the band.|Quatre notes égales par mesure. Tu es le cœur du groupe.|أربع نغمات متساوية في المازورة. أنت قلب الفرقة.
+Three open strings|Trois cordes à vide|ثلاثة أوتار مفتوحة
+Only open strings. Listen how the chord changes with you.|Seulement des cordes à vide. Écoute l'accord changer avec toi.|أوتار مفتوحة فقط. استمع كيف يتغيّر الكورد معك.
+A note and its friend|Une note et son amie|نغمة وصديقتها
+The first note of the chord, then the fifth.|La première note de l'accord, puis la quinte.|نغمة الكورد الأولى، ثم الخامسة.
+Slow and warm|Lent et chaud|بطيء ودافئ
+One long note, one short step.|Une note longue, un petit pas.|نغمة طويلة، ثم خطوة قصيرة.
+Rock engine|Moteur rock|محرّك الروك
+Eight even notes. Do not hurry.|Huit notes égales. Ne te presse pas.|ثماني نغمات متساوية. لا تستعجل.
+Blues walk|Marche blues|مشية البلوز
+One note on every beat, up and down the chord.|Une note par temps, en montant et descendant l'accord.|نغمة على كل نبضة، صعودًا ونزولًا في الكورد.
+Two strings talk|Deux cordes se parlent|وتران يتحدّثان
+Only open strings, with the drum.|Seulement des cordes à vide, avec la percussion.|أوتار مفتوحة فقط، مع الإيقاع.
+Nahawand, first walk|Nahawand, première promenade|نهاوند، أول مشوار
+Soft and a little sad.|Doux et un peu triste.|ناعم وفيه قليل من الحزن.
+Long risha|Longue risha|ريشة طويلة
+Fast, tiny strokes make one long note.|De tout petits coups rapides font une longue note.|ضربات صغيرة سريعة تصنع نغمة طويلة.
+The door of Hijaz|La porte du Hijaz|باب الحجاز
+The step between E flat and F sharp gives it its colour.|Le pas entre mi bémol et fa dièse lui donne sa couleur.|المسافة بين مي بيمول وفا دييز تعطيه لونه.
+Proud Rast|Rast fier|راست الشامخ
+Bright and calm. E half flat gives it its colour.|Clair et calme. Le mi demi-bémol lui donne sa couleur.|مشرق وهادئ. مي نصف بيمول يعطيه لونه.
+Evening Bayati|Bayati du soir|بياتي المساء
+Warm, like a song at a wedding.|Chaleureux, comme une chanson de mariage.|دافئ، مثل أغنية في عرس.
+Saidi dance|Danse saïdi|رقصة صعيدي
+From Upper Egypt. Two strong dums in the middle.|De Haute-Égypte. Deux doums forts au milieu.|من صعيد مصر. دُمّان قويّان في الوسط.
+Soft Kurd|Kurd tout doux|كرد ناعم
+Simple and deep. Sing it first.|Simple et profond. Chante-le d'abord.|بسيط وعميق. غنّه أولًا.
+Two easy chords|Deux accords faciles|كوردان سهلان
+Campfire|Feu de camp|حول النار
+Happy walk|Balade joyeuse|مشوار فرِح
+Song for everyone|Chanson pour tous|أغنية للجميع
+Rainy day|Jour de pluie|يوم ماطر
+Spanish night|Nuit espagnole|ليلة إسبانية
+Latin party|Fête latine|حفلة لاتينية
+Soul|Soul|سول
+Church|Gospel|غوسبل
+A note is one sound|Une note, c'est un son|النغمة صوت واحد
+Every sound has a name: C, D, E, F, G, A, B. After B it starts again with C. Only seven names. You can learn them today.|Chaque son a un nom : do, ré, mi, fa, sol, la, si. Après si, on recommence à do. Sept noms seulement. Tu peux les apprendre aujourd'hui.|لكل صوت اسم: دو، ري، مي، فا، صول، لا، سي. بعد سي نعود إلى دو. سبعة أسماء فقط، ويمكنك أن تتعلّمها اليوم.
+High and low|Aigu et grave|حادّ وغليظ
+A small bird sings high. A lion speaks low. On your instrument it is the same: thin strings and right keys are high, thick strings and left keys are low.|Un petit oiseau chante aigu. Un lion parle grave. Sur ton instrument c'est pareil : cordes fines et touches de droite, aigu ; grosses cordes et touches de gauche, grave.|العصفور الصغير صوته حادّ، والأسد صوته غليظ. آلتك مثلهما: الأوتار الرفيعة والمفاتيح اليمنى حادّة، والأوتار السميكة والمفاتيح اليسرى غليظة.
+The beat|Le temps|النبضة
+Tap your foot slowly: one, two, three, four. This steady step is the beat. All music walks on it.|Tape du pied doucement : un, deux, trois, quatre. Ce pas régulier, c'est le temps. Toute la musique marche dessus.|اضرب بقدمك ببطء: واحد، اثنان، ثلاثة، أربعة. هذه الخطوة الثابتة هي النبضة، وكل الموسيقى تمشي عليها.
+Some notes last one step, some last two, some last four. Long and short together make the rhythm.|Certaines notes durent un pas, d'autres deux, d'autres quatre. Le long et le court ensemble font le rythme.|بعض النغمات تدوم خطوة، وبعضها خطوتين، وبعضها أربعًا. الطويل والقصير معًا يصنعان الإيقاع.
+The bar|La mesure|المازورة
+We count steps in small boxes, most often four in a box. One box is called a bar. The first step of each box is a little stronger.|On compte les pas par petites boîtes, le plus souvent quatre par boîte. Une boîte s'appelle une mesure. Le premier pas de chaque boîte est un peu plus fort.|نعدّ الخطوات في صناديق صغيرة، غالبًا أربع في الصندوق. الصندوق اسمه مازورة، وأول خطوة فيه أقوى قليلًا.
+A melody|Une mélodie|اللحن
+Notes one after the other, like words in a sentence. If you can hum it, it is a melody. This one was written by Beethoven.|Des notes l'une après l'autre, comme les mots d'une phrase. Si tu peux la fredonner, c'est une mélodie. Celle-ci est de Beethoven.|نغمات واحدة بعد الأخرى، مثل الكلمات في جملة. إن استطعت أن تدندنه فهو لحن. هذا اللحن كتبه بيتهوفن.
+A chord|Un accord|الكورد
+Several notes at the same time. One chord sounds happy, another one sounds sad. Listen to C, then to A minor. Which one is sad?|Plusieurs notes en même temps. Un accord sonne joyeux, un autre triste. Écoute do, puis la mineur. Lequel est triste ?|عدّة نغمات في الوقت نفسه. كورد صوته فرِح وآخر حزين. استمع إلى دو ثم إلى لا مينور. أيهما الحزين؟
+A loop|Une boucle|اللوب
+A short piece that goes round and round. This is the secret of all musicians: ten slow rounds teach your hands more than one fast one.|Un petit bout de musique qui tourne sans fin. C'est le secret de tous les musiciens : dix tours lents apprennent plus à tes mains qu'un seul rapide.|قطعة قصيرة تدور وتدور. هذا سرّ كل الموسيقيين: عشر دورات بطيئة تعلّم يديك أكثر من دورة واحدة سريعة.
+Wrong notes are normal|Les fausses notes sont normales|الأخطاء أمر طبيعي
+Every musician plays wrong notes every day. Stop, smile, and play it slower. Slow is how you become fast.|Tous les musiciens font des fausses notes tous les jours. Arrête, souris, et rejoue plus lentement. C'est en allant lentement qu'on devient rapide.|كل موسيقي يخطئ كل يوم. توقّف، ابتسم، واعزفها أبطأ. البطء هو الطريق إلى السرعة.
+Five minutes a day|Cinq minutes par jour|خمس دقائق في اليوم
+Five minutes every day are better than two hours on Sunday. Stop while it is still fun. Tomorrow you will want to come back.|Cinq minutes chaque jour valent mieux que deux heures le dimanche. Arrête-toi pendant que c'est encore amusant. Demain, tu auras envie de revenir.|خمس دقائق كل يوم أفضل من ساعتين في يوم العطلة. توقّف وأنت ما زلت مستمتعًا، وغدًا ستشتاق إلى العودة.
+Harder|Plus difficile|أصعب
 `.trim().split('\n')) { const [en, fr, ar] = line.split('|'); COURSEKIT.UI.fr[en] = fr; COURSEKIT.UI.ar[en] = ar; }
