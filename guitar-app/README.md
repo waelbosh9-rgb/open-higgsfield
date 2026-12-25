@@ -65,3 +65,8 @@ npx serve guitar-app
   - Nylon guitar: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by N. Brosowsky, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), modified.
 - `deck` in `app.js` is the practice deck every player uses: tempo, bar loop, speed trainer, click, keyboard keys.
 - `img/`: generated photographs of invented musicians, cropped from a few pictures. They are not portraits of real people.
+
+## Store version
+
+- `store/build.mjs` makes a copy for your own website and the app stores: new name, fonts inside, icons, offline mode, privacy page. `store/STORE.md` explains the steps, `store/LISTING.md` has the store texts, and `store/shots.cjs` makes the store pictures.
+- Away from claude.ai the question button is hidden, and My page shows a code to move progress to another phone (`code` and `uncode` in `app.js`).

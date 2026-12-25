@@ -1,7 +1,7 @@
 /* The night jazz club: petrol blue, wine red and amber, taken from the photograph. One look for day and night. */
 :root{color-scheme:dark;
   --bg:#0b161e;--ink:#f7eddb;--soft:#adb9ba;--line:#2f4753;--blue:#0f2833;--deep:#070f15;--pale:#10212b;
-  --red:#d8433a;--amber:#f3b34f;--wine:#5a1224;--board:#43101d;--wood:#a9772f;--link:#f3b34f;--good:#7fd6ac;
+  --red:#d03a32;--amber:#f3b34f;--wine:#5a1224;--board:#43101d;--wood:#a9772f;--link:#f3b34f;--good:#7fd6ac;
   --show:Limelight,"Aref Ruqaa",Cairo,serif}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -231,3 +231,4 @@ section .mine:is(div){display:grid;grid-template-columns:repeat(auto-fit,minmax(
 .plog{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:8px}.plog button{width:100%;text-align:start;display:grid;gap:2px;padding:12px 16px}.plog b{font-size:17px}.plog span{color:var(--soft);font-size:14px}
 @media(max-width:760px){.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}.rooms li:last-child{grid-column:1/-1}.rooms button{padding:12px}.rooms b{font-size:17px}.steps.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.looks .pick{flex-wrap:nowrap;width:100%}.looks .pick button{flex:1 1 0;padding:6px 4px;font-size:15px;min-width:0}.bv{gap:10px}.bcx{flex-basis:92px}.bcx b{font-size:19px}.what{gap:8px 20px}.what b{font-size:18px}#mini .mt{display:block;position:absolute;inset-inline:0;bottom:100%;margin-bottom:6px;max-width:100%;text-align:center;background:var(--deep);border-radius:12px;padding:4px 10px;font-size:14px}}
 #jh{margin:34px 0 8px}#jr .steps li{display:grid}#jr .steps button{height:100%}.pos{display:block;max-width:none;margin:10px 0}#lc h2+.lead{margin-top:8px}
+.solo :is(#askt,.askb){display:none}#cb{display:block;width:100%;max-width:640px;margin:14px 0 8px;font:14px/1.4 monospace;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px}

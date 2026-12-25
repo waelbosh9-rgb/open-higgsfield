@@ -519,4 +519,15 @@ ii–V–I through all twelve keys|ii–V–I dans les douze tonalités|ii–V�
 A new key every two bars. Take one lick through all of them, slowly.|Une nouvelle tonalité toutes les deux mesures. Passe une phrase dans toutes, lentement.|مقام جديد كل مازورتين. خذ جملة واحدة عبرها كلها ببطء.
 Thirds cycle|Cycle de tierces|دائرة الثالثات
 Three keys, a major third apart. Learn it at half speed with chord notes only.|Trois tonalités à une tierce majeure d'écart. Apprends-le à demi-vitesse avec les notes d'accord seulement.|ثلاثة مقامات بينها ثالثة كبيرة. تعلّمها بنصف السرعة وبنغمات الكورد فقط.
+Take my progress with me|Emporter mes progrès|خذ تقدّمي معي
+Your progress is kept on this device. To move it to a new phone, copy this code there.|Tes progrès sont gardés sur cet appareil. Pour les passer sur un nouveau téléphone, copie ce code là-bas.|تقدّمك محفوظ على هذا الجهاز. لنقله إلى هاتف جديد انسخ هذا الرمز إليه.
+Copy my code|Copier mon code|انسخ رمزي
+Bring back my progress|Retrouver mes progrès|استرجع تقدّمي
+Progress code|Code de progression|رمز التقدّم
+Paste your code here|Colle ton code ici|ألصق رمزك هنا
+Copied. Send it to yourself and paste it on the other phone.|Copié. Envoie-le-toi et colle-le sur l'autre téléphone.|تم النسخ. أرسله إلى نفسك وألصقه في الهاتف الآخر.
+Copy the text in the box.|Copie le texte de la case.|انسخ النص الذي في المربع.
+Your progress is back.|Tes progrès sont de retour.|عاد تقدّمك.
+This code does not work. Copy all of it and try again.|Ce code ne marche pas. Copie-le en entier et réessaie.|هذا الرمز لا يعمل. انسخه كاملًا وحاول من جديد.
+Good practice! Now take your first lesson.|Bon travail ! Prends maintenant ta première leçon.|تمرين جيد! والآن خذ درسك الأول.
 `.trim().split('\n')) { const [en, fr, ar] = line.split('|'); COURSEKIT.UI.fr[en] = fr; COURSEKIT.UI.ar[en] = ar; }
