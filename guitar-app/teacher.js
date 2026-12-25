@@ -50,6 +50,13 @@ const listen = async ({target, right, wrong, fail}) => {
   };
   const iv = setInterval(tick, 45); return () => { if (dead) return; dead = true; clearInterval(iv); mic.off(); };
 };
+// What was wrong and what is right: once to read, once to hear.
+const verdict = (it, h, miss, d) => {
+  const at = it.at ? ': ' + where(it.at, true) : '', far = it.at ? ', ' + where(it.at, true) : '';
+  if (it.ms.length > 1) { const t = miss != null ? T('I cannot hear {n}. Check that finger and play all the strings.', {n: both(M.noteName(miss, true))}) : T('One note does not belong. The notes are {n}.', {n: it.names.map(both).join(' · ')}); return [t, t]; }
+  const hn = M.noteName(h, it.names[0].includes('b') || it.names[0].includes('♭')), near = Math.abs(d) < 1 && S.inst === 'oud' ? ' ' + T(d > 0 ? 'A little too high.' : 'A little too low.') : '';
+  return [T('That was {a}. Play {b}.', {a: both(hn), b: both(it.names[0]) + at}) + near, T('That was {a}. Play {b}.', {a: name(hn), b: name(it.names[0]) + far}) + near];
+};
 /* coach(host, {items(), show(item, state)}): waits for each note, says what was wrong and what is right. items: [{ms, names, at:{s,f}, bar}] */
 const coach = (host, o) => {
   let stop = null, on = false; host.className = 'coach';
@@ -65,8 +72,7 @@ const coach = (host, o) => {
     const s = await listen({target: () => on ? items[k].ms : null,
       right: () => { if (!slip) clean++; slip = false; k++; if (k >= items.length) return finish(); now(); m.classList.add('ok'); },
       wrong: (h, miss, d) => { const it = items[k]; if (!slip) bad[it.bar] = (bad[it.bar] || 0) + 1; slip = true; o.show(it, 'bad');
-        if (it.ms.length > 1) { const t = miss != null ? T('I cannot hear {n}. Check that finger and play all the strings.', {n: both(M.noteName(miss, true))}) : T('One note does not belong. The notes are {n}.', {n: it.names.map(both).join(' · ')}); put(t, 'no'); tell(t); return; }
-        const hn = M.noteName(h, it.names[0].includes('b') || it.names[0].includes('♭')), near = Math.abs(d) < 1 && S.inst === 'oud'; put(T('That was {a}. Play {b}.', {a: both(hn), b: word(it)}) + (near ? ' ' + T(d > 0 ? 'A little too high.' : 'A little too low.') : ''), 'no'); tell(T('That was {a}. Play {b}.', {a: name(hn), b: loud(it)}) + (near ? ' ' + T(d > 0 ? 'A little too high.' : 'A little too low.') : '')); },
+        const [a, c] = verdict(it, h, miss, d); put(a, 'no'); tell(c); },
       fail: t => { halt(); put(t, 'no'); }});
     if (!on) return s(); stop = s; now(); tell(T('Play {n}', {n: loud(items[0])}));
   };
@@ -77,7 +83,7 @@ let sampling = null; const ask = use('sample'); const panel = document.createEle
 const IDEAS = ['How should I practise ten minutes a day?', 'Why do my fingers hurt, and what can I do?', 'What should I learn next?', 'Explain this lesson in an easier way'];
 const lessonsOf = () => ALL.flatMap(u => u.l), INM = {guitar:'guitar', bass:'bass guitar', piano:'piano', oud:'oud'};
 const brief = () => { const c = A.context(), LN = {en:'English', fr:'French', ar:'Arabic'}; return `You are the teacher inside a music school app called Fretwise. A student is asking you a question.
-Student: plays ${INM[S.inst]}; the app is in ${LN[lang()]}; lessons finished on this instrument: ${c.done} of ${c.of}.${c.lesson ? `\nOpen lesson: "${c.lesson}" (goal: ${c.goal}).\nStep on screen: ${c.step}` : `\nOpen page: ${c.page}`}
+Student: plays ${INM[S.inst]}; level: ${c.level} (use only things a student of this level knows, or explain them); the app is in ${LN[lang()]}; lessons finished on this instrument: ${c.done} of ${c.of}.${c.lesson ? `\nOpen lesson: "${c.lesson}" (goal: ${c.goal}).\nStep on screen: ${c.step}` : `\nOpen page: ${c.page}`}
 How to answer:
 - Answer in the language of the question. Use simple, short sentences and a warm tone. Many students are beginners or read a second language.
 - Answer any question. Music questions get exact, practical help: which string, fret, finger, key or note, a tempo, and how long to practise. For other subjects, answer briefly and honestly.
@@ -107,5 +113,5 @@ const send = async q => {
 };
 let from = null; const open = () => { from = document.activeElement; panel.hidden = false; render(); $('textarea', panel).focus({preventScroll: true}); }, close = () => { panel.hidden = true; hush(); from?.isConnected && from.focus({preventScroll: true}); };
 panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-return {say, tell, hush, reader, listen, coach, open, close, get shown() { return !panel.hidden; }, IDEAS, name, chroma};
+return {say, tell, hush, reader, listen, coach, verdict, open, close, get shown() { return !panel.hidden; }, IDEAS, name, chroma};
 };

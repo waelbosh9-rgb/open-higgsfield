@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fretwise music school</title>
-<meta name="claude:search" content="Music school for guitar, bass guitar, piano and oud in English, Arabic and French. The student picks one instrument and a level and follows its lessons in order; a personal page shows where they started and stopped. Explanations can be read aloud, the app listens to practice and says which note was wrong, and an AI teacher answers questions. A course teaches reading sheet music. Style library with backing tracks, licks and solos, 13 Arabic maqamat, rhythms, practice loops, tuner. Night jazz club look.">
+<meta name="claude:search" content="Music school for guitar, bass guitar, piano and oud in English, Arabic and French. Each instrument goes from beginner to professional in five separate levels. The teacher explains one small thing, plays it, and the student plays it at once; the app listens and says which note was wrong. Real recorded instruments, a voice that reads aloud, an AI teacher and a personal page. A course teaches reading sheet music. Style library with backing tracks, licks and solos, 13 Arabic maqamat, rhythms, practice loops, tuner. Night jazz club look.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400..800&family=Limelight&family=Noto+Music&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -27,7 +27,7 @@
   </div></details>
 </header>
 <main id="view" tabindex="-1"></main>
-<footer dir="ltr" lang="en">Recorded guitar, bass and piano notes: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> and <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, softened. The oud sound is made from recorded nylon guitar strings. The musicians pictured are invented.</footer>
+<footer dir="ltr" lang="en">Every sound is a recording of a real instrument. Guitar: <a href="https://github.com/sfzinstruments/karoryfer.shinyguitar">Shinyguitar</a> archtop by Karoryfer. Bass guitar: <a href="https://github.com/sfzinstruments/karoryfer.black-and-blue-basses">Black And Blue Basses</a> by Karoryfer. Double bass: <a href="https://github.com/smpldsnds/sfzinstruments-dsmolken-double-bass">D. Smolken</a>. Oud: tarane468 on <a href="https://freesound.org/people/tarane468/">Freesound</a>. Piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano">Salamander Grand Piano</a> by Alexander Holm, and nylon guitar: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a>, both <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, trimmed and softened. The musicians pictured are invented.</footer>
 <p id="say" class="sr" aria-live="polite"></p>
 <script src="music.js"></script>
 <script src="audio.js"></script>
@@ -39,11 +39,13 @@
 <script src="courses.js"></script>
 <script src="oud.js"></script>
 <script src="reading.js"></script>
+<script src="first.js"></script>
 <script src="texts.js"></script>
 <script src="school.js"></script>
 <script src="teacher.js"></script>
 <script src="score.js"></script>
 <script src="studio.js"></script>
+<script src="duo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

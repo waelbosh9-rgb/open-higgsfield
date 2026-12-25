@@ -1,5 +1,4 @@
 // Sound: recorded guitars, basses and piano (sound-*.js), a small brushed kit, Arabic drums and a beat scheduler.
-// The oud is made from the recorded nylon strings: two strings per note, a hair apart in tuning and time, through a rounder body.
 {
 let ctx, master, wet, drive, noiseBuf, voice = 'jazz', level = .8;
 const cache = new Map();
@@ -23,7 +22,7 @@ const init = () => {
   return ctx;
 };
 /* Recorded notes. Each bank is a script, so the app also works straight from a folder. */
-const sets = {}, ready = {}, FILES = {nylon:1, jazz:1, bass:1, ebass:1, piano:1};
+const sets = {}, ready = {}, FILES = {nylon:1, jazz:1, bass:1, ebass:1, piano:1, oud:1};
 const load = v => ready[v] ||= !(v in FILES) ? Promise.resolve(false) : new Promise(ok => {
   const el = document.createElement('script'), fail = () => ok(false); el.src = `sound-${v}.js`; el.onerror = fail;
   el.onload = async () => { try {
@@ -36,9 +35,8 @@ const load = v => ready[v] ||= !(v in FILES) ? Promise.resolve(false) : new Prom
   document.head.append(el);
 });
 const tried = {};   // banks that finished loading, well or not
-const bank = v => v === 'oud' ? 'nylon' : v;
 const nearest = (v, midi) => sets[v]?.reduce((a, b) => Math.abs(b.m - midi) < Math.abs(a.m - midi) ? b : a);
-const setVoice = v => { voice = v; return Promise.all([load(bank(v)), v === 'oud' ? 0 : load('bass')]); };
+const setVoice = v => { voice = v; return Promise.all([load(v), v === 'oud' ? 0 : load('bass')]); };
 const setLevel = x => { level = x; if (master) master.gain.setTargetAtTime(x, ctx.currentTime, .03); };
 // Only if a recording cannot be loaded: a plucked string, computed.
 // Karplus-Strong: a burst of noise in a delay line, averaged each pass. The whole-sample
@@ -56,9 +54,10 @@ const pluckBuf = midi => {
   for (let i = 0; i < len; i++) y[i] *= .8 / max * Math.min(1, (len - i) / 4000);
   const out = {b, rate: f / (sr / (N + .5))}; cache.set(midi, out); return out;
 };
-const note = (midi, {at = 0, dur = 2, vol = .5, tech = '', from, tone = 'clean', bus, as = voice, body} = {}) => {
-  init(); if (as === 'oud') return oud(midi, {at, dur, vol, tech, from, bus}); if (!sets[as] && !tried[as]) { load(as).then(() => { tried[as] = 1; }); if (!at) load(as).then(() => note(midi, {dur, vol, tech, from, tone, bus, as})); return; }
+const note = (midi, {at = 0, dur = 2, vol = .5, tech = '', from, tone = 'clean', bus, as = voice} = {}) => {
+  init(); if (!sets[as] && !tried[as]) { load(as).then(() => { tried[as] = 1; }); if (!at) load(as).then(() => note(midi, {dur, vol, tech, from, tone, bus, as})); return; }
   const t = Math.max(at, ctx.currentTime + .002), g = ctx.createGain();
+  if (tech === 't') { const n = Math.max(2, Math.round(dur / .085)); for (let i = 0; i < n; i++) note(midi, {at: t + i * dur / n, dur: dur / n * 1.3, vol: vol * (i % 2 ? .5 : .68), tone, bus, as}); return; }   // tremolo
   if (tech === 'x') { noise(t, .035, 900, 'bandpass', vol * .5, bus); return; }
   const rec = nearest(as, midi), syn = rec ? null : pluckBuf(midi), rate = rec ? 2 ** ((midi - rec.m) / 12 - rec.cents / 1200) : syn.rate, src = ctx.createBufferSource(); src.buffer = rec ? rec.buf : syn.b;
   const R = src.playbackRate; R.setValueAtTime(rate, t);
@@ -67,20 +66,9 @@ const note = (midi, {at = 0, dur = 2, vol = .5, tech = '', from, tone = 'clean',
   if (tech === 'v') for (let k = 0; k * .045 < dur; k++) R.linearRampToValueAtTime(rate * (1 + .011 * Math.sin(k * 1.5) * Math.min(1, k/5)), t + .1 + k * .045);
   const v = vol * (tech === 'h' || tech === 'p' ? .6 : 1);
   g.gain.setValueAtTime(v, t); g.gain.setTargetAtTime(0, t + dur, .07);
-  if (body) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.setTargetAtTime(v * .12, t + .02, .75); g.gain.setTargetAtTime(0, t + dur, .07); src.connect(body); body.out.connect(g); } else src.connect(g);
+  src.connect(g);
   g.connect(bus?.[tone] || (tone === 'drive' ? drive : master)); if (tone !== 'drive') g.connect(bus?.wet || wet);
   src.start(t, rec ? rec.off : 0); src.stop(t + dur + .5);
-};
-const oud = (midi, o) => {
-  if (!sets.nylon && !tried.nylon) { load('nylon').then(() => { tried.nylon = 1; if (!o.at) oud(midi, o); }); return; }
-  const t = Math.max(o.at, ctx.currentTime + .002);
-  const one = (t, dur, vol, tech) => {
-    const hp = ctx.createBiquadFilter(), pk = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; pk.type = 'peaking'; pk.frequency.value = 290; pk.Q.value = .9; pk.gain.value = 5; lp.type = 'lowpass'; lp.frequency.value = 3600; hp.connect(pk); pk.connect(lp); hp.out = lp;
-    if (vol > .1) noise(t, .018, 1900, 'bandpass', vol * .09, o.bus);   // the plectrum
-    note(midi - .025, {at: t, dur, vol: vol * .62, tech, from: o.from, bus: o.bus, as: 'nylon', body: hp}); note(midi + .025, {at: t + .007, dur, vol: vol * .55, tech, from: o.from, bus: o.bus, as: 'nylon', body: hp});
-  };
-  if (o.tech !== 't') return one(t, o.dur, o.vol, o.tech);
-  const n = Math.max(2, Math.round(o.dur / .085)); for (let i = 0; i < n; i++) one(t + i * o.dur / n, o.dur / n * 1.3, o.vol * (i % 2 ? .5 : .68), '');
 };
 const strum = (ms, {at = 0, up = false, spread = .02, ...o} = {}) => {
   init(); const list = ms.filter(m => m != null); if (up) list.reverse();
@@ -135,7 +123,7 @@ const start = ({events, beats, bpm, swing = false, loop = true, countIn = 0, nee
     }
   };
   const draw = () => { if (me.stopped) return; while (vis.length && vis[0][0] <= ctx.currentTime) vis.shift()[1](); requestAnimationFrame(draw); };
-  let timer; const need = [...new Set([voice, ...(voice === 'oud' && also[0] === 'bass' && also.length === 1 ? [] : also)].map(bank))].filter(v => !sets[v] && !tried[v]).map(v => load(v).then(() => { tried[v] = 1; }));
+  let timer; const need = [...new Set([voice, ...(voice === 'oud' && also[0] === 'bass' && also.length === 1 ? [] : also)])].filter(v => !sets[v] && !tried[v]).map(v => load(v).then(() => { tried[v] = 1; }));
   if (need.length) Promise.all(need).then(begin); else setTimeout(begin);
   me.stop = () => { me.stopped = true; clearInterval(timer); me.bus.end(); onEnd?.(); onEnd = null; };
   return current = me;

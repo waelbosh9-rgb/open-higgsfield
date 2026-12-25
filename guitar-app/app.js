@@ -3,8 +3,9 @@ const M = Music, {T, both, sol} = School, $ = (q, e = document) => e.querySelect
 const view = $('#view'), KEY = 'fretwise-v1';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const say = t => { $('#say').textContent = t; };
-const S = {lang:'', names:'abc', name:'', why:-1, days:{}, done:{}, step:{}, whole:false, lefty:false, jam:{id:'blues', key:'A', bpm:0, mix:{drums:true, bass:true, chords:true}, scale:''}, chord:{root:'C', q:''}, sc:{root:'A', id:'minpent', deg:true}, met:{bpm:80, n:4, sub:1}, best:{ear:0, neck:0}, tone:'jazz', vol:80, inst:'guitar', chosen:false, lvl:{}, began:{}, at:{}, aloud:false, coach:{say:true, right:0, total:0}, chat:{m:[]}, mq:{id:'rast', root:'', step:0, iqa:'maqsum'}, lib:{mode:'style', id:'blues', key:'', step:0, seed:1, song:0, skey:'', voice:'', chords:'Am | F | C | G', feel:'rock', bpm:90}, tr:{on:false, up:5, every:2}, loop:{piece:'melody:0', chords:['Dm7','G7','Cmaj7','']}};
-const merge = o => { if (!o) return; for (const k in S) if (o[k] !== undefined) S[k] = typeof S[k] === 'object' ? {...S[k], ...o[k]} : o[k]; if (!Jam.JAMS[S.jam.id]) S.jam.id = 'blues'; if (!M.SCALES[S.sc.id]) S.sc.id = 'minpent'; if (!['nylon','jazz'].includes(S.tone)) S.tone = 'jazz'; if (!COURSES[S.inst] || S.inst === 'read') S.inst = 'guitar'; if (!M.MAQAM[S.mq.id]) S.mq.id = 'rast'; if (!M.IQA[S.mq.iqa]) S.mq.iqa = 'maqsum'; if (!Array.isArray(S.chat.m)) S.chat.m = []; };
+const S = {lang:'', names:'abc', name:'', why:-1, days:{}, done:{}, step:{}, whole:false, lefty:false, jam:{id:'blues', key:'A', bpm:0, mix:{drums:true, bass:true, chords:true}, scale:''}, chord:{root:'C', q:''}, sc:{root:'A', id:'minpent', deg:true}, met:{bpm:80, n:4, sub:1}, best:{ear:0, neck:0}, tone:'jazz', vol:80, inst:'guitar', chosen:false, lvl:{}, rank:{}, began:{}, at:{}, aloud:false, coach:{say:true, right:0, total:0}, chat:{m:[]}, mq:{id:'rast', root:'', step:0, iqa:'maqsum'}, lib:{mode:'style', id:'blues', key:'', step:0, seed:1, song:0, skey:'', voice:'', chords:'Am | F | C | G', feel:'rock', bpm:90}, tr:{on:false, up:5, every:2}, loop:{piece:'melody:0', chords:['Dm7','G7','Cmaj7','']}};
+const OLD = {guitar:[0,2,5,8], bass:[0,1,3,4], piano:[0,1,3,4], oud:[0,1,3,4]};   // how levels were saved before there were five
+const merge = o => { if (!o) return; for (const k in S) if (o[k] !== undefined) S[k] = typeof S[k] === 'object' ? {...S[k], ...o[k]} : o[k]; for (const k in S.lvl) S.rank[k] ??= Math.max(0, OLD[k]?.indexOf(S.lvl[k]) ?? 0); S.lvl = {}; for (const k in S.rank) if (!(S.rank[k] >= 0 && S.rank[k] < 5)) S.rank[k] = 0; if (!Jam.JAMS[S.jam.id]) S.jam.id = 'blues'; if (!M.SCALES[S.sc.id]) S.sc.id = 'minpent'; if (!['nylon','jazz'].includes(S.tone)) S.tone = 'jazz'; if (!COURSES[S.inst] || S.inst === 'read') S.inst = 'guitar'; if (!M.MAQAM[S.mq.id]) S.mq.id = 'rast'; if (!M.IQA[S.mq.iqa]) S.mq.iqa = 'maqsum'; if (!Array.isArray(S.chat.m)) S.chat.m = []; };
 try { merge(JSON.parse(localStorage.getItem(KEY))); } catch {}
 // Which course is on the page: the instrument's own, or reading music, which is the same for every instrument.
 let CK = 'guitar'; const useCourse = k => { CK = k; globalThis.COURSE = COURSES[k]; globalThis.LESSONS = COURSE.flatMap(u => u.l); };
@@ -21,7 +22,7 @@ const isDone = id => !!S.done[id]?.on;
 const setDone = (id, on) => { S.done[id] = {on, at: Date.now()}; save(); mine?.doc(id).set(S.done[id]).catch(() => {}); };
 // The name on a dot: C D E, or Do Re Mi when the student prefers it.
 const nn = n => S.names === 'sol' ? sol(n) : n;
-const nextLesson = () => LESSONS.slice(LESSONS.findIndex(l => l.unit === COURSE[S.lvl[CK] || 0])).find(l => !isDone(l.id)) || LESSONS.find(l => !isDone(l.id));
+const rank = (k = CK) => S.rank[k] || 0, levelOf = (n = rank(), k = CK) => COURSES[k].filter(u => u.lv === n).flatMap(u => u.l), nextLesson = () => levelOf().find(l => !isDone(l.id));
 
 /* ---------- drawings ---------- */
 const INLAY = [3,5,7,9,12,15];
@@ -237,50 +238,32 @@ const today = nx => {
   const old = LESSONS.filter(l => isDone(l.id)).sort((a, b) => S.done[a.id].at - S.done[b.id].at)[0], out = [isPiano() ? [2, T('Warm up'), T('Five slow notes with each hand'), 'l-p-hand'] : [2, T('Tune up'), T('Get every string right'), 'tune']];
   out.push(old ? [4, T('Review'), old.t, 'l-' + old.id] : [3, isPiano() ? T('Say hello to the keys') : T('Say hello to the neck'), T('Tap the notes and listen'), 'train']);
   if (nx) out.push([Math.min(nx.m, 10), T('Learn'), nx.t, 'l-' + nx.id]);
-  out.push(old && LESSONS.filter(l => isDone(l.id)).length > 5 ? [4, T('Play'), isOud() ? T('Improvise in a maqam') : T('Have fun with a backing track'), isOud() ? 'lib' : 'jam'] : [2, T('Listen'), isOud() ? T('Hear a rhythm and tap your foot') : T('Hear a blues and tap your foot'), 'jam']); return out;
+  if (rank()) out.push(old && LESSONS.filter(l => isDone(l.id)).length > 5 ? [4, T('Play'), isOud() ? T('Improvise in a maqam') : T('Have fun with a backing track'), isOud() ? 'lib' : 'jam'] : [2, T('Listen'), isOud() ? T('Hear a rhythm and tap your foot') : T('Hear a blues and tap your foot'), 'jam']); return out;
 };
 const words = (l, i) => { const src = l.en.s, tr = LANG[School.lang]?.words, before = src.slice(0, i).join(' '); return WORDS.map((w, k) => ({k, m: src[i].match(w.re), w})).filter(x => x.m && !x.w.re.test(before)).slice(0, 3).map(x => tr ? tr[x.k].map(School.iso) : [x.m[2], x.w.d]); };
-const describe = (src, beats, sp) => { // a bar of tab in plain words
-  const out = []; let t = 0;
-  for (const e of M.parseTab(src).events) {
-    if (e.bar) continue;
-    const say = e.rest ? T('rest') : e.chord ? `${e.chord}: ${e.dir === 'u' ? T('strum up') : T('strum down')}${e.chop ? ' ' + T('(short)') : ''}` : e.notes.map(n => n.tech === 'x' ? T('string {s} muted', {s:6-n.s}) : where(n, 0, sp) + (n.tech ? ' ' + T({b:'(bend up)', h:'(hammer on)', p:'(pull off)', s:'(slide)', v:'(vibrato)', t:'(tremolo)'}[n.tech]) : '')).join(' + ');
-    const at = (t % beats) + 1, f = at % 1, beat = Math.floor(at) + (f ? f === .5 ? T(' and') : f < .5 ? ' e' : ' a' : '');
-    const L = out.at(-1); if (L && L.say === say) L.n++; else out.push({beat, say, n: 1}); t += e.dur;
-  }
-  return out.map(o => `<li><b>${o.beat}</b> ${esc(o.say)}${o.n > 1 ? ` <em>×${o.n}</em>` : ''}</li>`).join('');
-};
 const ladder = w => {
   const out = [];
   if (w.k === 'chords') {
     out.push({g:'Chords', t: w.v.length > 1 ? T('Build each chord, one finger at a time') : T('Build the chord, one finger at a time'), p:T('Press Next finger and copy it on your guitar. When all the fingers are down, pick the strings one by one.'), build:w.v});
     if (w.v.length > 1) out.push({g:'Chords', t:T('Practise the changes'), p:T('The first box is the chord to play now. The second is what comes next, so you can get ready. Start slowly.'), change:w.v});
   } else if (w.k === 'tab') {
-    const bars = w.src.split('|').map(b => b.trim()), per = bars.length > 4 ? 2 : 1, slow = Math.max(40, Math.round(w.bpm * .6)), seen = new Set(), base = {...w, k:'tab'};
-    out.push({g:'Play it', t:T('Listen to it first'), p:T('Do not play yet. Press Play, watch the red marker, and tap your foot.'), w:[{...base}]});
-    if (bars.length > 1) for (let i = 0; i < bars.length; i += per) {
-      const src = bars.slice(i, i + per).join(' | '); if (seen.has(src)) continue; seen.add(src);
-      const nm = per > 1 && i + 1 < bars.length ? T('Bars {a} and {b}', {a:i+1, b:i+2}) : T('Bar {a}', {a:i+1});
-      out.push({g:'Play it', t:T('{bar}, slowly', {bar:nm}), p:T('Only this small part. Read the list, find the notes without the player, then loop it.'), bar:src, sp:w.sp, beats:w.beats || 4, w:[{...base, name:nm, src, start:slow}]});
-    }
-    out.push({g:'Play it', t: bars.length > 1 ? T('Put it together, slowly') : T('Play it slowly'), p:T('Keep going if you make a mistake. Get three clean passes before you move on.'), reps:1, ...(bars.length > 1 ? {} : {bar:w.src, sp:w.sp, beats:w.beats || 4}), w:[{...base, start:slow}]});
-    out.push({g:'Play it', t:T('Bring it up to speed'), p:T('Switch on the speed trainer and let it carry you to {n}. If it falls apart, go down by 10.', {n:w.bpm}), reps:1, w:[{...base, start:Math.round(w.bpm * .8)}]});
+    const slow = Math.max(40, Math.round(w.bpm * .6)), many = w.src.includes('|');   // the bars themselves are learnt together with the teacher, in stages()
+    out.push({g:'Play it', t: many ? T('Put it together, slowly') : T('Play it slowly'), p:T('Keep going if you make a mistake. Get three clean passes before you move on.'), reps:1, w:[{...w, start:slow}]});
+    if (!w.mini && many) out.push({g:'Play it', t:T('Bring it up to speed'), p:T('Switch on the speed trainer and let it carry you to {n}. If it falls apart, go down by 10.', {n:w.bpm}), reps:1, w:[{...w, start:Math.round(w.bpm * .8)}]});
   } else if (w.k === 'keys') {
-    const base = {...w}, slow = Math.max(40, Math.round(w.bpm * .6)), R = w.r ? w.r.split(' | ') : [], L = w.l ? w.l.split(' | ') : [], n = Math.max(R.length, L.length), two = R.length && L.length, per = n > 4 ? 2 : 1;
-    out.push({g:'Play it', t:T('Listen to it first'), p:T('Do not play yet. Press Play, watch the keys light up, and tap your foot.'), w:[base]});
-    if (two) out.push({g:'Play it', t:T('Right hand alone'), p:T('Learn this hand until it feels easy. The other hand can rest.'), reps:1, w:[{...base, hand:'r', start:slow}]}, {g:'Play it', t:T('Left hand alone'), p:T('Learn this hand until it feels easy. The other hand can rest.'), reps:1, w:[{...base, hand:'l', start:slow}]});
-    if (n > 1) for (let i = 0; i < n; i += per) { const nm = per > 1 && i + 1 < n ? T('Bars {a} and {b}', {a:i+1, b:i+2}) : T('Bar {a}', {a:i+1}), cut = x => x.slice(i, i + per).join(' | '); out.push({g:'Play it', t:T('{bar}, slowly', {bar:nm}), p:T('Only this small part. Find the keys without the player first, then loop it.'), w:[{...base, name:nm, r:cut(R), l:cut(L), flats:/[A-G]b\d/.test(w.r + w.l), start:slow}]}); }
-    out.push({g:'Play it', t:T('Bring it up to speed'), p:T('Switch on the speed trainer and let it carry you to {n}. If it falls apart, go down by 10.', {n:w.bpm}), reps:1, w:[{...base, start:Math.round(w.bpm * .7)}]});
+    const slow = Math.max(40, Math.round(w.bpm * .6)), two = w.r && w.l;
+    if (two) out.push({g:'Play it', t:T('Right hand alone'), p:T('Learn this hand until it feels easy. The other hand can rest.'), reps:1, w:[{...w, hand:'r', start:slow}]}, {g:'Play it', t:T('Left hand alone'), p:T('Learn this hand until it feels easy. The other hand can rest.'), reps:1, w:[{...w, hand:'l', start:slow}]});
+    out.push({g:'Play it', t:T('Put it together, slowly'), p:T('Keep going if you make a mistake. Get three clean passes before you move on.'), reps:1, w:[{...w, start:slow}]}, {g:'Play it', t:T('Bring it up to speed'), p:T('Switch on the speed trainer and let it carry you to {n}. If it falls apart, go down by 10.', {n:w.bpm}), reps:1, w:[{...w, start:Math.round(w.bpm * .8)}]});
   } else if (w.k === 'cards') {
     out.push({g:'Chords', t:T('See and hear each chord'), p:T('Tap a card, listen, then find the same notes on your instrument. Say the name of each note.'), w:[w]});
     if (w.v.length > 1) out.push({g:'Chords', t:T('Practise the changes'), p:T('The first box is the chord to play now. The second is what comes next, so you can get ready. Start slowly.'), change:w.v, style:w.style});
   } else if (w.k === 'scale' && S.inst !== 'guitar') {
-    out.push({g:'Scale', t:T('Find the home notes'), p:T('The dots show every {n} here. Play each one and say its name. They are where your phrases come to rest.', {n:both(w.root)}), w:[{...w, roots:true}]});
+    out.push({g:'Scale', t:T('Find the home notes'), p:T('The dots show every {n} here. Play each one and say its name. They are where your phrases come to rest.', {n:both(w.root)}), w:[{...w, roots:true}]}, {g:'Scale', t:T('Learn it note by note'), p:T('One octave, from home to home.'), duo:w});
     out.push({g:'Scale', t:T('The whole shape'), p:T('Go up slowly, then down. Then turn the numbers off and name the notes.'), reps:1, w:[w]});
   } else if (w.k === 'scale') {
     out.push({g:'Scale', t:T('Find the home notes'), p:T('The dots show every {n} in this part of the neck. Play each one and say its name. They are where your phrases come to rest.', {n:both(w.root)}), w:[{...w, roots:true}]});
-    out.push({g:'Scale', t:T('The three thick strings'), p:T('This is half of the shape. Play it up and down five times, slowly.'), w:[{...w, strings:[0,1,2]}]});
-    out.push({g:'Scale', t:T('The three thin strings'), p:T('Now the other half, the same way.'), w:[{...w, strings:[3,4,5]}]});
+    out.push({g:'Scale', t:T('The three thick strings'), p:T('This is half of the shape. Play it up and down five times, slowly.'), duo:{...w, strings:[0,1,2]}});
+    out.push({g:'Scale', t:T('The three thin strings'), p:T('Now the other half, the same way.'), duo:{...w, strings:[3,4,5]}});
     out.push({g:'Scale', t:T('The whole shape'), p:T('Join the two halves. Then turn the numbers off and name the notes.'), reps:1, w:[w]});
   } else if (w.k === 'score') {
     out.push({g:'Read it', t:T('Read it with your eyes'), p:T('Look at the clef, the key and the fastest notes. Press Play and follow with your finger.'), w:[w]});
@@ -300,10 +283,19 @@ const ladder = w => {
   }
   return out;
 };
+// A lesson is one line of steps. In each step the teacher explains one thing and the student plays it at once, on the same screen.
 const stages = l => {
-  const G = GUIDE[l.id], a = [{g:'Understand', t:T('What you will do'), why:true}];
-  l.s.forEach((s, i) => { const k = G[3][i], w = k !== '-' && l.w[k]; a.push({g:'Understand', big:s, i, words:words(l, i), w: w ? [w.k === 'jam' ? {...w} : w] : []}); });
-  let last = ''; for (const w of l.w) for (const x of ladder(w)) a.push(x);
+  const G = GUIDE[l.id], a = [{g:'Learn and play', t:T('What you will do'), why:true}], big = l.w.filter(w => !w.mini), queue = big.flatMap(w => ['tab','keys'].includes(w.k) ? Dn.parts(w).map(p => ({w, p})) : []), take = w => { const i = queue.findIndex(x => !w || x.w === w); return i < 0 ? null : queue.splice(i, 1)[0].p; }, shown = new Set();
+  const body = COURSE.indexOf(l.unit) === 0 && CK !== 'read' && !l.w.some(w => w.mini);   // the very first lessons are about sitting and holding: no notes before their time
+  l.s.forEach((s, i) => { const k = G[3][i], w = k !== '-' && l.w[k], st = {g:'Learn and play', big:s, i, words:words(l, i)};
+    if (w?.mini || (w && l.w.some(x => x.mini))) { if (w.k === 'chords') st[w.v.length > 1 ? 'change' : 'build'] = w.v; else if (w.k === 'tab' || w.k === 'keys') { st.duo = w; queue.splice(0, queue.length, ...queue.filter(x => x.w !== w)); } else st.w = [w]; }
+    else if (w && (w.k === 'tab' || w.k === 'keys')) { st.duo = take(w); if (!st.duo) st.w = [w]; }
+    else if (w && w.k === 'chords' && !shown.has(w)) { shown.add(w); st.w = [w]; }
+    else if (w) st.w = [w.k === 'jam' ? {...w} : w];
+    else { st.duo = body ? null : take(); if (!st.duo) st.now = true; }
+    a.push(st); });
+  queue.forEach(({w, p}) => a.push({g:'Learn and play', t:`${T(w.name)}: ${p.title}`, duo:p}));
+  for (const w of big) for (const x of ladder(w)) a.push(x);
   a.push({g:'Check', t:T('Avoid this common mistake'), big2:l.x}, {g:'Check', t:T('Quick check'), quiz:true});
   const ch = l.w.find(w => w.k === 'chords'), names = ch && [...new Set(ch.v.map(v => M.parseChord(v).label))]; if (names?.length > 2) a.push({g:'Check', t:T('Which chord is this?'), name:ch.v});
   a.push({g:'Check', t:T('Are you ready to move on?'), end:true}); return a;
@@ -372,7 +364,7 @@ const quizInto = (host, l) => {
 };
 let CTX = null; const HOME = () => CK === 'read' ? 'read' : 'learn';
 const guided = l => {
-  const st = stages(l), G = GUIDE[l.id], groups = [...new Set(st.map(s => s.g))], nx = LESSONS[LESSONS.indexOf(l) + 1]; let n = Math.min(S.step[l.id] || 0, st.length - 1);
+  const st = stages(l), G = GUIDE[l.id], groups = [...new Set(st.map(s => s.g))], nx = LESSONS.slice(LESSONS.indexOf(l) + 1).find(x => x.unit.lv === l.unit.lv); let n = Math.min(S.step[l.id] || 0, st.length - 1);
   view.innerHTML = `<section class="band sky ghead" style="--art:url(${art(COURSE.indexOf(l.unit))})"><div class="row" style="justify-content:space-between"><p><a href="#${HOME()}">${T(NAME[CK])}</a> / ${l.unit.t}</p><button class="ghost" id="mode">${T('Whole lesson')}</button></div><h1>${esc(l.t)}</h1><nav class="groups" aria-label="${T('Parts of this lesson')}">${groups.map(g => { const k = st.filter(s => s.g === g).length; return `<button data-g="${g}" style="flex:${k}"><span>${T(g)}</span><i>${'<u></u>'.repeat(k)}</i></button>`; }).join('')}</nav></section>
     <section class="band stage" id="stage" tabindex="-1"></section><div class="bar2"><button id="back">${T('Back')}</button><span id="count"></span><button id="hard">${T('This is hard')}</button><button class="go" id="next">${T('Next')}</button></div>`;
   $('#mode').onclick = () => { S.whole = true; save(); route(true); scrollTo(0, 0); };
@@ -380,16 +372,17 @@ const guided = l => {
   const show = (k, focus) => {
     halt(); teacher.hush(); n = k; S.step[l.id] = n; S.began[CK] ||= Date.now(); S.at[CK] = {id: l.id, n: n + 1, of: st.length, t: Date.now()}; save(); sendPlace(); const s = st[n];
     dots.forEach((d, i) => d.className = i < n ? 'was' : i === n ? 'is' : ''); $$('[data-g]', view).forEach(b => b.toggleAttribute('aria-current', b.dataset.g === s.g));
-    $('#count').textContent = T('Step {a} of {b}', {a:n+1, b:st.length}); $('#back').disabled = !n; $('#next').hidden = !!s.end;
+    $('#count').textContent = T('Step {a} of {b}', {a:n+1, b:st.length}); $('#back').disabled = !n; $('#next').hidden = !!s.end; $('#next').classList.toggle('go', !s.duo); host.classList.toggle('dstep', !!s.duo);
     let h = s.t ? `<h2>${esc(s.t)}</h2>` : '';
     if (s.why) h += `<div class="chalk"><p>${esc(l.g)}</p></div><p class="lead">${esc(G[0])}</p><h3>${T('By the end you can say')}</h3><ul class="can">${G[2].map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>${T('About {n} minutes. You can stop at any step, and it will remember your place.', {n:l.m})}</p>`;
     if (s.big) h += `<div class="chalk"><p>${esc(s.big)}</p></div>${s.words.length ? `<dl class="words">${s.words.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}`;
     if (s.big2) h += `<p class="big">${esc(s.big2)}</p>`; if (s.p) h += `<p class="lead">${esc(s.p)}</p>`;
-    if (s.bar) h += `<ol class="notes" aria-label="${T('Notes in this part')}">${s.bar.split(' | ').map((b, i, a) => (a.length > 1 ? `<li class="br">${i ? T('Second bar') : T('First bar')}</li>` : '') + describe(b, s.beats, s.sp)).join('')}</ol>`;
-    const talk = s.why || s.big2 || n === Math.floor(st.length / 2) || (n && st[n-1].g !== s.g);
-    host.innerHTML = `<p class="help" hidden></p>${talk ? `<div class="talk">${School.face()}<p>${esc(cheer(l, n))}</p></div>` : ''}<div class="row helpers"></div>${h}<div class="slot"></div>`; const slot = $('.slot', host);
+    const talk = s.why || s.big2 || n === Math.floor(st.length / 2) || (n && st[n-1].g !== s.g), easy = !s.duo;
+    host.innerHTML = `<p class="help" hidden></p>${talk && easy ? `<div class="talk">${School.face()}<p>${esc(cheer(l, n))}</p></div>` : ''}${easy ? '<div class="row helpers"></div>' : ''}${h}<div class="slot"></div>${easy ? '' : '<div class="row helpers"></div>'}`; const slot = $('.slot', host);
     const text = () => [s.t, s.why && l.g, s.why && G[0], s.big, s.big2, s.p, s.quiz && l.q[0]].filter(Boolean).join('. ').replace(/([.!?؟:])\. /g, '$1 '); CTX = {l, text}; const hp = $('.helpers', host), read = teacher.reader(hp, text);
-    hp.insertAdjacentHTML('beforeend', `<button class="askb">${T('Ask the teacher')}</button><label class="fld"><input type="checkbox" class="sw1"${S.aloud ? ' checked' : ''}> ${T('Read every step aloud')}</label>`); $('.askb', hp).onclick = teacher.open; $('input', hp).onchange = e => { S.aloud = e.target.checked; save(); if (S.aloud) read(); else teacher.hush(); }; if (S.aloud && focus) read();
+    hp.insertAdjacentHTML('beforeend', `<button class="askb">${T('Ask the teacher')}</button><label class="fld"><input type="checkbox" class="sw1"${S.aloud ? ' checked' : ''}> ${T('Read every step aloud')}</label>`); $('.askb', hp).onclick = teacher.open; $('input', hp).onchange = e => { S.aloud = e.target.checked; save(); if (S.aloud) read(); else teacher.hush(); }; if (S.aloud && focus && !(s.duo && Dn.live.on)) read();
+    if (s.now) slot.innerHTML = `<p class="lead">${T('Do it now, with your instrument. When it feels right, go on.')}</p>`;
+    if (s.duo) Dn.duo(slot, s.duo, {say: text(), lv: l.unit.lv, auto: focus, title: s.t ? '' : T(s.duo.name) === T('Your turn') ? '' : `${T(s.duo.name)}${s.duo.title ? ': ' + s.duo.title : ''}`, next: st[n + 1] && (() => show(n + 1, true))});
     if (s.w) slot.append(...s.w.map(widget));
     if (s.build) buildChord(slot, s.build); if (s.change) changer(slot, s.change, s.style); if (s.quiz) quizInto(slot, l);
     if (s.name) { let v; const ask = () => { v = s.name[Math.floor(Math.random() * s.name.length)]; const labs = [...new Set(s.name.map(x => M.voicing(x).label))]; slot.innerHTML = `<div class="build"><div class="bx">${chordBox(M.voicing(v))}</div><div class="stack"><div class="ans">${labs.map(x => `<button data-n="${x}">${x}</button>`).join('')}</div><p class="msg" role="status"></p></div></div>`; }; ask();
@@ -398,9 +391,9 @@ const guided = l => {
     if (s.end) {
       slot.innerHTML = `<p class="lead">${T('Tick what is true. If something is not true yet, that is fine. Repeat the part you need tomorrow.')}</p><ul class="ready">${G[2].map((x, i) => `<li><label class="fld"><input type="checkbox" id="rd${i}"> ${esc(x)}</label></li>`).join('')}</ul><div class="row"><button class="go" id="done"></button><button id="again">${T('Practise it again')}</button>${nx ? `<a class="btn" id="nxl" href="#l-${nx.id}">${T('Next')}: ${esc(nx.t)}</a>` : `<a class="btn" id="nxl" href="#${HOME()}">${T('Back to the course')}</a>`}</div>`;
       const d = $('#done'), lab = () => { d.textContent = isDone(l.id) ? T('Done. Undo?') : T('Mark lesson as done'); d.classList.toggle('go', !isDone(l.id)); $('#nxl').classList.toggle('go', isDone(l.id)); }; lab();
-      d.onclick = () => { const on = !isDone(l.id); setDone(l.id, on); if (on) { S.step[l.id] = 0; save(); party(host, l); } lab(); say(on ? T('Lesson marked done') : T('Lesson marked not done')); }; $('#again').onclick = () => show(Math.max(0, st.findIndex(x => x.g !== 'Understand')), true);
+      d.onclick = () => { const on = !isDone(l.id); setDone(l.id, on); if (on) { S.step[l.id] = 0; save(); party(host, l); } lab(); say(on ? T('Lesson marked done') : T('Lesson marked not done')); }; $('#again').onclick = () => show(Math.max(0, st.findIndex(x => x.duo || x.w || x.build)), true);
     }
-    if (focus) { host.focus({preventScroll: true}); scrollTo(0, 0); }
+    if (focus) { host.focus({preventScroll: true}); scrollTo(0, s.duo && innerWidth < 761 ? host.getBoundingClientRect().top + scrollY - $('.top').offsetHeight : 0); }
   };
   $('#next').onclick = () => show(n + 1, true); $('#back').onclick = () => show(n - 1, true);
   $('#hard').onclick = () => { const h = $('.help', host); h.hidden = !h.hidden; h.innerHTML = `<b>${T('Make it easier.')}</b> ${esc(G[1])}`; if (!h.hidden) h.scrollIntoView({block: 'center'}); };
@@ -422,8 +415,9 @@ let lastMove = Date.now(), logged = 0; for (const e of ['pointerdown','keydown',
 setInterval(() => { if (document.hidden || (!Sound.playing && Date.now() - lastMove > 90000)) return; const k = School.day(); S.days[k] = (S.days[k] || 0) + 1/3; save(); if (++logged % 6 === 0) mine?.doc('diary').set({days:S.days, at:Date.now()}).catch(() => {}); }, 20000);
 
 /* ---------- pages ---------- */
-const context = () => ({done: COURSES[S.inst].flatMap(u => u.l).filter(l => isDone(l.id)).length, of: COURSES[S.inst].flatMap(u => u.l).length, page: view.dataset.page, ...(CTX ? {lesson: CTX.l.en.t, goal: CTX.l.en.g, step: CTX.text().slice(0, 700)} : {})});
+const context = () => ({level: LV[rank(S.inst)][0], done: COURSES[S.inst].flatMap(u => u.l).filter(l => isDone(l.id)).length, of: COURSES[S.inst].flatMap(u => u.l).length, page: view.dataset.page, ...(CTX ? {lesson: CTX.l.en.t, goal: CTX.l.en.g, step: CTX.text().slice(0, 700)} : {})});
 const teacher = Teacher({S, $, $$, esc, save, halt, own, where, low, context});
+const Dn = Duo({S, $, $$, esc, save, own, halt, neck, pluck, tuning, isPiano, isOud, place, chordBox, scaleDots, teacher});
 const Sc = Score({S, $, $$, esc, opts, deck, halt, own, save, nn, neck, pluck, where, tuning, teacher});
 const St = Studio({teacher, S, $, $$, view, esc, opts, deck, halt, own, save, nn, chordBox, jamWidget, tabWidget, neck, scaleDots, playScale, isDone, setDone, pluck});
 const STR = () => ({bass:['','','E','A','D','G'], oud:['C','F','A','D','G','C']}[S.inst] || ['E','A','D','G','B','E']);
@@ -441,16 +435,21 @@ const MASTERS = [["Wes Montgomery","1923–1968",'He plucked with his bare thumb
 const LOOPS = [['Easy',['G','C','D','Em']],['Blues',['A7','D7','A7','E7']],['Jazz',['Dm7','G7','Cmaj7','']],['Bossa',['Am7','D7','Gmaj7','Cmaj7']]];
 const tally = k => { const ls = COURSES[k].flatMap(u => u.l); return [ls.filter(l => isDone(l.id)).length, ls.length]; };
 // Where to go on in a course: the lesson that was left open, or the next one.
-const goOn = k => { const was = CK; useCourse(k); const a = S.at[k], l = a && LESSONS.find(x => x.id === a.id), nx = nextLesson() || LESSONS[0], n = tally(k)[0]; useCourse(was); return l && !isDone(l.id) ? {l, at: a, label: T('You stopped here')} : {l: nx, label: n ? T('Your next lesson') : T('Your first lesson')}; };
-const LV = [[K('Beginner'),K('I have never played, or only a little.')],[K('I know the basics'),K('I can play simple things and want to go on.')],[K('Intermediate'),K('I play songs and want style, speed and theory.')],[K('Advanced'),K('I want to improvise and play like a professional.')]];
-const STARTS = {guitar:[0,2,5,8], bass:[0,1,3,4], piano:[0,1,3,4], oud:[0,1,3,4]};
+const goOn = k => { const was = CK; useCourse(k); const a = S.at[k], l = a && levelOf().find(x => x.id === a.id), nx = nextLesson() || levelOf(Math.min(4, rank() + 1)).find(l => !isDone(l.id)) || LESSONS.at(-1), n = tally(k)[0]; useCourse(was); return l && !isDone(l.id) ? {l, at: a, label: T('You stopped here')} : {l: nx, label: n ? T('Your next lesson') : T('Your first lesson')}; };
+const LV = [[K('Beginner'),K('I have never played, or only a little.')],[K('I know the basics'),K('I can play simple things and want to go on.')],[K('Intermediate'),K('I play songs and want style, speed and theory.')],[K('Advanced'),K('I want to improvise and play difficult music.')],[K('Professional'),K('I want to perform, arrange and work with other musicians.')]];
+const setRank = n => { S.rank[CK] = n; S.began[CK] ||= Date.now(); save(); sendPlace(); };
+// The five levels as a row of steps. Only the lessons of the chosen one are shown.
+const strip = () => `<ol class="lvs" aria-label="${T('My level')}">${LV.map(([n], i) => { const ls = levelOf(i), k = ls.filter(l => isDone(l.id)).length; return `<li><button data-rank="${i}" aria-pressed="${i === rank()}"><small>${i + 1}</small><b>${T(n)}</b><span>${k}/${ls.length}</span></button></li>`; }).join('')}</ol>`;
+const onStrip = () => $$('[data-rank]', view).forEach(b => b.onclick = () => { setRank(+b.dataset.rank); route(true); if (b.classList.contains('go')) scrollTo(0, 0); });
+const levelDone = () => { const n = rank(), up = LV[n + 1]; return nextLesson() ? '' : `<div class="up"><h2>${T('Level finished: {n}. Bravo!', {n:T(LV[n][0])})}</h2>${up ? `<button class="go" data-rank="${n + 1}">${T('Go up to: {n}', {n:T(up[0])})}</button>` : `<p>${T('You finished the whole course. Now play for people.')}</p>`}</div>`; };
 const TOOLS = {lib:1, notes:1, chords:1, scales:1, loop:1, jam:1, tune:1, train:1};
-const toolsFor = () => isOud() ? [['lib',K('Maqam library'),K('Thirteen maqamat: notes, phrases, rhythm, taqsim.')],['jam',K('Arabic rhythms'),K('Eleven rhythms with drum, to play along.')],['loop',K('Practice loops'),K('Repeat any piece and make it faster little by little.')],['tune',K('Tuner and metronome'),K('Tune your strings and keep time.')],['notes',K('Notes'),K('Every note, its names and where to find it.')],['train',K('Ear and notes'),K('Two small games for your ear and your eyes.')]]
+const OPENS = {lib:2, jam:1, chords:1, scales:1}, toolsFor = () => allTools().filter(x => (isOud() && x[0] === 'lib' ? 1 : OPENS[x[0]] || 0) <= rank(S.inst));
+const allTools = () => isOud() ? [['lib',K('Maqam library'),K('Thirteen maqamat: notes, phrases, rhythm, taqsim.')],['jam',K('Arabic rhythms'),K('Eleven rhythms with drum, to play along.')],['loop',K('Practice loops'),K('Repeat any piece and make it faster little by little.')],['tune',K('Tuner and metronome'),K('Tune your strings and keep time.')],['notes',K('Notes'),K('Every note, its names and where to find it.')],['train',K('Ear and notes'),K('Two small games for your ear and your eyes.')]]
   : [['lib',K('Style library'),K('41 styles, 20 songs, and your own song with a band.')],['jam',K('Backing tracks'),K('Play over a band in any key.')],['loop',K('Practice loops'),K('Repeat any piece and make it faster little by little.')],['chords',K('Chords'),K('Every chord, with its sound and shape.')],['scales',K('Scales'),K('Every scale on your instrument.')],isPiano() ? ['tune',K('Metronome'),K('Keep steady time.')] : ['tune',K('Tuner and metronome'),K('Tune your strings and keep time.')],['notes',K('Notes'),K('Every note, its names and where to find it.')],['train',K('Ear and notes'),K('Two small games for your ear and your eyes.')]];
-const pathOf = (nx, n) => `<section class="band"><div class="row" style="justify-content:space-between"><h2>${T('My path')}</h2><p>${T('{a} of {b} lessons done', {a:n, b:LESSONS.length})}</p></div><div class="meter" style="margin-top:12px"><i style="width:${n / LESSONS.length * 100}%"></i></div>
-      <p style="margin-top:14px">${T('Go in order if you are new. If you already play, open any lesson that interests you.')}</p>
-      <div class="units">${COURSE.map((u, i) => { const k = u.l.filter(l => isDone(l.id)).length; return `<div class="unit"><div class="plate"><img src="${art(i)}" alt="" loading="lazy" width="640" height="480"><span>${S.lvl[CK] === i ? T('You start here') : T('Room {n}', {n:i+1})}</span><span>${k}/${u.l.length}</span></div><h3>${u.t}</h3><p>${u.d}</p><ul>${u.l.map(l => `<li class="${l === nx ? 'next' : ''}"><a href="#l-${l.id}"><i class="tick ${isDone(l.id) ? 'on' : ''}"></i><span>${esc(l.t)}${isDone(l.id) ? `<b class="sr"> (${T('done')})</b>` : ''}</span><small>${l === nx ? T('Next up') : T('{n} min', {n:l.m})}</small></a></li>`).join('')}</ul></div>`; }).join('')}</div></section>`;
-let placeTimer; const sendPlace = () => { clearTimeout(placeTimer); placeTimer = setTimeout(() => mine?.doc('place').set({at: S.at, began: S.began, lvl: S.lvl, t: Date.now()}).catch(() => {}), 2500); };
+const pathOf = nx => { const us = COURSE.filter(u => u.lv === rank()), ls = levelOf(), n = ls.filter(l => isDone(l.id)).length; return `<section class="band"><div class="row" style="justify-content:space-between"><h2>${T('Level {n}: {t}', {n:rank() + 1, t:T(LV[rank()][0])})}</h2><p>${T('{a} of {b} lessons done', {a:n, b:ls.length})}</p></div><div class="meter" style="margin-top:12px"><i style="width:${n / ls.length * 100}%"></i></div>
+      <p style="margin-top:14px">${T('Go down the list, one lesson after the other. Each one uses only what you have already learnt.')}</p>${levelDone()}
+      <div class="units">${us.map((u, i) => { const k = u.l.filter(l => isDone(l.id)).length; return `<div class="unit"><div class="plate"><img src="${art(COURSE.indexOf(u))}" alt="" loading="lazy" width="640" height="480"><span>${T('Room {n}', {n:i+1})}</span><span>${k}/${u.l.length}</span></div><h3>${u.t}</h3><p>${u.d}</p><ul>${u.l.map(l => `<li class="${l === nx ? 'next' : ''}"><a href="#l-${l.id}"><i class="tick ${isDone(l.id) ? 'on' : ''}"></i><span>${esc(l.t)}${isDone(l.id) ? `<b class="sr"> (${T('done')})</b>` : ''}</span><small>${l === nx ? T('Next up') : T('{n} min', {n:l.m})}</small></a></li>`).join('')}</ul></div>`; }).join('')}</div></section>`; };
+let placeTimer; const sendPlace = () => { clearTimeout(placeTimer); placeTimer = setTimeout(() => mine?.doc('place').set({at: S.at, began: S.began, rank: S.rank, t: Date.now()}).catch(() => {}), 2500); };
 // The oud's library: every maqam as a small course.
 const MSTEPS = [K('Listen'),K('The notes'),K('Phrases'),K('Rhythm'),K('Your taqsim')];
 const maqamLib = () => {
@@ -472,13 +471,13 @@ const rhythms = () => {
 const pages = {
   lib() { isOud() ? maqamLib() : St.lib(); },
   loop() {
-    const L = S.loop, all = LESSONS.flatMap(l => l.w.map((w, i) => [l, w, l.id + ':' + i])).filter(x => x[1].k === 'tab' || x[1].k === 'keys'); if (!all.some(x => x[2] === L.piece)) L.piece = all.find(x => x[2] === 'melody:0' || x[2] === 'p-ode:0')?.[2] || all[0][2];
+    const L = S.loop, all = LESSONS.flatMap(l => l.w.map((w, i) => [l, w, l.id + ':' + i])).filter(x => (x[1].k === 'tab' || x[1].k === 'keys') && !x[1].mini && x[0].unit.lv <= rank()); if (!all.some(x => x[2] === L.piece)) L.piece = all.find(x => x[2] === 'melody:0' || x[2] === 'p-ode:0')?.[2] || all[0][2];
     const list = ['','C','D','Dm','E','Em','F','G','A','Am','Bm','C7','D7','E7','F7','G7','A7','B7','Am7','Bm7','Cm7','Dm7','Em7','F#m7','Gm7','Cmaj7','Dmaj7','Fmaj7','Gmaj7','Bbmaj7','Bm7b5','C#dim7'];
     view.innerHTML = `<section class="band sky"><h1>${T('Practice loops')}</h1><p class="lead">${T('Pick a piece, choose the bars you want, and repeat them until they feel easy.')}</p><p class="kbh">${T('Keyboard: space to play or stop, up and down arrows for the tempo.')}</p></section>
       <section class="band"><label class="fld wide" for="piece"><b>${T('Choose a piece')}</b> <select id="piece">${COURSE.map(u => { const xs = all.filter(x => x[0].unit === u); return xs.length ? `<optgroup label="${esc(u.t)}">${opts(xs.map(x => [x[2], esc(T(x[1].name))]), L.piece)}</optgroup>` : ''; }).join('')}</select></label><div class="w" id="pl"></div></section>
-      <section class="band pale"${isOud() ? ' hidden' : ''}><h2>${T('My chord loop')}</h2><p style="margin:8px 0 14px">${T('Choose up to four chords, or start from a ready-made set. Change chord every four beats.')}</p><div class="pick" id="ready">${LOOPS.map(([n], i) => `<button data-l="${i}">${T(n)}</button>`).join('')}</div><div class="four">${[0,1,2,3].map(i => `<label for="c${i}">${T('Chord {n}', {n:i+1})}<select id="c${i}" dir="ltr">${opts(list.map(c => [c, c || '–']), L.chords[i])}</select></label>`).join('')}</div><div id="cl"></div></section>`;
+      <section class="band pale"${isOud() || !rank() ? ' hidden' : ''}><h2>${T('My chord loop')}</h2><p style="margin:8px 0 14px">${T('Choose up to four chords, or start from a ready-made set. Change chord every four beats.')}</p><div class="pick" id="ready">${LOOPS.map(([n], i) => `<button data-l="${i}">${T(n)}</button>`).join('')}</div><div class="four">${[0,1,2,3].map(i => `<label for="c${i}">${T('Chord {n}', {n:i+1})}<select id="c${i}" dir="ltr">${opts(list.map(c => [c, c || '–']), L.chords[i])}</select></label>`).join('')}</div><div id="cl"></div></section>`;
     const pick = () => St.player($('#pl'), all.find(x => x[2] === L.piece)[1]), chords = () => { const cs = L.chords.filter(Boolean); changer($('#cl'), cs.length ? cs : ['C'], isPiano() ? 'full' : undefined); };
-    $('#piece').onchange = e => { halt(); L.piece = e.target.value; save(); pick(); }; pick(); if (isOud()) return; chords();
+    $('#piece').onchange = e => { halt(); L.piece = e.target.value; save(); pick(); }; pick(); if (isOud() || !rank()) return; chords();
     [0,1,2,3].forEach(i => $('#c' + i).onchange = e => { halt(); L.chords[i] = e.target.value; save(); chords(); });
     $('#ready').onclick = e => { const b = e.target.closest('button'); if (!b) return; halt(); L.chords = [...LOOPS[b.dataset.l][1]]; save(); L.chords.forEach((c, i) => $('#c' + i).value = c); chords(); };
   },
@@ -490,22 +489,22 @@ const pages = {
       <div class="two doors"><a class="dcard" href="#read"><b>${T('Read music')}</b><span>${T('Learn sheet music step by step, for any instrument.')}</span></a><a class="dcard" href="#me"><b>${T('My page')}</b><span>${T('Where you started, where you stopped, and what comes next.')}</span></a></div></section>`;
   },
   level() {
-    const at = STARTS[S.inst], cur = S.lvl[S.inst];
-    view.innerHTML = `<section class="band sky"><p><a href="#start">${T('All instruments')}</a></p><h1>${T(NAME[S.inst])}</h1><p class="lead">${T('Where do you want to start? You can change this at any time, and every lesson stays open.')}</p></section>
-      <section class="band"><ol class="levels">${LV.map(([n, d], i) => `<li><button data-l="${at[i]}" aria-pressed="${cur === at[i]}"><b>${T(n)}</b><span>${T(d)}</span><small>${T('Starts at: {n}', {n:COURSE[at[i]].t})}</small></button></li>`).join('')}</ol><p style="margin-top:22px"><a href="#learn">${T('Or look at all the lessons and choose one yourself')}</a></p></section>`;
-    $('.levels').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.lvl[S.inst] = +b.dataset.l; S.began[S.inst] ||= Date.now(); save(); sendPlace(); location.hash = 'learn'; };
+    view.innerHTML = `<section class="band sky"><p><a href="#start">${T('All instruments')}</a></p><h1>${T(NAME[S.inst])}</h1><p class="lead">${T('Which level are you? You will see only the lessons of that level, in order. When you finish it, the next one opens.')}</p></section>
+      <section class="band"><ol class="levels">${LV.map(([n, d], i) => `<li><button data-l="${i}" aria-pressed="${S.rank[S.inst] === i}"><b>${i + 1}. ${T(n)}</b><span>${T(d)}</span><small>${T('First lesson: {n}', {n:levelOf(i)[0].t})}</small></button></li>`).join('')}</ol></section>`;
+    $('.levels').onclick = e => { const b = e.target.closest('button'); if (!b) return; setRank(+b.dataset.l); location.hash = 'learn'; };
   },
   learn() {
     const n = LESSONS.filter(l => isDone(l.id)).length, nx = nextLesson(), plan = today(nx), hero = S.inst === 'guitar' ? 'hero' : 'hero-' + S.inst, go = goOn(CK), ids = isOud() ? Object.keys(M.MAQAM) : Object.keys(Jam.JAMS), SET = isOud() ? M.MAQAM : Jam.JAMS;
     view.innerHTML = `<section class="club"><picture><source media="(max-width:760px)" srcset="img/${hero}-m.webp"><img src="img/${hero}.webp" alt="" width="1920" height="1080" fetchpriority="high"></picture><div class="in"><div class="hi"><p><a href="#start">${T('All instruments')}</a></p><h1>${T(NAME[S.inst])}</h1><p>${T('{n} lessons in order, from the first sound to the professional level.', {n:LESSONS.length})}</p>
-      <p class="lesson-of">${go.label}: <b>${esc(go.l.t)}</b>${go.at ? ` <span>${T('Step {a} of {b}', {a:go.at.n, b:go.at.of})}</span>` : ''}</p><a class="btn go" href="#l-${go.l.id}">${n || go.at ? T('Continue') : T('Start')}</a><a class="btn ghost" href="#level">${T('Change my level')}</a></div></div></section>
+      <p class="lesson-of">${go.label}: <b>${esc(go.l.t)}</b>${go.at ? ` <span>${T('Step {a} of {b}', {a:go.at.n, b:go.at.of})}</span>` : ''}</p><a class="btn go" href="#l-${go.l.id}">${n || go.at ? T('Continue') : T('Start')}</a></div></div></section>
+      <section class="band lvband"><h2>${T('My level')}</h2>${strip()}</section>
       <section class="band pale"><h2>${T('Today, about {n} minutes', {n:plan.reduce((a, x) => a + x[0], 0)})}</h2><ol class="plan">${plan.map(([m, t, d, h]) => `<li><a href="#${h}"><b>${esc(t)}</b><span>${esc(d)}</span><small>${T('{n} min', {n:m})}</small></a></li>`).join('')}</ol></section>
-      ${pathOf(nx, n)}
-      <section class="band styles pale"><div class="row" style="justify-content:space-between"><h2>${isOud() ? T('Every maqam, step by step') : T('Every style, step by step')}</h2><a class="btn" href="#lib">${isOud() ? T('Maqam library') : T('Style library')}</a></div><p style="margin:10px 0 18px">${isOud() ? T('Notes, phrases, rhythm and a taqsim in {n} maqamat.', {n:ids.length}) : T('Backing tracks, chords, licks and solos in {n} styles, in any key.', {n:ids.length})}</p><div class="chips">${ids.map(i => `<button data-style="${i}"${isDone(`g-${S.inst}-${i}`) ? ' class="was"' : ''}>${T(SET[i].n)}</button>`).join('')}</div></section>
-      <section class="band sky hero"${S.inst === 'guitar' ? '' : ' hidden'}><h2>${T('Listening corner')}</h2><p>${T('Press a style to hear where you are heading, or tap a note to play it. Its name appears.')}</p>
+      ${pathOf(nx)}
+      <section class="band styles pale"${rank() < (isOud() ? 1 : 2) ? ' hidden' : ''}><div class="row" style="justify-content:space-between"><h2>${isOud() ? T('Every maqam, step by step') : T('Every style, step by step')}</h2><a class="btn" href="#lib">${isOud() ? T('Maqam library') : T('Style library')}</a></div><p style="margin:10px 0 18px">${isOud() ? T('Notes, phrases, rhythm and a taqsim in {n} maqamat.', {n:ids.length}) : T('Backing tracks, chords, licks and solos in {n} styles, in any key.', {n:ids.length})}</p><div class="chips">${ids.map(i => `<button data-style="${i}"${isDone(`g-${S.inst}-${i}`) ? ' class="was"' : ''}>${T(SET[i].n)}</button>`).join('')}</div></section>
+      <section class="band sky hero"${S.inst === 'guitar' && rank() > 1 ? '' : ' hidden'}><h2>${T('Listening corner')}</h2><p>${T('Press a style to hear where you are heading, or tap a note to play it. Its name appears.')}</p>
       <div class="row demos">${DEMOS.map((d, i) => `<button data-d="${i}" aria-pressed="false">${T(d[0])}</button>`).join('')}</div><p class="read big" role="status">${both('C')} · ${both('E')} · ${both('G')}</p><div class="nk" style="--nk:#fff"></div></section>
-      <section class="band sky masters"><h2>${T('Listen to the masters')}</h2><p>${T('The best teacher is a great record. Close your eyes and listen to how softly they play.')}</p><ul>${MASTERS.filter(m => (m[5] || 'guitar') === S.inst).map(([n, y, d, s, l]) => `<li><h3 dir="ltr">${n}<small>${y}</small></h3><p>${T(d)}</p><p>${T('Listen to')}: <bdi><i>${s}</i></bdi><br><a href="#l-${l}">${T('Learn')}: ${esc(LESSONS.find(x => x.id === l).t)}</a></p></li>`).join('')}</ul></section>`;
-    $('.chips', view).onclick = e => { const b = e.target.closest('button'); if (!b) return; if (isOud()) Object.assign(S.mq, {id: b.dataset.style, root:'', step:0}); else Object.assign(S.lib, {mode:'style', id:b.dataset.style, key:'', step:0}); save(); location.hash = 'lib'; };
+      <section class="band sky masters"${rank() ? '' : ' hidden'}><h2>${T('Listen to the masters')}</h2><p>${T('The best teacher is a great record. Close your eyes and listen to how softly they play.')}</p><ul>${MASTERS.filter(m => (m[5] || 'guitar') === S.inst).map(([n, y, d, s, l]) => `<li><h3 dir="ltr">${n}<small>${y}</small></h3><p>${T(d)}</p><p>${T('Listen to')}: <bdi><i>${s}</i></bdi>${LESSONS.find(x => x.id === l).unit.lv <= rank() ? `<br><a href="#l-${l}">${T('Learn')}: ${esc(LESSONS.find(x => x.id === l).t)}</a>` : ''}</p></li>`).join('')}</ul></section>`;
+    onStrip(); $('.chips', view).onclick = e => { const b = e.target.closest('button'); if (!b) return; if (isOud()) Object.assign(S.mq, {id: b.dataset.style, root:'', step:0}); else Object.assign(S.lib, {mode:'style', id:b.dataset.style, key:'', step:0}); save(); location.hash = 'lib'; };
     if (S.inst !== 'guitar') return;
     const rest = [[5,3],[4,2],[2,1]].map(([a, f]) => ({s: 6 - a, f, label: nn(M.noteName(M.TUNE[6-a] + f)), cls: a === 5 ? 'root' : ''}));
     const flash = ns => ns.map(n => ({s: n.s, f: n.f, label: nn(M.noteName(M.TUNE[n.s] + n.f)), cls: 'hit'})), tell = ns => { $('.read', view).textContent = ns.map(n => both(M.noteName(M.TUNE[n.s] + n.f))).join(' · '); };
@@ -520,7 +519,7 @@ const pages = {
   read() {
     const n = LESSONS.filter(l => isDone(l.id)).length, nx = nextLesson(), go = goOn('read');
     view.innerHTML = `<section class="band sky"><h1>${T('Read music')}</h1><p class="lead">${T('From the five lines to a full page, step by step. It works with every instrument, and the sound is yours: {n}.', {n:T(NAME[S.inst])})}</p><p class="lesson-of" style="margin:16px 0">${go.label}: <b>${esc(go.l.t)}</b></p><a class="btn go" href="#l-${go.l.id}">${n || go.at ? T('Continue') : T('Start')}</a></section>
-      <section class="band pale"><h2>${T('Quick reading game')}</h2><div class="w" id="rg"></div></section>${pathOf(nx, n)}`;
+      <section class="band pale"><h2>${T('Quick reading game')}</h2><div class="w" id="rg"></div></section><section class="band lvband"><h2>${T('My level')}</h2>${strip()}</section>${pathOf(nx)}`; onStrip();
     Sc.sightWidget($('#rg'), {notes:'C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5', n:10});
   },
   // The student's own page.
@@ -530,7 +529,7 @@ const pages = {
     view.innerHTML = `<section class="band sky"><h1>${S.name ? esc(S.name) : T('My page')}</h1><label class="fld" for="me1">${T('Your name')} <input id="me1" dir="auto" maxlength="40" autocomplete="off" value="${esc(S.name)}"></label>
       ${g ? `<div class="stop"><p>${T('You stopped here')}, ${date(S.at[last].t)}</p><h2>${T(NAME[last])}: ${esc(g.l.t)}</h2><p>${g.at ? T('Step {a} of {b}', {a:g.at.n, b:g.at.of}) : T('You finished the lesson before this one.')}</p><a class="btn go" href="#l-${g.l.id}">${T('Go on from here')}</a></div>` : `<div class="stop"><h2>${T('Your story starts with one lesson.')}</h2><a class="btn go" href="#start">${T('Choose an instrument')}</a></div>`}
       ${isFinite(first) ? `<p>${T('You started on {d}.', {d:date(first)})} ${T('Practised in all: {n} minutes.', {n:Math.floor(total)})}</p>` : ''}</section>
-      <section class="band"><h2>${T('My instruments')}</h2><div class="mine">${keys.map(k => { const [n, of] = tally(k), a = S.at[k], x = goOn(k), lv = School.level(n, of); return `<article><h3>${T(NAME[k])}</h3><div class="meter"><i style="width:${n / of * 100}%"></i></div><p>${T('{a} of {b} lessons done', {a:n, b:of})}${k === 'read' ? '' : ` · ${T(lv.name)}`}</p>${S.began[k] ? `<p>${T('Started: {d}', {d:date(S.began[k])})}${k !== 'read' && S.lvl[k] ? `, ${COURSES[k][S.lvl[k]].t}` : ''}</p>` : ''}${a ? `<p>${T('Stopped at: {n}', {n:x.l.t})}</p>` : ''}${k === 'read' ? `<a class="btn" href="#${a ? 'l-' + x.l.id : 'read'}">${a ? T('Continue') : T('Start')}</a>` : `<button data-inst="${k}"${a ? ` data-to="l-${x.l.id}"` : ''}>${a ? T('Continue') : T('Start')}</button>`}</article>`; }).join('')}</div></section>
+      <section class="band"><h2>${T('My instruments')}</h2><div class="mine">${keys.map(k => { const [n, of] = tally(k), a = S.at[k], x = goOn(k); return `<article><h3>${T(NAME[k])}</h3><div class="meter"><i style="width:${n / of * 100}%"></i></div><p>${T('{a} of {b} lessons done', {a:n, b:of})}${S.rank[k] != null || a ? ` · ${T(LV[rank(k)][0])}` : ''}</p>${S.began[k] ? `<p>${T('Started: {d}', {d:date(S.began[k])})}</p>` : ''}${a ? `<p>${T('Stopped at: {n}', {n:x.l.t})}</p>` : ''}${k === 'read' ? `<a class="btn" href="#${a ? 'l-' + x.l.id : 'read'}">${a ? T('Continue') : T('Start')}</a>` : `<button data-inst="${k}"${a ? ` data-to="l-${x.l.id}"` : ''}>${a ? T('Continue') : T('Start')}</button>`}</article>`; }).join('')}</div></section>
       <section class="band pale"><div class="two"><div class="diary"><h2>${T('My practice diary')}</h2><ol class="week">${wk.map(d => `<li class="${d.min ? 'on' : ''} ${d.today ? 'now' : ''}"><i>${d.min ? '★' : ''}</i><span>${d.name}</span><small>${d.min ? T('{n} min', {n:d.min}) : '–'}</small></li>`).join('')}</ol><p>${mins >= 10 ? T('You reached 10 minutes today. Well done!') : T('Today: {a} of 10 minutes.', {a:mins})} ${practised ? T('Days practised this week: {n}.', {n:practised}) : T('Missed some days? No problem. Today counts.')}</p>
         <label class="fld" for="why">${T('I want to play')} <select id="why">${opts([[-1, T('choose your reason')], ...School.WHY.map((w, i) => [i, T(w)])], S.why)}</select></label></div>
         <div class="stack"><h2>${T('My results')}</h2><p>${S.coach.total ? T('Played to the teacher: {a} notes, {p}% right the first time.', {a:S.coach.total, p:acc}) : T('In any piece, press Play it to me. Your results appear here.')}</p><p>${T('Ear training, best row: {n}.', {n:S.best.ear})} ${T('Finding notes, best row: {n}.', {n:S.best.neck})}</p><div class="talk">${School.face()}<p>${esc(cheer(null, new Date().getDate()))}</p></div></div></div></section>
@@ -539,17 +538,18 @@ const pages = {
     $$('[data-b]', view).forEach(b => b.onclick = () => { useCourse(b.dataset.k); certificate(+b.dataset.b); });
   },
   tools() {
-    view.innerHTML = `<section class="band sky"><h1>${T('Practice room')}</h1><p class="lead">${T('Everything here is for: {n}.', {n:T(NAME[S.inst])})}</p></section><section class="band"><div class="tools">${toolsFor().map(([h, n, d]) => `<a class="dcard" href="#${h}"><b>${T(n)}</b><span>${T(d)}</span></a>`).join('')}</div></section>`;
+    view.innerHTML = `<section class="band sky"><h1>${T('Practice room')}</h1><p class="lead">${T('Everything here is for: {n}.', {n:T(NAME[S.inst])})}</p></section><section class="band"><div class="tools">${toolsFor().map(([h, n, d]) => `<a class="dcard" href="#${h}"><b>${T(n)}</b><span>${T(d)}</span></a>`).join('')}</div>${toolsFor().length < allTools().length ? `<p style="margin-top:18px">${T('This is what you need at your level. More opens when you go up.')}</p>` : ''}</section>`;
   },
   lesson(l) {
+    if (l.unit.lv === rank() + 1 && !nextLesson()) setRank(l.unit.lv);   // the level is finished and the student goes on
     if (!S.whole) return guided(l); S.began[CK] ||= Date.now(); S.at[CK] = {id: l.id, n: 1, of: 1, t: Date.now()}; save(); sendPlace(); CTX = {l, text: () => l.s.join(' ')};
-    const i = LESSONS.indexOf(l), nx = LESSONS[i + 1], pv = LESSONS[i - 1], [q, as, why] = l.q, turn = l.id.length % 3, order = [0,1,2].map(k => (k + turn) % 3);
+    const i = LESSONS.indexOf(l), [pv, nx] = [LESSONS[i - 1], LESSONS[i + 1]].map(x => x?.unit.lv === l.unit.lv ? x : null), [q, as, why] = l.q, turn = l.id.length % 3, order = [0,1,2].map(k => (k + turn) % 3);
     view.innerHTML = `<section class="band sky"><p><a href="#${HOME()}">${T(NAME[CK])}</a> / ${l.unit.t}</p><h1 style="margin:8px 0 10px">${esc(l.t)}</h1><p style="font-size:18px">${esc(l.g)} ${T('{n} min', {n:l.m})}</p><button class="ghost" id="mode">${T('Go step by step')}</button></section>
       <div class="band lesson"><div class="stack"><ol>${l.s.map(s => `<li>${esc(s)}</li>`).join('')}</ol><div class="watch"><h3>${T('Common mistake')}</h3><p style="margin-top:6px">${esc(l.x)}</p></div></div><div class="ws"></div></div>
       <section class="band pale"><div class="two"><div class="quiz"><h2>${T('Quick check')}</h2><p style="margin-top:10px">${esc(q)}</p>${order.map(k => `<button data-k="${k}">${esc(as[k])}</button>`).join('')}<p class="msg" role="status" style="margin-top:12px"></p></div>
       <div class="stack"><h2>${T('Finished?')}</h2><p>${T('Mark it done when you can play it slowly without stopping. You can come back to it at any time.')}</p><div class="row"><button class="go" id="done"></button>${nx ? `<a class="btn" href="#l-${nx.id}">${T('Next')}: ${esc(nx.t)}</a>` : `<a class="btn" href="#${HOME()}">${T('Back to the course')}</a>`}</div>${pv ? `<p><a href="#l-${pv.id}">${T('Previous')}: ${esc(pv.t)}</a></p>` : ''}</div></div></section>`;
     $('#mode').onclick = () => { S.whole = false; save(); route(true); scrollTo(0, 0); };
-    $('.ws', view).append(...l.w.map(widget));
+    $('.ws', view).append(...l.w.filter(w => !w.mini).map(widget));
     $$('.quiz button', view).forEach(b => b.onclick = () => { const ok = b.dataset.k === '0'; b.className = ok ? 'yes' : 'no'; $('.quiz .msg', view).textContent = ok ? T('Right.') + ' ' + why : T('Not that one. Try again.'); if (ok) $$('.quiz button', view).forEach(x => x.disabled = true); });
     const d = $('#done'), lab = () => { d.textContent = isDone(l.id) ? T('Done. Undo?') : T('Mark as done'); d.classList.toggle('go', !isDone(l.id)); }; lab();
     d.onclick = () => { setDone(l.id, !isDone(l.id)); lab(); say(isDone(l.id) ? T('Lesson marked done') : T('Lesson marked not done')); };
@@ -684,7 +684,7 @@ const route = (keep) => {
 const language = async code => { code = await School.setLang(code); $('#lang').innerHTML = opts(Object.entries(School.LANGS), code); $$('[data-t]').forEach(x => { x.textContent = T(x.dataset.t); }); };
 const start = async data => {
   merge(data); await language(S.lang || School.guess()); $('#lefty').checked = S.lefty; $('#names').checked = S.names === 'sol'; $('#who').value = S.name; useInst(S.inst); route(true); $('#askt').onclick = () => teacher.shown ? teacher.close() : teacher.open();
-  document.addEventListener('click', e => { const b = e.target.closest('[data-inst]'); if (!b || b.tagName !== 'BUTTON') return; useInst(b.dataset.inst); S.chosen = true; save(); sendPlace(); location.hash = b.dataset.to || (S.lvl[S.inst] == null && !S.at[S.inst] ? 'level' : 'learn'); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-inst]'); if (!b || b.tagName !== 'BUTTON') return; useInst(b.dataset.inst); S.chosen = true; save(); sendPlace(); location.hash = b.dataset.to || (S.rank[S.inst] == null && !S.at[S.inst] ? 'level' : 'learn'); });
   $('#lang').onchange = async e => { S.lang = e.target.value; save(); await language(S.lang); $('#here').textContent = T(NAME[S.inst]); if (teacher.shown) teacher.open(); route(true); };
   $('#names').onchange = e => { S.names = e.target.checked ? 'sol' : 'abc'; save(); route(true); };
   $('#who').onchange = e => { S.name = e.target.value.trim(); save(); if (/^#?(learn|me|start)?$/.test(location.hash)) route(true); };
@@ -701,7 +701,7 @@ const sync = async () => {
     const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]); if (!db || !user) return;
     const id = await user.id(); if (!id) return; const col = db.collection('data/users/' + id), snap = await col.get(); mine = col; let changed = false;
     const seen = {}; for (const d of snap.docs) { const v = d.data(); seen[d.id] = v; if ((/^g-(guitar|bass|piano|oud)-\w+$/.test(d.id) || ALL.some(u => u.l.some(l => l.id === d.id))) && typeof v.at === 'number' && v.at > (S.done[d.id]?.at || 0)) { S.done[d.id] = {on: !!v.on, at: v.at}; changed = true; } }
-    const pl = seen.place || {}; for (const k in COURSES) { const a = pl.at?.[k]; if (a && ALL.some(u => u.l.some(l => l.id === a.id)) && a.n > 0 && a.t > (S.at[k]?.t || 0)) { S.at[k] = {id: a.id, n: +a.n, of: +a.of || 1, t: +a.t}; S.step[a.id] = a.n - 1; changed = true; } if (typeof pl.began?.[k] === 'number' && !(S.began[k] <= pl.began[k])) { S.began[k] = pl.began[k]; changed = true; } if (Number.isInteger(pl.lvl?.[k]) && S.lvl[k] == null && COURSES[k][pl.lvl[k]]) { S.lvl[k] = pl.lvl[k]; changed = true; } }
+    const pl = seen.place || {}; for (const k in COURSES) { const a = pl.at?.[k]; if (a && ALL.some(u => u.l.some(l => l.id === a.id)) && a.n > 0 && a.t > (S.at[k]?.t || 0)) { S.at[k] = {id: a.id, n: +a.n, of: +a.of || 1, t: +a.t}; S.step[a.id] = a.n - 1; changed = true; } if (typeof pl.began?.[k] === 'number' && !(S.began[k] <= pl.began[k])) { S.began[k] = pl.began[k]; changed = true; } const rk = pl.rank?.[k] ?? OLD[k]?.indexOf(pl.lvl?.[k]); if (rk >= 0 && rk < 5 && S.rank[k] == null) { S.rank[k] = rk; changed = true; } }
     for (const [k, v] of Object.entries(seen.diary?.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(k) && typeof v === 'number' && v > (S.days[k] || 0)) { S.days[k] = v; changed = true; }
     if (!snap.metadata?.fromCache) for (const k in S.done) if (S.done[k].at > (seen[k]?.at || 0)) await col.doc(k).set(S.done[k]);
     if (changed) { save(); if (!Sound.playing && /^#?(learn|me|start|read)?$/.test(location.hash)) route(true); }

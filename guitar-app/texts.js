@@ -32,8 +32,6 @@ Teacher|Professeur|المعلم
 Read every step aloud|Lire chaque étape à voix haute|اقرأ كل خطوة بصوت مسموع
 Your certificate is waiting on your page.|Ton certificat t'attend sur ta page.|شهادتك تنتظرك في صفحتك.
 You stopped here|Tu t'es arrêté ici|توقفت هنا
-My path|Mon parcours|طريقي
-You start here|Tu commences ici|تبدأ من هنا
 {a} of {b} maqamat done|{a} maqamat sur {b} terminés|أنهيت {a} من {b} مقامًا
 Maqam library|Bibliothèque des maqamat|مكتبة المقامات
 Choose a maqam. Each one is a small course: listen, notes, phrases, rhythm, taqsim.|Choisis un maqam. Chacun est un petit cours : écoute, notes, phrases, rythme, taqsim.|اختر مقامًا. كل مقام درس صغير: استماع، نغمات، جمل، إيقاع، تقاسيم.
@@ -52,11 +50,7 @@ Learn sheet music step by step, for any instrument.|Apprends à lire une partiti
 My page|Ma page|صفحتي
 Where you started, where you stopped, and what comes next.|Où tu as commencé, où tu t'es arrêté, et la suite.|من أين بدأت، وأين توقفت، وما التالي.
 All instruments|Tous les instruments|كل الآلات
-Where do you want to start? You can change this at any time, and every lesson stays open.|Où veux-tu commencer ? Tu peux changer à tout moment, et toutes les leçons restent ouvertes.|من أين تريد أن تبدأ؟ يمكنك التغيير في أي وقت، وكل الدروس تبقى مفتوحة.
-Starts at: {n}|Commence à : {n}|يبدأ من: {n}
-Or look at all the lessons and choose one yourself|Ou regarde toutes les leçons et choisis toi-même|أو شاهد كل الدروس واختر بنفسك
 {n} lessons in order, from the first sound to the professional level.|{n} leçons dans l'ordre, du premier son au niveau professionnel.|{n} درسًا بالترتيب، من أول صوت حتى مستوى الاحتراف.
-Change my level|Changer mon niveau|غيّر مستواي
 Every maqam, step by step|Chaque maqam, pas à pas|كل مقام خطوة خطوة
 Notes, phrases, rhythm and a taqsim in {n} maqamat.|Notes, phrases, rythme et taqsim dans {n} maqamat.|نغمات وجمل وإيقاع وتقاسيم في {n} مقامًا.
 Backing tracks, chords, licks and solos in {n} styles, in any key.|Accompagnements, accords, plans et solos dans {n} styles, dans toutes les tonalités.|مرافقات وكوردات وجمل وعزف منفرد في {n} أسلوبًا وبأي مقام.
@@ -155,7 +149,6 @@ I can play simple things and want to go on.|Je joue des choses simples et je veu
 Intermediate|Intermédiaire|متوسط
 I play songs and want style, speed and theory.|Je joue des morceaux et je veux du style, de la vitesse et de la théorie.|أعزف أغاني وأريد الأسلوب والسرعة والنظرية.
 Advanced|Avancé|متقدم
-I want to improvise and play like a professional.|Je veux improviser et jouer comme un professionnel.|أريد أن أرتجل وأعزف كالمحترفين.
 Thirteen maqamat: notes, phrases, rhythm, taqsim.|Treize maqamat : notes, phrases, rythme, taqsim.|ثلاثة عشر مقامًا: نغمات وجمل وإيقاع وتقاسيم.
 Eleven rhythms with drum, to play along.|Onze rythmes avec tambour, pour jouer avec.|أحد عشر إيقاعًا مع الطبلة لتعزف معها.
 Repeat any piece and make it faster little by little.|Répète un morceau et accélère peu à peu.|كرر أي قطعة وزد سرعتها شيئًا فشيئًا.
@@ -245,4 +238,39 @@ Aqsaq|Aqsaq|الأقصاق
 Nine beats, counted 2 + 2 + 2 + 3.|Neuf temps, comptés 2 + 2 + 2 + 3.|تسع ضربات تُعد 2 + 2 + 2 + 3.
 (tremolo)|(trémolo)|(رش)
 Hear the oud|Entendre l'oud|اسمع العود
+A few notes: {n}.|Quelques notes : {n}.|بعض النغمات: {n}.
+Again|Encore|مرة أخرى
+Do it now, with your instrument. When it feels right, go on.|Fais-le maintenant, avec ton instrument. Quand tu es à l'aise, continue.|افعل ذلك الآن مع آلتك. وحين ترتاح له تابع.
+First lesson: {n}|Première leçon : {n}|الدرس الأول: {n}
+Go down the list, one lesson after the other. Each one uses only what you have already learnt.|Descends la liste, une leçon après l'autre. Chacune n'utilise que ce que tu as déjà appris.|انزل في القائمة درسًا بعد درس. كل درس يستعمل فقط ما تعلمته من قبل.
+Go up to: {n}|Monter au niveau : {n}|اصعد إلى مستوى: {n}
+Good.|Bien.|أحسنت.
+I played it|Je l'ai joué|عزفتها
+I want to improvise and play difficult music.|Je veux improviser et jouer de la musique difficile.|أريد أن أرتجل وأعزف موسيقى صعبة.
+I want to perform, arrange and work with other musicians.|Je veux jouer sur scène, arranger et travailler avec d'autres musiciens.|أريد أن أعزف أمام الناس وأوزّع وأعمل مع موسيقيين آخرين.
+Learn and play|Apprendre et jouer|تعلّم واعزف
+Learn it note by note|Apprends-la note par note|تعلّمه نغمة نغمة
+Level finished: {n}. Bravo!|Niveau terminé : {n}. Bravo !|أكملت المستوى: {n}. أحسنت!
+Level {n}: {t}|Niveau {n} : {t}|المستوى {n}: {t}
+Listen to me|Écoute-moi|استمع إليّ
+My level|Mon niveau|مستواي
+Next step|Étape suivante|الخطوة التالية
+Now everything together, slowly.|Maintenant tout ensemble, lentement.|الآن كل شيء معًا ببطء.
+Now the whole bar: {n}.|Maintenant toute la mesure : {n}.|الآن المازورة كاملة: {n}.
+Now you|À toi|الآن دورك
+One octave, from home to home.|Une octave, de la maison à la maison.|أوكتاف واحد من القرار إلى القرار.
+Professional|Professionnel|محترف
+Skip|Passer|تخطَّ
+Start together|Commençons ensemble|لنبدأ معًا
+Strum {c} downwards.|Gratte {c} vers le bas.|اضرب {c} إلى الأسفل.
+Strum {c} upwards.|Gratte {c} vers le haut.|اضرب {c} إلى الأعلى.
+This is what you need at your level. More opens when you go up.|Voilà ce qu'il te faut à ton niveau. D'autres outils s'ouvrent quand tu montes.|هذا ما تحتاجه في مستواك. تُفتح أدوات أخرى حين تصعد.
+This is {n}: {p}.|C'est {n} : {p}.|هذه {n}: {p}.
+Touch the string lightly so it only clicks.|Touche légèrement la corde : elle fait juste un clic.|المس الوتر بخفة فلا يُسمع إلا نقرة.
+Which level are you? You will see only the lessons of that level, in order. When you finish it, the next one opens.|Quel est ton niveau ? Tu verras seulement les leçons de ce niveau, dans l'ordre. Quand tu l'as fini, le suivant s'ouvre.|ما مستواك؟ سترى دروس هذا المستوى فقط بالترتيب. وحين تكمله يُفتح التالي.
+You can do this now. Go on, or play it once more.|Tu sais le faire maintenant. Continue, ou joue-le encore une fois.|أنت تتقن هذا الآن. تابع أو اعزفه مرة أخرى.
+You finished the whole course. Now play for people.|Tu as fini tout le cours. Maintenant, joue pour les gens.|أكملت الدورة كلها. اعزف الآن للناس.
+left hand, the lit key|main gauche, la touche allumée|اليد اليسرى، المفتاح المضيء
+right hand, the lit key|main droite, la touche allumée|اليد اليمنى، المفتاح المضيء
+both hands, the lit keys|les deux mains, les touches allumées|اليدان معًا، المفاتيح المضيئة
 `.trim().split('\n')) { const [en, fr, ar] = line.split('|'); COURSEKIT.UI.fr[en] = fr; COURSEKIT.UI.ar[en] = ar; }

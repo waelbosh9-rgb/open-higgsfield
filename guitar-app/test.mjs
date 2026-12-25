@@ -1,6 +1,6 @@
 // node test.mjs: checks the music in the course is right (chord spellings, bar lengths, quiz data).
 import vm from 'node:vm'; import fs from 'node:fs'; import assert from 'node:assert';
-for (const f of ['music.js','phrase.js','jam.js','library.js','lessons.js','guide.js','courses.js','oud.js','reading.js','texts.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
+for (const f of ['music.js','phrase.js','jam.js','library.js','lessons.js','guide.js','courses.js','oud.js','reading.js','first.js','texts.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
 const M = Music; let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
 const names = [...Object.keys(M.OPEN), ...M.ROOTS.flatMap(r => Object.keys(M.QUALITIES).map(q => r + q))];
 for (const n of names) {
@@ -31,10 +31,10 @@ for (const l of LS) {
   } catch (e) { fail(l.id + ': ' + e.message); }
 }
 // Every language must cover every lesson, glossary word and piece of interface text.
-globalThis.LANG = {}; const src = ['app.js','school.js','studio.js','score.js','teacher.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
+globalThis.LANG = {}; const src = ['app.js','duo.js','school.js','studio.js','score.js','teacher.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
 for (const m of src.matchAll(/(?<![A-Za-z])T\('((?:[^'\\]|\\.)*)'/g)) used.add(m[1]); for (const m of src.matchAll(/data-t="([^"]*)"/g)) used.add(m[1]);
 for (const m of src.matchAll(/\bg:'([A-Z][^']*)'/g)) used.add(m[1]);
-for (const re of [/const LEVELS = .*/, /const CHEER = .*/, /const WHY = .*/, /const LEN = .*/, /const SIGN = .*/, /const FORM = .*/, /const FINGER = .*/, /const MASTERS = [^;]*;/]) for (const m of src.match(re)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]);
+for (const re of [/const CHEER = .*/, /const WHY = .*/, /const LEN = .*/, /const SIGN = .*/, /const FORM = .*/, /const FINGER = .*/, /const MASTERS = [^;]*;/]) for (const m of src.match(re)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]);
 ['Slow','Medium','Full speed','Easy','Folk','Blues','Funk','Bossa','Jazz','Drums','Bass','(bend up)','(hammer on)','(pull off)','(slide)','(vibrato)','Bass neck, frets {a} to {b}','Guitar neck, frets {a} to {b}','Hear the guitar','Hear the bass','Hear the piano'].forEach(x => used.add(x));
 LS.forEach(l => l.w.forEach(w => { if (w.name) used.add(w.name); if (w.label) used.add(w.label); })); Object.values(Jam.JAMS).forEach(j => [j.n, j.g, j.tip].forEach(x => used.add(x)));
 Object.values(M.SCALES).forEach(s => { used.add(s.n); used.add(s.use); }); Object.values(M.QUALITIES).forEach(q => used.add(q.n));
@@ -68,4 +68,5 @@ for (const code of ['ar','fr']) {
     l.s.forEach((s, i) => { const ch = x => [...new Set(x.match(/\b[A-G](?:#|b)?(?:maj7|m7b5|m7|m|dim|7b9|13b9|7)(?![a-z0-9])/g) || [])].sort().join(); if (ch(s) !== ch(d[2][i])) fail(`${code} ${l.id} step ${i + 1} chords: ${ch(s)} / ${ch(d[2][i])}`);}); }
 }
 for (const id in Jam.JAMS) for (const k of M.ROOTS) { const c = Jam.chart(id, k); c.chords.forEach(x => assert(Jam.compGrip(x.name), x.name)); Jam.build(id, k, {}, () => {}); }
+for (const [k, us] of Object.entries(COURSES)) { const lv = us.map(u => u.lv); if ([0,1,2,3,4].some(n => !lv.includes(n)) || lv.some((x, j) => j && x < lv[j - 1])) { bad++; console.log('FAIL levels of', k, lv.join()); } }   // five levels, never mixed
 console.log(`${LS.length} lessons, ${Object.keys(Library.STYLES).length} styles, ${Library.SONGS.length} songs, ${names.length} chords, ${used.size} interface texts in 3 languages, ${bad} problems`); process.exit(bad ? 1 : 0);
