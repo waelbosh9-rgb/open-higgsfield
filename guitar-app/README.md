@@ -68,5 +68,6 @@ npx serve guitar-app
 
 ## Store version
 
+- `store/android` and `store/ios` are the phone apps. The first level is free, and one purchase opens the rest. `store/MARKETING.md` has the posts and the plan.
 - `store/build.mjs` makes a copy for your own website and the app stores: new name, fonts inside, icons, offline mode, privacy page. `store/STORE.md` explains the steps, `store/LISTING.md` has the store texts, and `store/shots.cjs` makes the store pictures.
 - Away from claude.ai the question button is hidden, and My page shows a code to move progress to another phone (`code` and `uncode` in `app.js`).

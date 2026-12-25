@@ -25,6 +25,8 @@ Choose guitar, bass, piano or oud. NAME gives you one small step at a time, from
 
 English, French and Arabic. Works without internet. No ads and no account.
 
+The first level of every course, the tuner and the metronome are free. One purchase opens the rest: by the year or for life.
+
 ## Français
 
 Titre : NAME : guitare et oud
@@ -47,6 +49,8 @@ Choisis la guitare, la basse, le piano ou l'oud. NAME te donne une petite étape
 - Ma page montre ce que tu as travaillé et où tu t'es arrêté.
 
 Français, anglais et arabe. Fonctionne sans internet. Sans publicité et sans compte.
+
+Le premier niveau de chaque cours, l'accordeur et le métronome sont gratuits. Un seul achat ouvre le reste : à l'année ou à vie.
 
 ## العربية
 
@@ -71,6 +75,8 @@ Français, anglais et arabe. Fonctionne sans internet. Sans publicité et sans c
 
 العربية والفرنسية والإنجليزية. يعمل بلا إنترنت. بلا إعلانات وبلا حساب.
 
+المستوى الأول من كل دورة وضبط الأوتار والمترونوم مجانية. شراء واحد يفتح الباقي: لسنة أو مدى الحياة.
+
 ## Answers for the store forms
 
 - Category: Education (or Music & Audio)
@@ -78,6 +84,26 @@ Français, anglais et arabe. Fonctionne sans internet. Sans publicité et sans c
 - Data collected: none. The microphone is used on the device only.
 - Ads: no.
 - Content: no violence, no chat between users.
-- Privacy page: the website address followed by `/privacy.html`
+- In-app purchases: yes, through the store
+- Privacy page: the public address where `privacy.html` is
 
-These answers are for the store version made by `build.mjs`. If accounts, payments, an online teacher or statistics are added, update the answers and `privacy.html`.
+These answers are for the store version made by `build.mjs`. If accounts, an online teacher or statistics are added, update the answers and `privacy.html`.
+
+## App Store (iPhone)
+
+Name and subtitle: 30 characters each. Keywords: 100 characters. The long text is the same as above.
+
+| | English | Français | العربية |
+| --- | --- | --- | --- |
+| Name | NAME: Guitar & Oud | NAME : guitare et oud | NAME: جيتار وعود |
+| Subtitle | Bass and piano, step by step | Basse et piano, pas à pas | وباص وبيانو خطوة بخطوة |
+| Keywords | lessons,chords,jazz,maqam,tuner,metronome,sheet music,learn,practice,scales,blues,backing track | cours,accords,jazz,maqam,accordeur,métronome,partition,solfège,apprendre,gammes,blues,leçons | تعلم,دروس,كوردات,جاز,مقام,مقامات,نوتة,تقاسيم,دوزان,مترونوم,سلم,موسيقى,بلوز |
+
+## Products to make in both stores
+
+| Id (exactly) | Kind | Idea for the price |
+| --- | --- | --- |
+| `full_year` | Subscription that renews each year | $24.99 |
+| `full_life` | One-time purchase (App Store: non-consumable) | $54.99 |
+
+Name in both stores: "Full school". Set a lower price for countries with lower incomes.

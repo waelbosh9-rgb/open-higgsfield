@@ -1,54 +1,50 @@
 # Putting the app in the stores
 
-"Fretwise" is only the working name. Another guitar practice app already uses it, so choose a new name first. `Blue Oud` below is an example.
+"Fretwise" is the working name on claude.ai. Another guitar practice app already uses it, so the store apps are called **Blue Oud**. The first upload fixes the app id `app.blueoud.school` for ever. Change the name before that, or keep it.
 
-## 1. Make the store version
+## What is ready
+
+- `android/`: the Android app. `ios/`: the iPhone and iPad app. Both hold the whole school inside, so no website is needed to run them and the paid part is not open to everyone.
+- The first level of every course, the tuner and the metronome are free. `full_year` or `full_life` opens the rest.
+- `LISTING.md`: store texts. `MARKETING.md`: posts and plan. `shots.cjs`: store pictures.
+- On every push, GitHub builds both apps, opens them and keeps a picture (`.github/workflows/blue-oud-apps.yml`).
+
+## What only you can do
+
+Accounts, identity papers, tax forms, bank details and payments must come from you.
+
+### Google Play
+
+1. Open a Play Console account (US$25, one time).
+2. Create the app and upload `blue-oud.aab` to a closed test.
+3. Create the products from `LISTING.md`. Fill in the store page and the forms with its answers.
+4. Put `privacy.html` on a public address and enter that address.
+5. A new personal account needs 12 testers for 14 days in a row. Then ask for production access.
+
+### App Store
+
+1. Join the Apple Developer Program (US$99 each year) and the Small Business Program.
+2. In App Store Connect, create the app with the id `app.blueoud.school` and the same two products.
+3. Create an App Store Connect API key. With it, GitHub's Mac can sign and send the app, so you need no Mac. Keep the key in GitHub's repository secrets, never in a file or a chat.
+4. Test with TestFlight, then send it for review.
+
+## Building
 
 ```bash
-node guitar-app/store/build.mjs my-app "Blue Oud" contact@example.com
+node guitar-app/store/build.mjs guitar-app/store/android/app/src/main/assets/www "Blue Oud" --app
 ```
-
-This writes a website folder with the new name, fonts, icons, offline mode and the privacy page. It needs internet once, for the fonts.
 
 ```bash
-NODE_PATH=$(npm root -g) node guitar-app/store/shots.cjs my-app store-pictures
+cd guitar-app/store/android && KEY_PROPERTIES=/path/to/key.properties gradle bundleRelease
 ```
 
-This makes the store pictures in three languages (needs Playwright).
+The output folder must be empty. For the iPhone app the folder is `guitar-app/store/ios/www`, then run `xcodegen` in `store/ios`. Raise `versionCode` (Android) and `CURRENT_PROJECT_VERSION` (iPhone) for every upload.
 
-## 2. Put the folder on a website
+**Keep the signing key and its password in two safe places.** They are not in the repository. Without them you must ask Google for a new upload key.
 
-Any web host with https works. Use your own domain name, because the Android app is tied to it. Open the address on a phone and test it.
+## Good to know
 
-## 3. Google Play
-
-1. Open a Play Console account (one payment of US$25) and confirm your identity.
-2. On pwabuilder.com, enter the website address and choose the Android package. **Keep the signing key file and its password safe.** You need them for every update.
-3. Put the `assetlinks.json` file from the package on the website at `/.well-known/assetlinks.json`. Add the app signing fingerprint that Play Console shows, or the app opens with a browser bar.
-4. Upload the package to a closed test. A new personal account needs at least 12 testers for 14 days in a row.
-5. Fill in the store page with `LISTING.md` and the pictures.
-6. Ask for production access.
-
-## 4. Apple App Store
-
-US$99 each year, and the app must be built with Xcode on a Mac or in a cloud service. Apple may reject an app that is only a website in a frame, so do this second, with the files inside the app and Apple's own purchase system.
-
-## 5. Payment
-
-There is no payment lock in the app yet. To add one:
-
-- Free: the first level of every instrument, tuner, metronome.
-- Paid: the other levels, the jazz studio and the libraries, by year or once for life.
-- On Google Play and in the App Store, use the store's own purchase system by default. It needs product numbers from your store accounts, so it comes after step 3.1.
-
-The website folder is public. When there is a paid part, a small server must check the purchase, or anyone with the address can open the full app.
-
-## What is different from the claude.ai version
-
-- The AI teacher needs its own server and a paid API key, so the store version hides it.
-- The voice of the phone reads the lessons.
-- Progress stays on the phone. My page has a code to move it.
-
-## Keep the credits
-
-The piano and nylon guitar recordings are CC BY 3.0. You may sell the app, but the credit line at the bottom of the page must stay.
+- The AI teacher needs its own server and a paid API key, so the store apps hide it.
+- Purchases are checked by the phone with the store. A determined person can get around that on a changed phone. A server check can be added later.
+- This repository is public. Anyone can read the code and the lessons. Consider a private one before you sell.
+- The piano and nylon guitar recordings are CC BY 3.0. You may sell the app, but the credit line at the bottom of the page must stay.
