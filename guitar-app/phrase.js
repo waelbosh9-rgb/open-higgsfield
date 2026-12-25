@@ -29,13 +29,31 @@ const toTab = (ns, inst, beats = 4) => {
 const near = (ps, centre) => { let best = null; for (let k = 0; k < ps.length; k++) { let last = -99; const v = [...ps.slice(k), ...ps.slice(0, k)].map((p, i) => { let m = i ? last + 1 : Math.round((centre - 6 - p) / 12) * 12 + p; while (mod(m) !== mod(p)) m++; return last = m; }); for (const o of [-12, 0, 12]) { const w = v.map(m => m + o), d = Math.abs(w.reduce((a, b) => a + b, 0) / w.length - centre); if (!best || d < best.d) best = {d, w}; } } return best.w; };
 const hands = (name, style = 'full', prev) => {
   const c = M.parseChord(name), q = M.QUALITIES[c.q].i, root = 36 + mod(c.p - 36) + (mod(c.p) < 4 ? 12 : 0), centre = prev ? prev.reduce((a, b) => a + b, 0) / prev.length : 63, third = q[1], sev = q.find(x => x === 10 || x === 11 || (x === 9 && q.length > 3) || (x === 9 && /dim|6/.test(c.q)));
-  let rh = q; if (style === 'shell') rh = sev == null ? [third, 7].filter((x, i, a) => a.indexOf(x) === i) : [third, sev];
+  let rh = q; if (style === 'shell' || style === 'guide') rh = sev == null ? [third, 7].filter((x, i, a) => a.indexOf(x) === i) : [third, sev];
   if (style === 'rootless' && sev != null) { const nine = q.includes(1) ? 1 : q.includes(3) && q.includes(4) ? 3 : 2; rh = /^m7b5|dim/.test(c.q) ? [q[1], q[2], sev] : [third, /^(7|9|13)/.test(c.q) ? (q.includes(8) ? 8 : c.q === '7' ? 9 : q.includes(9) ? 9 : 7) : q[2], sev, nine]; }
   const uniq = [...new Set(rh.map(x => mod(c.p + x)))].sort((a, b) => mod(a - c.p) - mod(b - c.p));
-  const ctr = Math.max(58, Math.min(68, centre)); return {lh: style === 'rootless' && sev != null ? [] : [root], rh: near(style === 'full' && uniq.length > 4 ? uniq.filter(p => p !== c.p) : uniq, ctr), label: c.label};
+  const ctr = Math.max(58, Math.min(68, centre)); return {lh: style === 'guide' || style === 'rootless' && sev != null ? [] : [root], rh: near(style === 'full' && uniq.length > 4 ? uniq.filter(p => p !== c.p) : uniq, ctr), label: c.label};
 };
 // Guitar shells: root, 3rd and 7th, close together on the neck.
 const shellGrip = name => { const c = M.parseChord(name), base = /^(7|9|13)/.test(c.q) ? '7' : /^maj/.test(c.q) ? 'maj7' : /^m(7|9)/.test(c.q) ? 'm7' : null; const all = M.voicings(base ? c.root + base : name).filter(v => base ? /^S/.test(v.form) : v.base != null); return {...all.sort((a, b) => Math.abs(a.base - 6) - Math.abs(b.base - 6))[0], label: c.label}; };
+
+/* Grips for a whole progression, each as close as possible to the one before.
+   shell: root, 3rd, 7th. guide: 3rd and 7th only. colour: a ninth or thirteenth on top. full: the usual jazz grips. */
+const COLOUR = {A: {7:'9', m7:'m9', maj7:'maj9', 6:'6/9', '':'maj9', m:'m9'}, J: {7:'13'}};
+const choices = (name, style) => {
+  const c = M.parseChord(name), all = n => M.voicings(n).filter(v => v.base != null);
+  if (style === 'full') { const v = all(name).filter(x => ['A','E','J'].includes(x.form) && x.base <= 14); return (v.length ? v : all(name)).map(x => ({...x, label: c.label})); }
+  if (style === 'colour') { const v = [...all(c.root + (COLOUR.A[c.q] ?? c.q)).filter(x => x.form === 'A'), ...all(c.root + (COLOUR.J[c.q] ?? c.q)).filter(x => x.form === 'J')]; return v.length ? v : all(name); }
+  const base = /^(7|9|13)/.test(c.q) ? '7' : /^maj/.test(c.q) ? 'maj7' : /^m(7|9)/.test(c.q) ? 'm7' : null, sh = all(base ? c.root + base : name).filter(v => !base || /^S/.test(v.form)).map(v => ({...v, label: c.label}));
+  if (style !== 'guide') return sh;
+  const q = M.QUALITIES[c.q].i, want = [q[1], q[3] ?? q[2]].map(i => mod(c.p + i));
+  return sh.map(v => { const keep = want.map(p => v.frets.findIndex((f, s) => f != null && mod(M.TUNE[s] + f) === p)).sort((a, b) => a - b), [a, b] = keep.map(s => v.frets[s]), g = a === b ? ['2','3'] : a < b ? ['1', b - a > 1 ? '3' : '2'] : [a - b > 1 ? '3' : '2','1']; return {...v, frets: v.frets.map((f, s) => keep.includes(s) ? f : null), fingers: v.frets.map((f, s) => s === keep[0] ? (f ? g[0] : '0') : s === keep[1] ? (f ? g[1] : '0') : 'x').join('')}; });
+};
+const grips = (chords, style = 'shell') => {
+  const mid = v => { const f = v.frets.filter((x, s) => x != null && s > 1); return f.reduce((a, b) => a + b, 0) / f.length; }; let prev = null; const cols = [];
+  for (const c of chords) { const cs = choices(c.name || c, style).map(v => { const m = mid(v); let from = -1, cost = 0; if (prev) { let best = 1e9; prev.forEach((p, i) => { const k = p.cost + Math.abs(p.m - m); if (k < best) { best = k; from = i; } }); cost = best; } return {v, m, from, cost: cost + Math.abs(m - 6) * .08}; }); cols.push(cs); prev = cs; }
+  const out = []; let i = prev.indexOf(prev.reduce((a, b) => b.cost < a.cost ? b : a)); for (let k = cols.length - 1; k >= 0; k--) { out[k] = cols[k][i].v; i = cols[k][i].from; } return out;
+};
 
 /* Solo maker: chord tones on the beat, scale steps between, a rhythm that repeats, and a half-step lead into each new chord. */
 const RH = {
@@ -46,7 +64,7 @@ const RH = {
 const GROUP = {swing:'swing', shuffle:'blues', slow:'blues', gospel:'blues', funk:'funk', house:'funk', lofi:'swing', soul:'long', folk:'long', reggae:'latin', bossa:'latin', samba:'latin', salsa:'latin', arab:'latin', flam:'rock', rock:'rock', metal:'rock', country:'rock'};
 const solo = ({chords, beats, scale, root, feel, seed, inst}) => {
   let s = seed * 7919 + 13; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
-  const [lo, hi] = {guitar:[52,77], bass:[33,57], piano:[60,84]}[inst], key = M.SCALES[scale].i.map(i => mod(M.pc(root) + i)), bars = beats / 4, set = RH[GROUP[feel] || 'rock'], jazz = ['swing','blues'].includes(GROUP[feel]), A = pick(set), B = pick(set.filter(x => x !== A)), out = [];
+  const [lo, hi] = {guitar:[52,77], bass:[33,57], piano:[60,84]}[inst], fixed = scale === 'chord' ? null : M.SCALES[scale].i.map(i => mod(M.pc(root) + i)), bars = beats / 4, set = RH[GROUP[feel] || 'rock'], jazz = ['swing','blues'].includes(GROUP[feel]), A = pick(set), B = pick(set.filter(x => x !== A)), out = [];
   let at = Math.round((lo + hi) / 2), dir = 1; const chordAt = t => chords.findLast(c => c.t <= t + 1e-6);
   const seek = (from, ok, d) => { for (let k = 0; k < 13; k++) for (const x of [from + d * k, from - d * k]) if (x >= lo && x <= hi && ok(x)) return x; return from; };
   for (let b = 0; b < bars; b++) {
@@ -54,7 +72,7 @@ const solo = ({chords, beats, scale, root, feel, seed, inst}) => {
     let t = b * 4; const cells = (b % 4 === 2 ? B : b % 4 === 3 ? set.at(-1) : A).split(' ');
     cells.forEach((x, i) => {
       const rest = x[0] === 'r', dur = +x.replace('r', ''); if (rest) { out.push({t, dur, ms: [], tech: ''}); t += dur; return; }
-      const c = chordAt(t), pc = M.parseChord(c.name), tones = M.QUALITIES[pc.q].i.map(i => mod(pc.p + i)), nx = chordAt((t + dur) % beats), free = key.filter(p => tones.includes(p) || !tones.some(q => mod(q - p) === 1 && !key.includes(q)));
+      const c = chordAt(t), pc = M.parseChord(c.name), tones = M.QUALITIES[pc.q].i.map(i => mod(pc.p + i)), nx = chordAt((t + dur) % beats), key = fixed || M.SCALES[M.chordScale(c.name, nx.name)].i.map(i => mod(pc.p + i)), free = key.filter(p => tones.includes(p) || !tones.some(q => mod(q - p) === 1 && !key.includes(q)));
       if (at > hi - 4) dir = -1; else if (at < lo + 4) dir = 1; else if (rnd() < .28) dir = -dir;
       if (t % 1 === 0 || dur >= 1) at = seek(at + dir * (1 + Math.floor(rnd() * 3)), x => tones.includes(mod(x)), dir);
       else if (jazz && nx !== c && i === cells.length - 1) { const np = M.parseChord(nx.name), goal = seek(at + dir * 2, x => mod(x - np.p) === M.QUALITIES[np.q].i[1], dir); at = goal - dir; if (at < lo || at > hi) at = goal + dir; }
@@ -64,5 +82,5 @@ const solo = ({chords, beats, scale, root, feel, seed, inst}) => {
   }
   return out;
 };
-globalThis.Phrase = {midi, parse, total, shift, fit, toTab, hands, shellGrip, solo, TUNES, RANGE};
+globalThis.Phrase = {midi, parse, total, shift, fit, toTab, hands, shellGrip, grips, solo, TUNES, RANGE};
 }

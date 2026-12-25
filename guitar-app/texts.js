@@ -273,4 +273,250 @@ You finished the whole course. Now play for people.|Tu as fini tout le cours. Ma
 left hand, the lit key|main gauche, la touche allumée|اليد اليسرى، المفتاح المضيء
 right hand, the lit key|main droite, la touche allumée|اليد اليمنى، المفتاح المضيء
 both hands, the lit keys|les deux mains, les touches allumées|اليدان معًا، المفاتيح المضيئة
+Practising now|En ce moment|تتمرّن الآن على
+Bar|Mesure|المازورة
+Chord now and next|Accord joué et suivant|الكورد الآن والتالي
+Loop|Boucle|التكرار
+Band: bass, drums and piano|Groupe : basse, batterie et piano|الفرقة: باص ودرامز وبيانو
+Bars {a} to {b}|Mesures {a} à {b}|من {a} إلى {b}
+The scale of each chord|La gamme de chaque accord|سلّم كل كورد
+Show me|Montre-moi|أرني
+the whole scale|toute la gamme|السلّم كاملًا
+chord notes only|seulement les notes de l'accord|نغمات الكورد فقط
+thirds and sevenths only|seulement les tierces et septièmes|الثالثة والسابعة فقط
+home notes only|seulement la fondamentale|نغمة الأساس فقط
+{n} seconds|{n} secondes|{n} ثانية
+best tempo {n}|meilleur tempo {n}|أفضل سرعة {n}
+Play any piece for a few seconds and it appears here, with your time and your best tempo.|Joue un morceau quelques secondes et il apparaît ici, avec ton temps et ton meilleur tempo.|اعزف أي قطعة لثوانٍ قليلة فتظهر هنا مع وقتك وأفضل سرعة لك.
+Jazz studio|Studio de jazz|استوديو الجاز
+For professionals: shell voicings, comping, licks, solos and backing tracks, step by step, in every key.|Pour les pros : voicings, accompagnement, phrases, solos et playbacks, pas à pas, dans toutes les tonalités.|للمحترفين: كوردات الشِل والمرافقة والجُمل والصولو ومقطوعات المرافقة، خطوة بخطوة وفي كل المقامات.
+Open the jazz studio|Ouvrir le studio de jazz|افتح استوديو الجاز
+What I practised|Ce que j'ai travaillé|ما تمرّنت عليه
+Open a track of your own|Ouvrir ta propre piste|افتح مقطوعة من عندك
+Lines (tab)|Lignes (tablature)|خطوط (تابلاتشر)
+On the neck|Sur le manche|على الرقبة
+Chords and neck|Accords et manche|الكوردات والرقبة
+Each line is a string. The bottom line is the thickest one. The number is the fret to press, 0 is the open string.|Chaque ligne est une corde. La ligne du bas est la plus grosse. Le chiffre est la case à presser, 0 est la corde à vide.|كل خط هو وتر. الخط السفلي هو الوتر الأغلظ. الرقم هو الدستان الذي تضغطه، و0 يعني الوتر المفتوح.
+Six lines are the six strings. The bottom line is the thickest one. The number is the fret to press, 0 is the open string.|Les six lignes sont les six cordes. La ligne du bas est la plus grosse. Le chiffre est la case à presser, 0 est la corde à vide.|الخطوط الستة هي الأوتار الستة. الخط السفلي هو الوتر الأغلظ. الرقم هو الدستان الذي تضغطه، و0 يعني الوتر المفتوح.
+Each dot is a note. Higher on the lines means a higher sound. Its shape says how long it lasts.|Chaque point est une note. Plus il est haut, plus le son est aigu. Sa forme dit combien de temps elle dure.|كل نقطة هي نغمة. كلما ارتفعت صار الصوت أحدّ. وشكلها يخبرك كم تدوم.
+Red is what you play now, yellow comes next. A wide card is a long note, a narrow card a short one.|Rouge : ce que tu joues maintenant. Jaune : ce qui vient. Une carte large est une note longue, une carte étroite une note courte.|الأحمر ما تعزفه الآن، والأصفر ما يليه. البطاقة العريضة نغمة طويلة، والضيقة نغمة قصيرة.
+Show it as|Afficher en|اعرضها على شكل
+Walking bass|Walking bass|الباص الماشي
+Comping|Accompagnement|المرافقة
+Solos|Solos|الصولو
+Five rooms, in order. In each room, take the steps one by one: learn it slowly, loop it, then play it with the band.|Cinq salles, dans l'ordre. Dans chacune, avance étape par étape : apprends lentement, répète en boucle, puis joue avec le groupe.|خمس غرف بالترتيب. في كل غرفة خذ الخطوات واحدة واحدة: تعلّم ببطء، كرّر، ثم اعزف مع الفرقة.
+{a} of {b} done|{a} sur {b} faits|أُنجز {a} من {b}
+{n} tracks|{n} pistes|{n} مقطوعة
+Choose what to learn|Choisis ce que tu veux apprendre|اختر ما تريد تعلّمه
+I can play it. Next|Je sais le jouer. Suite|أستطيع عزفها. التالي
+I can play it|Je sais le jouer|أستطيع عزفها
+Next key|Tonalité suivante|المقام التالي
+Show the lick again|Revoir la phrase|أرني الجملة من جديد
+Our band|Notre groupe|فرقتنا
+My own track|Ma propre piste|مقطوعتي الخاصة
+Find more free tracks|Trouver d'autres pistes gratuites|ابحث عن مقطوعات مجانية أخرى
+Play with our band|Joue avec notre groupe|اعزف مع فرقتنا
+The tracks go from easy to hard. In each one you choose the key, the tempo and the bars to loop, and you always see the chord of the moment, the next one, and where its notes are.|Les pistes vont du facile au difficile. Tu choisis la tonalité, le tempo et les mesures à répéter, et tu vois toujours l'accord du moment, le suivant et où sont ses notes.|المقطوعات من الأسهل إلى الأصعب. تختار المقام والسرعة والمازورات التي تكررها، وترى دائمًا الكورد الحالي والتالي ومكان نغماته.
+Choose a track|Choisis une piste|اختر مقطوعة
+Jazz, from easy to hard|Jazz, du facile au difficile|جاز من الأسهل إلى الأصعب
+Other styles|Autres styles|أنماط أخرى
+Third and seventh only|Tierce et septième seules|الثالثة والسابعة فقط
+With a colour on top|Avec une couleur en plus|مع لون إضافي في الأعلى
+Previous track|Piste précédente|المقطوعة السابقة
+Next track|Piste suivante|المقطوعة التالية
+Musicians all over the world share free backing tracks on YouTube. Choose a key and a style: the search opens there, in a new window.|Des musiciens du monde entier partagent des playbacks gratuits sur YouTube. Choisis une tonalité et un style : la recherche s'ouvre là-bas, dans une nouvelle fenêtre.|موسيقيون من كل العالم يشاركون مقطوعات مرافقة مجانية على يوتيوب. اختر المقام والنمط فيُفتح البحث هناك في نافذة جديدة.
+Those tracks belong to the people who made them, so this app does not copy them. If a site lets you download a track, save it and open it under My own track. There you can loop it and slow it down.|Ces pistes appartiennent à leurs auteurs, donc l'application ne les copie pas. Si un site te permet de télécharger une piste, enregistre-la et ouvre-la dans Ma propre piste. Là, tu peux la répéter et la ralentir.|هذه المقطوعات ملك لمن صنعها، لذلك لا ينسخها التطبيق. إذا سمح لك موقع بتنزيل مقطوعة فاحفظها وافتحها في «مقطوعتي الخاصة». هناك يمكنك تكرارها وإبطاؤها.
+Open a sound file from your phone or computer. Loop any part, slow it down without changing the notes, and see a scale on your instrument while you play.|Ouvre un fichier audio de ton téléphone ou ordinateur. Répète un passage, ralentis sans changer les notes, et vois une gamme sur ton instrument pendant que tu joues.|افتح ملفًا صوتيًا من هاتفك أو حاسوبك. كرّر أي جزء، وأبطئه من غير أن تتغير النغمات، وشاهد سلّمًا على آلتك أثناء العزف.
+Open a sound file|Ouvrir un fichier audio|افتح ملفًا صوتيًا
+Your files stay in this browser on this device. They are not sent anywhere.|Tes fichiers restent dans ce navigateur, sur cet appareil. Ils ne sont envoyés nulle part.|تبقى ملفاتك في هذا المتصفح على هذا الجهاز، ولا تُرسل إلى أي مكان.
+Remove|Retirer|إزالة
+It plays now, but this browser cannot keep it for next time.|Il se joue maintenant, mais ce navigateur ne peut pas le garder pour la prochaine fois.|يعمل الآن، لكن هذا المتصفح لا يستطيع حفظه للمرة القادمة.
+This file cannot be opened.|Ce fichier ne peut pas être ouvert.|لا يمكن فتح هذا الملف.
+Time|Temps|الوقت
+Round|Tour|الجولة
+Place in the track|Position dans la piste|الموضع في المقطوعة
+Play the track. Press the first button where your loop begins and the second where it ends.|Lance la piste. Appuie sur le premier bouton là où ta boucle commence et sur le second là où elle finit.|شغّل المقطوعة. اضغط الزر الأول حيث يبدأ التكرار والثاني حيث ينتهي.
+Loop starts here|La boucle commence ici|التكرار يبدأ هنا
+Loop ends here|La boucle finit ici|التكرار ينتهي هنا
+Whole track|Toute la piste|المقطوعة كلها
+End|Fin|النهاية
+Earlier|Plus tôt|أبكر
+Later|Plus tard|أبعد
+5% faster after every 2 rounds, up to 100%|5 % plus vite tous les 2 tours, jusqu'à 100 %|أسرع بـ5% كل جولتين حتى 100%
+Diminished (whole-half)|Diminuée (ton-demi-ton)|ناقص (بُعد ثم نصف بُعد)
+Diminished 7 chords.|Accords diminués 7.|كوردات السابعة الناقصة.
+Shell voicings, comping, licks, solos and backing tracks, step by step. For levels 4 and 5, but you may look at any time.|Voicings, accompagnement, phrases, solos et playbacks, pas à pas. Pour les niveaux 4 et 5, mais tu peux regarder quand tu veux.|كوردات الشِل والمرافقة والجُمل والصولو ومقطوعات المرافقة، خطوة بخطوة. للمستويين 4 و5، لكن يمكنك الاطلاع في أي وقت.
+Three notes with the root on string 6|Trois notes, fondamentale sur la corde 6|ثلاث نغمات والأساس على الوتر 6
+The three shell notes|Les trois notes de la coquille|نغمات الشِل الثلاث
+A shell is the root, the third and the seventh. Nothing else. The third says major or minor, the seventh says where the chord wants to go.|Un shell, c'est la fondamentale, la tierce et la septième. Rien d'autre. La tierce dit majeur ou mineur, la septième dit où l'accord veut aller.|الشِل هو الأساس والثالثة والسابعة، ولا شيء غيرها. الثالثة تقول ماجور أو مينور، والسابعة تقول إلى أين يريد الكورد أن يذهب.
+Three notes with the root on string 5|Trois notes, fondamentale sur la corde 5|ثلاث نغمات والأساس على الوتر 5
+The same three notes on new chords|Les mêmes trois notes sur d'autres accords|النغمات الثلاث نفسها على كوردات جديدة
+The same three notes from the next string. With these two families you can play any jazz tune in the first ten frets.|Les mêmes trois notes depuis la corde voisine. Avec ces deux familles, tu peux jouer tout morceau de jazz dans les dix premières cases.|النغمات الثلاث نفسها من الوتر المجاور. بهاتين العائلتين تستطيع عزف أي مقطوعة جاز في أول عشرة دساتين.
+Find the root, the third and the seventh of three new chords. Soon your hand will know them without thinking.|Trouve la fondamentale, la tierce et la septième de trois nouveaux accords. Bientôt ta main les connaîtra sans réfléchir.|جِد الأساس والثالثة والسابعة في ثلاثة كوردات جديدة. قريبًا ستعرفها يدك من غير تفكير.
+ii–V–I with the smallest moves|ii–V–I avec les plus petits mouvements|ii–V–I بأصغر الحركات
+Change family on every chord. The root jumps, but the other two fingers stay or move one step. That is good voice leading.|Change de famille à chaque accord. La fondamentale saute, mais les deux autres doigts restent ou bougent d'un pas. C'est une bonne conduite des voix.|بدّل العائلة مع كل كورد. الأساس يقفز، لكن الإصبعين الآخرين يبقيان أو يتحركان خطوة واحدة. هذه هي قيادة الأصوات الجيدة.
+The minor ii–V–i|Le ii–V–i mineur|ii–V–i المينور
+The shapes are the ones you know. The bass player and the singer will give the dark colour.|Ce sont les formes que tu connais. Le bassiste et le chanteur donneront la couleur sombre.|الأشكال هي التي تعرفها. عازف الباص والمغني سيعطيان اللون الداكن.
+Only the third and the seventh|Seulement la tierce et la septième|الثالثة والسابعة فقط
+Leave the root to the bass player. Two notes are enough to hear the whole harmony. They are called guide tones.|Laisse la fondamentale au bassiste. Deux notes suffisent pour entendre toute l'harmonie. On les appelle notes guides.|اترك الأساس لعازف الباص. نغمتان تكفيان لتسمع الهارموني كله، وتسمّيان النغمات المرشدة.
+Add a colour on top|Ajoute une couleur au-dessus|أضف لونًا في الأعلى
+Now put a ninth or a thirteenth over the shell. Play the shell first, then add the new note and hear the light change.|Mets maintenant une neuvième ou une treizième sur le shell. Joue d'abord le shell, puis ajoute la nouvelle note et écoute la lumière changer.|ضع الآن تاسعة أو ثالثة عشرة فوق الشِل. اعزف الشِل أولًا ثم أضف النغمة الجديدة واسمع كيف يتغير الضوء.
+Shells through a jazz blues|Shells sur un blues jazz|الشِل على بلوز جاز
+Twelve bars. Say the name of each chord before you play it. When the last line feels easy, you are ready to play with others.|Douze mesures. Dis le nom de chaque accord avant de le jouer. Quand la dernière ligne est facile, tu es prêt à jouer avec d'autres.|اثنتا عشرة مازورة. قل اسم كل كورد قبل أن تعزفه. حين يصبح السطر الأخير سهلًا تكون جاهزًا للعزف مع الآخرين.
+Shells through rhythm changes|Shells sur un anatole|الشِل على الريذم تشينجز
+Two chords in every bar. Keep the hand near the same place and move as little as you can.|Deux accords par mesure. Garde la main au même endroit et bouge le moins possible.|كوردان في كل مازورة. أبقِ يدك في المكان نفسه وتحرّك أقل ما يمكن.
+Shells in all twelve keys|Shells dans les douze tonalités|الشِل في المقامات الاثني عشر
+The last test. A new key every two bars, all around the circle. Go slowly and never stop.|Le dernier test. Une nouvelle tonalité toutes les deux mesures, tout autour du cercle. Va lentement et ne t'arrête jamais.|الاختبار الأخير. مقام جديد كل مازورتين حول الدائرة كلها. اعزف ببطء ولا تتوقف.
+Four to the bar|Quatre par mesure|أربع ضربات في المازورة
+One short, soft chord on each beat, like the big band guitarists. Beats two and four a little stronger.|Un accord court et doux sur chaque temps, comme les guitaristes de big band. Les temps deux et quatre un peu plus forts.|كورد قصير ناعم على كل ضربة مثل عازفي الجيتار في الفرق الكبيرة. والضربتان الثانية والرابعة أقوى قليلًا.
+The Charleston|Le charleston|التشارلستون
+One long, one short: beat one, then the "and" of two. The most useful rhythm in jazz.|Un long, un court : le premier temps, puis le « et » du deux. Le rythme le plus utile du jazz.|طويلة ثم قصيرة: الضربة الأولى ثم «و» الضربة الثانية. أكثر إيقاع مفيد في الجاز.
+The Charleston, one beat later|Le charleston, un temps plus tard|التشارلستون متأخرًا ضربة
+The same rhythm starting on beat two. Leave beat one empty and trust the bass.|Le même rythme à partir du deuxième temps. Laisse le premier vide et fais confiance à la basse.|الإيقاع نفسه يبدأ من الضربة الثانية. اترك الأولى فارغة وثِق بالباص.
+Answers off the beat|Réponses à contretemps|إجابات خارج الضربة
+Two short chords in the holes. Play as if you were answering a soloist.|Deux accords courts dans les trous. Joue comme si tu répondais à un soliste.|كوردان قصيران في الفراغات. اعزف كأنك تجيب عازف الصولو.
+The push|L'anticipation|الدفعة
+The last chord of the bar already belongs to the next one. It arrives half a beat early and pulls the music forward.|Le dernier accord de la mesure appartient déjà à la suivante. Il arrive un demi-temps en avance et tire la musique en avant.|آخر كورد في المازورة ينتمي إلى التي بعدها. يصل قبل نصف ضربة ويسحب الموسيقى إلى الأمام.
+Two bars of bossa nova|Deux mesures de bossa nova|مازورتان من البوسا نوفا
+Count two bars as one pattern. Even eighth notes, no swing.|Compte deux mesures comme un seul motif. Croches égales, sans swing.|عدّ المازورتين كنمط واحد. أنصاف ضربات متساوية من غير سوينغ.
+Ballad: long and soft|Ballade : long et doux|بالاد: طويل وناعم
+Let the chord ring for two beats, breathe for one, then prepare the next chord.|Laisse sonner l'accord deux temps, respire un temps, puis prépare l'accord suivant.|دع الكورد يرنّ ضربتين، تنفّس ضربة، ثم جهّز الكورد التالي.
+Two feel|À deux temps|إحساس الضربتين
+Two long notes in a bar: the root and the fifth. The foundation of everything that follows.|Deux notes longues par mesure : la fondamentale et la quinte. La base de tout ce qui suit.|نغمتان طويلتان في المازورة: الأساس والخامسة. قاعدة كل ما سيأتي.
+Walk on the chord notes|Marche sur les notes de l'accord|امشِ على نغمات الكورد
+Four even notes: root, third, fifth, third. Every note belongs to the chord.|Quatre notes égales : fondamentale, tierce, quinte, tierce. Chaque note appartient à l'accord.|أربع نغمات متساوية: الأساس، الثالثة، الخامسة، الثالثة. كل نغمة من الكورد.
+Lead into the next root|Mène à la fondamentale suivante|اقترب من الأساس التالي
+The fourth beat is a half step away from the next root. The ear hears the change coming.|Le quatrième temps est à un demi-ton de la fondamentale suivante. L'oreille entend le changement arriver.|الضربة الرابعة تبعد نصف بُعد عن الأساس التالي. فتسمع الأذن التغيير قادمًا.
+Climb the scale|Monte la gamme|اصعد السلّم
+Root, second, third, then a half step into the next chord. Smooth like walking up a hill.|Fondamentale, seconde, tierce, puis un demi-ton vers l'accord suivant. Souple comme une marche en montée.|الأساس، الثانية، الثالثة، ثم نصف بُعد إلى الكورد التالي. بسلاسة كمن يصعد تلًا.
+Bossa nova bass|Basse bossa nova|باص البوسا نوفا
+Root on one, fifth on the "and" of two, and hold. Soft and round.|Fondamentale sur un, quinte sur le « et » du deux, et tiens. Doux et rond.|الأساس على الأولى، والخامسة على «و» الثانية، ثم أطِل. ناعم ومستدير.
+Climb the chord|Monte l'accord|اصعد الكورد
+Root, third, fifth, seventh, and the ninth on top. The whole chord in one breath.|Fondamentale, tierce, quinte, septième, et la neuvième en haut. Tout l'accord d'un seul souffle.|الأساس والثالثة والخامسة والسابعة، والتاسعة في الأعلى. الكورد كله بنَفَس واحد.
+Circle around the third|Tourne autour de la tierce|دُر حول الثالثة
+One note above, one below, then the target. Jazz players call it an enclosure.|Une note au-dessus, une en dessous, puis la cible. Les jazzmen appellent cela un encadrement.|نغمة فوقها ونغمة تحتها ثم الهدف. يسمّيها عازفو الجاز «التطويق».
+Dorian run down|Descente dorienne|نزول دوريان
+The bright sixth, B in the key of C, is the colour of Dorian. End on the fifth and hold it.|La sixte claire, si en do, est la couleur du dorien. Finis sur la quinte et tiens-la.|السادسة المضيئة، وهي B في مقام C، هي لون الدوريان. اختم على الخامسة وأطِلها.
+Fourths|Quartes|الرابعات
+Jumps of a fourth sound open and modern. Keep the rhythm very even.|Les sauts de quarte sonnent ouverts et modernes. Garde un rythme très régulier.|قفزات الرابعة صوتها مفتوح وحديث. حافظ على إيقاع متساوٍ جدًا.
+Bebop scale down|Descente bebop|نزول سلّم البيبوب
+One extra note between the root and the seventh keeps the chord notes on the beat.|Une note de plus entre la fondamentale et la septième garde les notes de l'accord sur le temps.|نغمة إضافية بين الأساس والسابعة تُبقي نغمات الكورد على الضربة.
+Third to flat ninth|De la tierce à la neuvième bémol|من الثالثة إلى التاسعة المخفوضة
+Four notes up from the third make a diminished chord. It pulls hard towards home.|Quatre notes en montant de la tierce forment un accord diminué. Il tire fort vers la maison.|أربع نغمات صعودًا من الثالثة تصنع كوردًا ناقصًا. يشدّ بقوة نحو الأساس.
+Altered line home|Ligne altérée vers la maison|جملة محوّرة نحو الأساس
+All the tension notes, then one half step into the third of home. Lean on that note.|Toutes les notes de tension, puis un demi-ton vers la tierce de la maison. Appuie-toi sur cette note.|كل نغمات التوتر، ثم نصف بُعد إلى ثالثة كورد الأساس. اتّكئ على هذه النغمة.
+Whole-tone colour|Couleur par tons entiers|لون الأبعاد الكاملة
+Only whole steps, so nothing feels at rest until the next chord arrives.|Seulement des tons entiers, donc rien ne se repose avant l'accord suivant.|أبعاد كاملة فقط، فلا شيء يستقر حتى يصل الكورد التالي.
+Major with the ninth|Majeur avec la neuvième|ماجور مع التاسعة
+Start on the third, not on the root. It sounds sweeter at once.|Commence par la tierce, pas par la fondamentale. C'est tout de suite plus doux.|ابدأ من الثالثة لا من الأساس. يصبح الصوت أحلى فورًا.
+A half step below each note|Un demi-ton sous chaque note|نصف بُعد تحت كل نغمة
+Slide into each chord note from the note just under it. The wrong note is on the beat, and that is the charm.|Glisse vers chaque note de l'accord depuis la note juste en dessous. La « mauvaise » note est sur le temps, et c'est tout le charme.|انزلق إلى كل نغمة من الكورد من النغمة التي تحتها مباشرة. النغمة «الخاطئة» على الضربة، وهذا هو السحر.
+Pentatonic from the fifth|Pentatonique depuis la quinte|خماسي من الخامسة
+In the key of C: G major pentatonic over the C major 7 chord. Five easy notes, a rich sound.|En do : la pentatonique de sol majeur sur l'accord de do majeur 7. Cinq notes faciles, un son riche.|في مقام C: خماسي G ماجور فوق كورد C ماجور 7. خمس نغمات سهلة وصوت غني.
+From third to third|De tierce en tierce|من ثالثة إلى ثالثة
+Each bar begins on the third of its chord. Play only those three notes first: F, B, E in the key of C.|Chaque mesure commence sur la tierce de son accord. Joue d'abord seulement ces trois notes : fa, si, mi en do.|كل مازورة تبدأ من ثالثة كوردها. اعزف هذه النغمات الثلاث وحدها أولًا: F ثم B ثم E في مقام C.
+Bebop ii–V–I|ii–V–I bebop|ii–V–I بيبوب
+Down on the first chord, up on the second, rest on the third. Learn one bar a day.|Descends sur le premier accord, monte sur le deuxième, repose-toi sur le troisième. Une mesure par jour.|نزول على الكورد الأول، صعود على الثاني، راحة على الثالث. تعلّم مازورة كل يوم.
+Short ii–V–I|ii–V–I court|ii–V–I قصير
+Two chords in one bar. Four notes each, then home.|Deux accords dans une mesure. Quatre notes chacun, puis la maison.|كوردان في مازورة واحدة. أربع نغمات لكل منهما ثم العودة إلى الأساس.
+Short, with the flat ninth|Court, avec la neuvième bémol|قصير مع التاسعة المخفوضة
+One dark note, A flat in the key of C, makes the way home sweeter.|Une note sombre, la bémol en do, rend le retour plus doux.|نغمة داكنة واحدة، A بيمول في مقام C، تجعل طريق العودة أحلى.
+Tritone colour|Couleur du triton|لون التريتون
+The second chord is a half step above home. Its notes fall into place one by one.|Le deuxième accord est un demi-ton au-dessus de la maison. Ses notes se posent une par une.|الكورد الثاني أعلى من الأساس بنصف بُعد. تنزل نغماته إلى مكانها واحدة واحدة.
+Minor ii–V–i|ii–V–i mineur|ii–V–i مينور
+Only chord notes for two bars, then home. B natural, in the key of C, is the note that says: minor, but going home.|Seulement des notes d'accord pendant deux mesures, puis la maison. Le si bécarre, en do, est la note qui dit : mineur, mais on rentre.|نغمات الكورد فقط لمازورتين ثم الأساس. نغمة B الطبيعية في مقام C هي التي تقول: مينور لكننا عائدون.
+Short minor ii–V–i|ii–V–i mineur court|ii–V–i مينور قصير
+Climb through both chords and fall into the minor third.|Monte à travers les deux accords et tombe sur la tierce mineure.|اصعد عبر الكوردين ثم انزل إلى الثالثة الصغيرة.
+Turnaround up and down|Turnaround en montant et descendant|تيرن أراوند صعودًا ونزولًا
+Two beats for each chord. Hear how one note changes each time.|Deux temps par accord. Écoute comment une note change à chaque fois.|ضربتان لكل كورد. اسمع كيف تتغير نغمة واحدة كل مرة.
+Turnaround with a dark ending|Turnaround à la fin sombre|تيرن أراوند بنهاية داكنة
+Begin on the third of the first chord. The flat ninth waits for you at the end.|Commence sur la tierce du premier accord. La neuvième bémol t'attend à la fin.|ابدأ من ثالثة الكورد الأول. والتاسعة المخفوضة تنتظرك في النهاية.
+Blues with sweet and sour thirds|Blues aux tierces aigres-douces|بلوز بثالثات حلوة وحامضة
+Slide from the minor third to the major third. That is the smile inside the blues.|Glisse de la tierce mineure à la tierce majeure. C'est le sourire du blues.|انزلق من الثالثة الصغيرة إلى الكبيرة. هذه هي الابتسامة داخل البلوز.
+From the first chord to the fourth|Du premier accord au quatrième|من الكورد الأول إلى الرابع
+The seventh of the first chord falls a half step to the third of the next: B flat to A, in the key of C.|La septième du premier accord descend d'un demi-ton vers la tierce du suivant : si bémol vers la, en do.|سابعة الكورد الأول تنزل نصف بُعد إلى ثالثة الكورد التالي: من B بيمول إلى A في مقام C.
+Slip outside and come back|Sors et reviens|اخرج ثم عُد
+Four notes a half step too high, on purpose. Come back with a strong rhythm and it sounds right.|Quatre notes un demi-ton trop haut, exprès. Reviens avec un rythme solide et ça sonne juste.|أربع نغمات أعلى بنصف بُعد عن قصد. عُد بإيقاع قوي فيبدو كل شيء صحيحًا.
+Two triads|Deux triades|ثلاثيتان
+In the key of C: F major and G major, hand in hand, over D minor. No scale, only two simple chords.|En do : fa majeur et sol majeur, main dans la main, sur ré mineur. Pas de gamme, juste deux accords simples.|في مقام C: كورد F ماجور وG ماجور يدًا بيد فوق D مينور. لا سلّم، بل كوردان بسيطان فقط.
+Over minor 7|Sur mineur 7|على مينور 7
+Over dominant 7|Sur septième de dominante|على الدومينانت 7
+Over major 7|Sur majeur 7|على ماجور 7
+Turnarounds|Turnarounds|التيرن أراوند
+Jazz blues licks|Phrases de blues jazz|جُمل بلوز الجاز
+Modern sounds|Sons modernes|أصوات حديثة
+First chorus: only chord notes|Premier chorus : seulement les notes d'accord|الكورَس الأول: نغمات الكورد فقط
+One note on each beat and no note outside the chord. Hear how the line already tells the harmony.|Une note par temps et aucune note hors de l'accord. Écoute comment la ligne raconte déjà l'harmonie.|نغمة على كل ضربة ولا نغمة خارج الكورد. اسمع كيف يحكي الخط الهارموني وحده.
+Blues chorus: riffs and answers|Chorus de blues : riffs et réponses|كورَس بلوز: ريفات وإجابات
+A small idea, repeated and answered. The silence on beat one is part of the solo.|Une petite idée, répétée puis suivie d'une réponse. Le silence sur le premier temps fait partie du solo.|فكرة صغيرة تتكرر ثم يأتي جوابها. الصمت على الضربة الأولى جزء من الصولو.
+Ballad: sing it first|Ballade : chante d'abord|بالاد: غنِّها أولًا
+Long notes need a beautiful sound. Sing each bar, then let your fingers copy your voice.|Les notes longues demandent un beau son. Chante chaque mesure, puis laisse tes doigts imiter ta voix.|النغمات الطويلة تحتاج صوتًا جميلًا. غنِّ كل مازورة ثم دع أصابعك تقلّد صوتك.
+Modal: space and shape|Modal : espace et forme|مودال: فراغ وشكل
+The first two bars come back a half step higher in bar five. One idea is enough for a whole solo.|Les deux premières mesures reviennent un demi-ton plus haut à la mesure cinq. Une idée suffit pour tout un solo.|المازورتان الأوليان تعودان أعلى بنصف بُعد في المازورة الخامسة. فكرة واحدة تكفي لصولو كامل.
+Minor blues: long line|Blues mineur : longue ligne|بلوز مينور: خط طويل
+Quiet at first, highest in bars nine and ten, then down again. Think of a story with one top point.|Calme au début, au plus haut aux mesures neuf et dix, puis on redescend. Pense à une histoire avec un seul sommet.|هادئ في البداية، ويبلغ القمة في المازورتين التاسعة والعاشرة، ثم ينزل. فكّر في قصة لها قمة واحدة.
+Rhythm changes: one A section|Anatole : une partie A|ريذم تشينجز: مقطع A واحد
+Eighth notes without a hole. Learn two bars at a time and join them only when both are easy.|Des croches sans trou. Apprends deux mesures à la fois et relie-les seulement quand elles sont faciles.|أنصاف ضربات بلا فراغ. تعلّم مازورتين في كل مرة ولا تصلهما إلا حين تصبحان سهلتين.
+Blues chorus: full bebop|Chorus de blues : plein bebop|كورَس بلوز: بيبوب كامل
+All the tools together: enclosures, passing notes, flat ninths. When you can play this in time, you speak the language.|Tous les outils ensemble : encadrements, notes de passage, neuvièmes bémol. Quand tu joues cela en rythme, tu parles la langue.|كل الأدوات معًا: التطويق ونغمات العبور والتاسعات المخفوضة. حين تعزف هذا مضبوطًا مع الإيقاع فأنت تتكلم اللغة.
+Learn the shapes|Apprendre les formes|تعلّم الأشكال
+Change in time|Changer en rythme|بدّل مع الإيقاع
+Play with the band|Jouer avec le groupe|اعزف مع الفرقة
+Learn the rhythm|Apprendre le rythme|تعلّم الإيقاع
+Use it on a blues|L'utiliser sur un blues|استعمله في بلوز
+Learn it together|Apprendre ensemble|نتعلّمها معًا
+Loop it|Répéter en boucle|كرّرها
+All twelve keys|Les douze tonalités|المقامات الاثنا عشر
+Use it on a track|L'utiliser sur une piste|استعملها على مقطوعة
+Now your own solo|Maintenant ton solo|والآن صولو من عندك
+Play the root, the third, the fifth and the seventh of each chord. Say their names.|Joue la fondamentale, la tierce, la quinte et la septième de chaque accord. Dis leurs noms.|اعزف الأساس والثالثة والخامسة والسابعة من كل كورد. وقل أسماءها.
+Press each shape, pick the notes one by one, and say which is the root, the third and the seventh.|Appuie chaque forme, joue les notes une par une, et dis laquelle est la fondamentale, la tierce et la septième.|اضغط كل شكل، واعزف نغماته واحدة واحدة، وقل أيها الأساس وأيها الثالثة وأيها السابعة.
+The first picture is now, the second comes next. Look at the next one while you play.|La première image est maintenant, la deuxième vient après. Regarde la suivante pendant que tu joues.|الصورة الأولى هي الآن والثانية بعدها. انظر إلى التالية وأنت تعزف.
+Now bass and drums play with you. Play one chord in each bar, softly, on beat one.|Maintenant la basse et la batterie jouent avec toi. Joue un accord par mesure, doucement, sur le premier temps.|الآن يعزف معك الباص والدرامز. اعزف كوردًا في كل مازورة بنعومة على الضربة الأولى.
+Clap the rhythm first while you count to four. Then play it with one chord, then with all of them.|Frappe d'abord le rythme en comptant jusqu'à quatre. Puis joue-le avec un accord, puis avec tous.|صفّق الإيقاع أولًا وأنت تعد إلى أربعة. ثم اعزفه بكورد واحد ثم بها كلها.
+Play the line slowly while you count to four. Keep the sound even.|Joue la ligne lentement en comptant jusqu'à quatre. Garde un son régulier.|اعزف الخط ببطء وأنت تعد إلى أربعة. حافظ على صوت متساوٍ.
+Bass and drums join in. Do not play louder than they do.|La basse et la batterie arrivent. Ne joue pas plus fort qu'elles.|ينضم الباص والدرامز. لا تعزف أعلى منهما.
+Now the band plays with you. Listen to the drums and place each note exactly with them.|Maintenant le groupe joue avec toi. Écoute la batterie et place chaque note exactement avec elle.|الآن تعزف الفرقة معك. استمع إلى الدرامز وضع كل نغمة معها تمامًا.
+The same idea through twelve bars. Do not change the rhythm, change only the chords.|La même idée sur douze mesures. Ne change pas le rythme, change seulement les accords.|الفكرة نفسها على اثنتي عشرة مازورة. لا تغيّر الإيقاع بل الكوردات فقط.
+Choose one bar and repeat it until it is easy, then add the next. Switch on the speed trainer to go faster little by little.|Choisis une mesure et répète-la jusqu'à ce qu'elle soit facile, puis ajoute la suivante. Allume l'entraîneur de vitesse pour accélérer petit à petit.|اختر مازورة وكرّرها حتى تسهل ثم أضف التي بعدها. شغّل مدرّب السرعة لتسرع شيئًا فشيئًا.
+A professional owns a lick when it works in every key. Go around the circle: play it four times, then take the next key.|Un pro possède une phrase quand elle marche dans toutes les tonalités. Fais le tour du cercle : joue-la quatre fois, puis prends la tonalité suivante.|يملك المحترف الجملة حين يعزفها في كل المقامات. دُر حول الدائرة: اعزفها أربع مرات ثم انتقل إلى المقام التالي.
+Play the lick once, leave the same number of bars empty, then change one note or its rhythm. Little by little it becomes yours.|Joue la phrase une fois, laisse autant de mesures vides, puis change une note ou son rythme. Peu à peu, elle devient la tienne.|اعزف الجملة مرة، واترك عدد المازورات نفسه فارغًا، ثم غيّر نغمة أو غيّر إيقاعها. شيئًا فشيئًا تصبح جملتك.
+Use the same track. Begin with two bars from the solo you learnt, then go your own way. Or let the app write a new solo to study.|Utilise la même piste. Commence par deux mesures du solo appris, puis suis ton chemin. Ou laisse l'application écrire un nouveau solo à étudier.|استعمل المقطوعة نفسها. ابدأ بمازورتين من الصولو الذي تعلّمته ثم خذ طريقك. أو دع التطبيق يكتب لك صولو جديدًا لتدرسه.
+Jazz waltz|Valse jazz|فالس جاز
+First tracks|Premières pistes|المقطوعات الأولى
+Blues for jazz players|Blues pour jazzmen|بلوز لعازفي الجاز
+Long forms|Formes longues|قوالب طويلة
+Modern|Moderne|حديث
+One chord: minor 7|Un accord : mineur 7|كورد واحد: مينور 7
+Nothing changes, so you can hear every note against one chord. Start here.|Rien ne change, donc tu entends chaque note sur un seul accord. Commence ici.|لا شيء يتغير، فتسمع كل نغمة على كورد واحد. ابدأ من هنا.
+One chord: dominant 7|Un accord : septième de dominante|كورد واحد: دومينانت 7
+The third and the flat seventh give this chord its tension. Land on one of them.|La tierce et la septième mineure donnent sa tension à cet accord. Pose-toi sur l'une d'elles.|الثالثة والسابعة المخفوضة تعطيان هذا الكورد توتره. اهبط على إحداهما.
+Long ii–V–I|ii–V–I long|ii–V–I طويل
+Two bars for each chord. Time to think, breathe and hear the change.|Deux mesures par accord. Le temps de penser, de respirer et d'entendre le changement.|مازورتان لكل كورد. وقت للتفكير والتنفس وسماع التغيير.
+Backdoor ii–V|ii–V par la porte de derrière|ii–V من الباب الخلفي
+It comes home from a tone below. The change from Ab to G, in the key of C, is the beautiful moment.|On rentre depuis un ton plus bas. Le passage de la bémol à sol, en do, est le beau moment.|يعود إلى الأساس من بُعد كامل تحته. الانتقال من Ab إلى G في مقام C هو اللحظة الجميلة.
+Turnaround|Turnaround|تيرن أراوند
+Two chords in each bar, round and round. It is the end of many tunes.|Deux accords par mesure, encore et encore. C'est la fin de beaucoup de morceaux.|كوردان في كل مازورة يدوران بلا توقف. هكذا تنتهي مقطوعات كثيرة.
+Tritone substitute|Substitution tritonique|بديل التريتون
+The V chord is swapped for the one a half step above home, so the bass walks straight down.|L'accord V est remplacé par celui un demi-ton au-dessus de la maison, et la basse descend tout droit.|يُستبدل كورد V بالكورد الأعلى من الأساس بنصف بُعد، فينزل الباص بخط مستقيم.
+Bebop blues|Blues bebop|بلوز بيبوب
+Twelve bars full of ii–Vs. Learn the third of every chord first.|Douze mesures pleines de ii–V. Apprends d'abord la tierce de chaque accord.|اثنتا عشرة مازورة مليئة بـii–V. تعلّم ثالثة كل كورد أولًا.
+Minor jazz blues|Blues jazz mineur|بلوز جاز مينور
+Deep and serious. Bars 9 and 10 are the high point of every chorus.|Profond et sérieux. Les mesures 9 et 10 sont le sommet de chaque chorus.|عميق وجاد. المازورتان 9 و10 هما قمة كل كورَس.
+Falling fifths, 16 bars|Quintes descendantes, 16 mesures|خامسات نازلة، 16 مازورة
+First home in major, then in its relative minor. Many famous standards are built this way.|D'abord la maison en majeur, puis dans son relatif mineur. Beaucoup de standards célèbres sont construits ainsi.|أولًا الأساس في الماجور ثم في المينور القريب منه. كثير من مقطوعات الجاز الشهيرة مبنية هكذا.
+Rhythm changes, 32 bars|Anatole, 32 mesures|ريذم تشينجز، 32 مازورة
+The big test of bebop: A, A, bridge, A. Loop the bridge alone until it is easy.|Le grand test du bebop : A, A, pont, A. Répète le pont seul jusqu'à ce qu'il soit facile.|الاختبار الكبير في البيبوب: A ثم A ثم الجسر ثم A. كرّر الجسر وحده حتى يسهل.
+Modal, 32 bars|Modal, 32 mesures|مودال، 32 مازورة
+Sixteen bars of one chord, eight a half step higher, then back. Do not get lost: count the eights.|Seize mesures sur un accord, huit un demi-ton plus haut, puis retour. Ne te perds pas : compte par huit.|ست عشرة مازورة على كورد واحد، ثم ثمانٍ أعلى بنصف بُعد، ثم العودة. لا تضِع: عدّ كل ثماني مازورات.
+Minor bossa, 16 bars|Bossa mineure, 16 mesures|بوسا مينور، 16 مازورة
+In the third line the music moves to a new key, a half step up. Prepare it one bar early.|À la troisième ligne, la musique change de tonalité, un demi-ton plus haut. Prépare-la une mesure avant.|في السطر الثالث تنتقل الموسيقى إلى مقام جديد أعلى بنصف بُعد. جهّز له قبل مازورة.
+Ballad, 16 bars|Ballade, 16 mesures|بالاد، 16 مازورة
+Slow is harder than fast. Give every note a beginning, a middle and an end.|Lent est plus difficile que rapide. Donne à chaque note un début, un milieu et une fin.|البطيء أصعب من السريع. أعطِ كل نغمة بداية ووسطًا ونهاية.
+Jazz funk vamp|Vamp jazz funk|فانك جاز
+Short notes, long silences. Lock with the snare drum.|Notes courtes, longs silences. Cale-toi sur la caisse claire.|نغمات قصيرة وصمت طويل. اثبت مع طبلة السنير.
+ii–V–I through all twelve keys|ii–V–I dans les douze tonalités|ii–V–I في المقامات الاثني عشر
+A new key every two bars. Take one lick through all of them, slowly.|Une nouvelle tonalité toutes les deux mesures. Passe une phrase dans toutes, lentement.|مقام جديد كل مازورتين. خذ جملة واحدة عبرها كلها ببطء.
+Thirds cycle|Cycle de tierces|دائرة الثالثات
+Three keys, a major third apart. Learn it at half speed with chord notes only.|Trois tonalités à une tierce majeure d'écart. Apprends-le à demi-vitesse avec les notes d'accord seulement.|ثلاثة مقامات بينها ثالثة كبيرة. تعلّمها بنصف السرعة وبنغمات الكورد فقط.
 `.trim().split('\n')) { const [en, fr, ar] = line.split('|'); COURSEKIT.UI.fr[en] = fr; COURSEKIT.UI.ar[en] = ar; }

@@ -26,7 +26,7 @@ const G = 6.5;   // half the space between two lines
 const draw = (box, p, o = {}) => {
   const f = o.clef === 'f', top = f ? 26 : 38, key = o.key || 0, ts = o.ts, W = Math.max(280, box.clientWidth), left = 40 + Math.abs(key) * 10 + (ts ? 24 : 0), n = p.bars.length;
   const cnt = p.bars.map((b, i) => p.notes.filter(x => x.bar === i).length), wide = p.notes.some(x => x.marks.some(m => /^[@=]/.test(m))), need = Math.max(...cnt) * (o.names || wide ? 34 : 27) + 30;
-  const cols = o.cols || Math.max(1, Math.min(4, n, Math.floor((W - left - 8) / Math.max(need, 110)))), rows = Math.ceil(n / cols), bw = (W - left - 8) / cols, rowH = 156, Y0 = 56; let h = '';
+  const cols = o.cols || Math.max(1, Math.min(4, n, Math.floor((W - left - 8) / Math.max(need, 110)))), rows = Math.ceil(n / cols), bw = (W - left - 8) / cols, rowH = o.rowH || 156, Y0 = 56; let h = '';
   const Y = (r, s) => r * rowH + Y0 + (top - s) * G, X = x => { const b = p.bars[x.bar], c = x.bar % cols; return left + c * bw + 20 + (x.t - b.t) / b.len * (bw - 26); };
   const glyph = (a, x, y, cls = 'acc2') => a === 'h' ? `<path class="stem" d="M${x-3} ${y-13}V${y+5}C${x+7} ${y-1} ${x+4} ${y-7} ${x-3} ${y-2}M${x-8} ${y-6}L${x+4} ${y-11}"/>` : a === 't' ? `<path class="stem" d="M${x} ${y-9}V${y+9}M${x-5} ${y-1}L${x+5} ${y-5}M${x-5} ${y+5}L${x+5} ${y+1}"/>` : `<text class="${cls}" x="${x}" y="${y}">${{'#':'♯', b:'♭', n:'♮'}[a]}</text>`;
   for (let r = 0; r < rows; r++) {

@@ -46,12 +46,32 @@ const JAMS = {
 };
 // The student's own chords: kept out of the list of styles.
 Object.defineProperty(JAMS, 'mine', {writable: true, value: {n:'My song', feel:'rock', bpm:90, key:'C', base:'C', bars:'C G Am F', scale:['C','major'], also:['majpent','minpent','minor','blues'], tip:'Your chords, with a full band.'}});
-const transpose = (name, by, flats) => { const c = M.parseChord(name); return M.noteName(c.p + by, flats) + c.q; };
+// Jazz forms for the studio: kept out of the style list, because the library has no lessons for them.
+const AABA = (a, b) => [a, a, b, a].join(' '), RC = 'C6,A7 Dm7,G7 Em7,A7 Dm7,G7 C6,C7 F6,Fm6 C6,G7 C6', FORMS = {
+  jm7:{f:1,min:1,n:'One chord: minor 7',g:'First tracks',feel:'swing',bpm:100,key:'D',bars:'Cm7 Cm7 Cm7 Cm7',scale:['C','dorian'],also:['minpent'],tip:'Nothing changes, so you can hear every note against one chord. Start here.'},
+  j7:{f:1,n:'One chord: dominant 7',g:'First tracks',feel:'swing',bpm:100,key:'G',bars:'C7 C7 C7 C7',scale:['C','mixo'],also:['bebop','blues'],tip:'The third and the flat seventh give this chord its tension. Land on one of them.'},
+  jlong:{f:1,n:'Long ii–V–I',g:'First tracks',feel:'swing',bpm:110,key:'C',bars:'Dm7 Dm7 G7 G7 Cmaj7 Cmaj7 Cmaj7 Cmaj7',scale:['C','major'],also:['chord'],tip:'Two bars for each chord. Time to think, breathe and hear the change.'},
+  jback:{f:1,n:'Backdoor ii–V',g:'First tracks',feel:'swing',bpm:116,key:'C',bars:'Fm7 Bb7 Cmaj7 Cmaj7',scale:['C','chord'],also:['major'],tip:'It comes home from a tone below. The change from Ab to G, in the key of C, is the beautiful moment.'},
+  jturn:{f:1,n:'Turnaround',g:'First tracks',feel:'swing',bpm:116,key:'Bb',bars:'Cmaj7,Am7 Dm7,G7',scale:['C','major'],also:['chord','majpent'],tip:'Two chords in each bar, round and round. It is the end of many tunes.'},
+  jtri:{f:1,n:'Tritone substitute',g:'First tracks',feel:'swing',bpm:108,key:'C',bars:'Dm7 Db7 Cmaj7 Cmaj7',scale:['C','chord'],also:['major'],tip:'The V chord is swapped for the one a half step above home, so the bass walks straight down.'},
+  jbird:{f:1,n:'Bebop blues',g:'Blues for jazz players',feel:'swing',bpm:132,key:'F',bars:'Cmaj7 Bm7b5,E7b9 Am7,D7 Gm7,C7 F7 Fm7,Bb7 Em7,A7 Ebm7,Ab7 Dm7 G7 C6,A7 Dm7,G7',scale:['C','chord'],also:['blues'],tip:'Twelve bars full of ii–Vs. Learn the third of every chord first.'},
+  jminb:{f:1,min:1,n:'Minor jazz blues',g:'Blues for jazz players',feel:'swing',bpm:120,key:'C',bars:'Cm7 Fm7 Cm7 Cm7 Fm7 Fm7 Cm7 Cm7 Ab7 G7 Cm7 Dm7b5,G7b9',scale:['C','chord'],also:['minpent','blues','dorian'],tip:'Deep and serious. Bars 9 and 10 are the high point of every chorus.'},
+  jfifths:{f:1,n:'Falling fifths, 16 bars',g:'Long forms',feel:'swing',bpm:120,key:'Bb',bars:'Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7b9 Am7 Am7 Bm7b5 E7b9 Am7 Am7 Dm7 G7 Cmaj7 E7b9',scale:['C','chord'],also:['major'],tip:'First home in major, then in its relative minor. Many famous standards are built this way.'},
+  jrc:{f:1,n:'Rhythm changes, 32 bars',g:'Long forms',feel:'swing',bpm:150,key:'Bb',bars:AABA(RC,'E7 E7 A7 A7 D7 D7 G7 G7'),scale:['C','chord'],also:['major','blues'],tip:'The big test of bebop: A, A, bridge, A. Loop the bridge alone until it is easy.'},
+  jmod:{f:1,min:1,n:'Modal, 32 bars',g:'Long forms',feel:'swing',bpm:136,key:'D',bars:AABA(Array(8).fill('Cm7').join(' '),Array(8).fill('Dbm7').join(' ')),scale:['C','chord'],also:['dorian'],tip:'Sixteen bars of one chord, eight a half step higher, then back. Do not get lost: count the eights.'},
+  jbossa:{f:1,min:1,n:'Minor bossa, 16 bars',g:'Long forms',feel:'bossa',bpm:132,key:'C',bars:'Cm7 Cm7 Fm7 Fm7 Dm7b5 G7b9 Cm7 Cm7 Ebm7 Ab7 Dbmaj7 Dbmaj7 Dm7b5 G7b9 Cm7 Dm7b5,G7b9',scale:['C','chord'],also:['minor','harmmin'],tip:'In the third line the music moves to a new key, a half step up. Prepare it one bar early.'},
+  jbal:{f:1,n:'Ballad, 16 bars',g:'Long forms',feel:'ballad',bpm:62,key:'Eb',bars:'Cmaj7 Am7 Dm7 G7 Em7 A7 Dm7 G7 Fmaj7 Fm6 Em7 A7 Dm7 G7 C6 Dm7,G7',scale:['C','chord'],also:['major'],tip:'Slow is harder than fast. Give every note a beginning, a middle and an end.'},
+  jfunk:{f:1,min:1,n:'Jazz funk vamp',g:'Modern',feel:'funk',bpm:96,key:'A',bars:'Cm9 F13 Cm9 F13',scale:['C','dorian'],also:['minpent','chord'],tip:'Short notes, long silences. Lock with the snare drum.'},
+  jcyc:{f:1,n:'ii–V–I through all twelve keys',g:'Modern',feel:'swing',bpm:104,key:'C',bars:'Dm7,G7 Cmaj7 Gm7,C7 Fmaj7 Cm7,F7 Bbmaj7 Fm7,Bb7 Ebmaj7 Bbm7,Eb7 Abmaj7 Ebm7,Ab7 Dbmaj7 G#m7,C#7 F#maj7 C#m7,F#7 Bmaj7 F#m7,B7 Emaj7 Bm7,E7 Amaj7 Em7,A7 Dmaj7 Am7,D7 Gmaj7',scale:['C','chord'],also:[],tip:'A new key every two bars. Take one lick through all of them, slowly.'},
+  jthird:{f:1,n:'Thirds cycle',g:'Modern',feel:'swing',bpm:112,key:'C',bars:'Cmaj7,Eb7 Abmaj7,B7 Emaj7,G7 Cmaj7',scale:['C','chord'],also:[],tip:'Three keys, a major third apart. Learn it at half speed with chord notes only.'}
+};
+for (const k in FORMS) Object.defineProperty(JAMS, k, {value: FORMS[k]});
+const transpose = (name, from, to) => { const c = M.parseChord(name); return M.move(c.root, from, to) + c.q; };
 const flatKey = (key, minor) => minor ? ['C','F','G','D','Bb','Eb','Ab','Db'].includes(key) : ['F','Bb','Eb','Ab','Db'].includes(key);
 const chart = (id, key) => {
-  const j = JAMS[id], by = pc(key) - pc(j.base || 'C');
+  const j = JAMS[id];
   const flats = flatKey(key, j.min || j.fl); let t = 0; const out = [];
-  j.bars.split(' ').forEach((b, bar) => { const cs = b.split(','); cs.forEach(c => { out.push({name: transpose(c, by, flats), bar, t, len: 4/cs.length}); t += 4/cs.length; }); });
+  j.bars.split(' ').forEach((b, bar) => { const cs = b.split(','); cs.forEach(c => { out.push({name: transpose(c, j.base || 'C', key), bar, t, len: 4/cs.length}); t += 4/cs.length; }); });
   return {chords: out, beats: t, bars: t / 4, flats};
 };
 const compGrip = name => {
@@ -101,5 +121,5 @@ const build = (id, key, mix, onChord, inst = 'guitar', guitar = 'jazz') => {
     ev.push({t: b*4 + t, play: (at, spb, bus) => mix.drums && Sound.drum[d](at, t % 1 ? .65 : 1, bus)});
   return {events: ev, beats: ch.beats, swing: ['shuffle','slow','swing','gospel','lofi','ballad','gypsy'].includes(j.feel), need: [bassAs, keys ? 'piano' : guitar]};
 };
-globalThis.Jam = {JAMS, chart, build, compGrip, bassLine};
+globalThis.Jam = {FORMS, DRUM, JAMS, chart, build, compGrip, bassLine};
 }

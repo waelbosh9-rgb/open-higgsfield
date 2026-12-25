@@ -25,6 +25,13 @@ npx serve guitar-app
 - `duo.js`: the "learn together" player. The teacher says one thing and plays it, then the student plays it, checked by the microphone or by the button "I played it". It cuts a piece into turns: each new note, a few notes, the whole bar, everything.
 - `stages` in `app.js` joins each sentence of a lesson to something to play, so explanation and practice share one screen.
 
+## Three ways to see the music, and the jazz studio
+
+- `look.js`: tab lines, sheet music, or chords and neck. The choice is `S.look`; every guitar and bass piece follows it.
+- `jazz.js`: the jazz studio (`#jazz`): voicings, comping (walking lines for bass), 24 licks, 7 solos and backing tracks. All lines are original, written in C and moved to any key.
+- "My own track" plays the student's own audio file with an A to B loop and slower speeds. Files stay in the browser (IndexedDB). "Find more" only links to searches; other people's recordings are never copied.
+- `Jam.FORMS` in `jam.js`: 17 more jazz progressions. The deck shows title, bar, chord and loop, and writes `S.log`, which My page lists.
+
 ## Bass, piano and the style library
 
 - `courses.js`: the bass and piano courses, with English, French and Arabic side by side in each lesson.

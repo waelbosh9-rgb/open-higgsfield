@@ -108,6 +108,7 @@ const SCALES = {
   bebop:{n:'Bebop dominant',i:[0,2,4,5,7,9,10,11],use:'Eight notes, so chord tones stay on the beat in running eighths.'},
   hijaz:{n:'Phrygian dominant (Hijaz)',i:[0,1,4,5,7,8,10],use:'Flamenco and Arabic music. Its wide step gives the colour.'},
   halfwhole:{n:'Diminished (half-whole)',i:[0,1,3,4,6,7,9,10],use:'13b9 sounds on dominant chords.'},
+  dim:{n:'Diminished (whole-half)',i:[0,2,3,5,6,8,9,11],use:'Diminished 7 chords.'},
   wholetone:{n:'Whole tone',i:[0,2,4,6,8,10],use:'Augmented and 7#5 chords.'}
 };
 /* The maqamat. root: the usual first note. jins: the lower and upper family. go: [lower notes, upper notes] as scale numbers, where the two families meet at `gh`.
@@ -160,7 +161,7 @@ const parseTab = src => {
     if (body === 'r') e.rest = true;
     else if (body[0] === '@') {
       const m = body.slice(1).match(/^(.*?)(\^?!?)$/), v = voicing(m[1]);
-      Object.assign(e, {chord:v.label, dir:m[2][0] === "^" ? 'u' : 'd', chop:m[2].endsWith("!")});
+      Object.assign(e, {v, chord:v.label, dir:m[2][0] === "^" ? 'u' : 'd', chop:m[2].endsWith("!")});
       e.notes = v.frets.map((f, s) => ({s, f})).filter(n => n.f !== X);
     } else e.notes = body.split('+').map(p => {
       const m = p.match(/^([1-6]):(\d+(?:\.5)?)([bhpsvxt]?)$/);
@@ -171,5 +172,9 @@ const parseTab = src => {
   }
   return {events: ev, beats: t};
 };
-globalThis.Music = {SHARP,FLAT,ROOTS,TUNE,QUALITIES,SCALES,MAQAM,IQA,spellScale,DEG,OPEN,GRIPS,pc,mod,freq,noteName,usesFlats,spell,parseChord,voicings,voicing,midis,parseTab};
+// Move a name to another key and keep its letter right: F# in G becomes B in C, Eb in C becomes Bb in G.
+const move = (n, from, to) => { const L = 'CDEFGAB', nat = [0,2,4,5,7,9,11], k = (L.indexOf(n[0]) - L.indexOf(from[0]) + L.indexOf(to[0]) + 7) % 7, p = mod(pc(n) - pc(from) + pc(to)), a = mod(p - nat[k] + 6) - 6, x = L[k] + ({'-1':'b', 0:'', 1:'#'}[a] ?? '!'); return SHARP.includes(x) || FLAT.includes(x) ? x : noteName(p, usesFlats(to)); };
+// The scale that fits one chord. A dominant that slides down a half step wants the raised fourth.
+const chordScale = (name, next) => { const c = parseChord(name), q = c.q; if (q === '7' && next && mod(c.p - parseChord(next).p) === 1) return 'lyddom'; return {'7b9':'hijaz', '7#9':'altered', '7#5#9':'altered', m7b5:'locrian', dim7:'dim', m6:'melmin', aug:'wholetone'}[q] || (/^(7|9|13)/.test(q) ? 'mixo' : /^m(?!aj)/.test(q) ? 'dorian' : 'major'); };
+globalThis.Music = {move,chordScale,SHARP,FLAT,ROOTS,TUNE,QUALITIES,SCALES,MAQAM,IQA,spellScale,DEG,OPEN,GRIPS,pc,mod,freq,noteName,usesFlats,spell,parseChord,voicings,voicing,midis,parseTab};
 }

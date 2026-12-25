@@ -1,6 +1,6 @@
 // Piano staff and keyboard, chord cards for every instrument, and the style library page. Uses the tools of app.js, passed in as `A`.
 globalThis.Studio = A => {
-const M = Music, P = Phrase, {T, both} = School, {S, $, $$, view, esc, opts, deck, halt, own, save, nn, chordBox, jamWidget, tabWidget, neck, scaleDots, playScale, isDone, setDone} = A;
+const M = Music, P = Phrase, {T, both} = School, {S, $, $$, view, esc, opts, deck, halt, own, save, nn, chordBox, jamWidget, tabWidget, neck, scaleDots, playScale, isDone, setDone, Lk, trio} = A;
 const inst = () => S.inst;
 
 /* ---------- keyboard ---------- */
@@ -22,12 +22,12 @@ const label = (m, flats) => nn(M.noteName(m, flats));
 let letters = true;
 const list = x => typeof x === 'string' ? (x ? P.parse(x) : []) : x || [];
 const pianoWidget = (host, w) => {
-  const per = w.beats || 4, R = list(w.r), L = list(w.l), beats = Math.max(P.total(R), P.total(L)), n = Math.round(beats / per), flats = w.flats ?? /[A-G]b\d/.test(`${w.r} ${w.l}`);
+  const per = w.beats || 4, R = list(w.r), L = list(w.l), beats = Math.max(P.total(R), P.total(L)), n = Math.round(beats / per), flats = w.flats ?? /[A-G]b\d/.test(`${w.r} ${w.l}`); const name = m => w.sp?.[M.mod(m)] || M.noteName(m, flats);
   let hand = w.hand || 'both', reg = [0, 1e9], d;
   host.innerHTML = `<h3>${esc(T(w.name))}</h3><div class="row seg2">${R.length && L.length ? `<div class="pick hands2" role="group" aria-label="${T('Hands')}">${[['both','Both hands'],['r','Right hand'],['l','Left hand']].map(([k, t]) => `<button data-h="${k}">${T(t)}</button>`).join('')}</div>` : ''}<label class="fld"><input type="checkbox" class="sw1 nl"${letters ? ' checked' : ''}> ${T('Letters in the notes')}</label></div><div class="tab score"></div><p class="read">${T('Tap any note to hear it and see its name.')}</p><div class="nk"></div><div class="co"></div><div class="dk"></div>`;
-  const box = $('.score', host), every = [...R, ...L].flatMap(x => x.ms), kb = keyboard($('.nk', host), {lo: Math.min(60, ...every), hi: Math.max(71, ...every), onTap: m => { Sound.note(m, {dur: 2, vol: .6}); kb.set([{m, label: label(m, flats), cls: 'root'}]); }});
+  const box = $('.score', host), every = [...R, ...L].flatMap(x => x.ms), kb = keyboard($('.nk', host), {lo: Math.min(60, ...every), hi: Math.max(71, ...every), onTap: m => { Sound.note(m, {dur: 2, vol: .6}); kb.set([{m, label: nn(name(m)), cls: 'root'}]); }});
   const G = 7, two = L.length > 0, one = R.length > 0, top = 54, rowH = one && two ? 306 : 170;
-  const step = m => { const nm = M.noteName(m, flats); return 'CDEFGAB'.indexOf(nm[0]) + 7 * (Math.floor(m / 12) - 1); };
+  const step = m => { const nm = name(m); return 'CDEFGAB'.indexOf(nm[0]) + 7 * (Math.floor(m / 12) - 1 + (nm === 'Cb') - (nm === 'B#')); };
   const draw = () => {
     const W = Math.max(300, box.clientWidth), cnt = Array(n).fill(0); for (const v of [R, L]) { const c = Array(n).fill(0); v.forEach(x => c[Math.min(n - 1, Math.floor(x.t / per + 1e-6))]++); c.forEach((x, i) => cnt[i] = Math.max(cnt[i], x)); }
     const short = Math.min(...[...R, ...L].map(x => x.dur)), need = Math.max(...cnt) * 25 + 34, cols = Math.max(1, Math.min(4, n, Math.floor((W - 52) / Math.max(need, 120, short < .5 ? per * 74 : per * 30)))), rows = Math.ceil(n / cols), bw = (W - 52) / cols; let h = '';
@@ -47,7 +47,7 @@ const pianoWidget = (host, w) => {
         const ms = [...x.ms].sort((a, b) => a - b), ss = ms.map(step), lo = ss[0], hi = ss.at(-1), open = x.dur >= 2, bm = beam[i], up = bm ? bm.up : (lo + hi) / 2 < topLine - 4;
         s += `<rect class="hl" x="${p.x - 14}" y="${yy(hi) - 13}" width="28" height="${yy(lo) - yy(hi) + 26}" rx="7"/>`;
         for (let q = topLine + 2; q <= hi; q += 2) s += `<path class="led" d="M${p.x - 14} ${yy(q)}h28"/>`; for (let q = topLine - 10; q >= lo; q -= 2) s += `<path class="led" d="M${p.x - 14} ${yy(q)}h28"/>`;
-        let was = -9, sh = false; ms.forEach((m, k) => { sh = ss[k] - was === 1 && !sh; was = ss[k]; const nm = M.noteName(m, flats), cx = p.x + (sh ? 16 : 0), cy = yy(ss[k]); s += `<ellipse class="${open ? 'open' : 'full'}" cx="${cx}" cy="${cy}" rx="9" ry="6.8"/>${letters ? `<text class="lt ${open ? 'dk2' : ''}" x="${cx}" y="${cy + .5}">${nm[0]}</text>` : ''}${nm[1] ? `<text class="acc2" x="${p.x - 16 - (k % 2 ? 7 : 0)}" y="${cy}">${nm[1] === '#' ? '♯' : '♭'}</text>` : ''}`; });
+        let was = -9, sh = false; ms.forEach((m, k) => { sh = ss[k] - was === 1 && !sh; was = ss[k]; const nm = name(m), cx = p.x + (sh ? 16 : 0), cy = yy(ss[k]); s += `<ellipse class="${open ? 'open' : 'full'}" cx="${cx}" cy="${cy}" rx="9" ry="6.8"/>${letters ? `<text class="lt ${open ? 'dk2' : ''}" x="${cx}" y="${cy + .5}">${nm[0]}</text>` : ''}${nm[1] ? `<text class="acc2" x="${p.x - 16 - (k % 2 ? 7 : 0)}" y="${cy}">${nm[1] === '#' ? '♯' : '♭'}</text>` : ''}`; });
         if (x.dur < 4) { const sx = p.x + (up ? 8 : -8), y1 = up ? yy(lo) : yy(hi), y2 = bm ? bm.end : up ? yy(hi) - 34 : yy(lo) + 34; s += `<path class="stem" d="M${sx} ${y1}V${y2}"/>`; if (!bm && x.dur < 1) for (let f = 0; f < (x.dur <= .25 ? 2 : 1); f++) s += `<path class="flag" d="M${sx} ${y2 + (up ? f * 8 : -f * 8)}q3 ${up ? 8 : -8} 9 ${up ? 13 : -13}"/>`; }
         if ([3, 1.5, .75].includes(x.dur)) s += `<circle class="full" cx="${p.x + 15}" cy="${yy(hi) - 4}" r="2.4"/>`;
         h += `<g class="ev ${hd}" data-v="${hd}" data-i="${i}" data-b="${p.b}">${s}</g>`;
@@ -57,47 +57,49 @@ const pianoWidget = (host, w) => {
     box.innerHTML = `<svg viewBox="0 0 ${W} ${rows * rowH}" role="img" aria-label="${esc(T(w.name))}">${h}</svg>`; dim();
   };
   const dim = () => { $$('.ev', box).forEach(x => x.classList.toggle('off', +x.dataset.b < reg[0] || +x.dataset.b > reg[1] || (hand !== 'both' && x.dataset.v !== hand))); $$('[data-h]', host).forEach(b => b.setAttribute('aria-pressed', b.dataset.h === hand)); };
-  const now = {r: [], l: []}, paint = () => kb.set([...now.l.map(m => ({m, label: label(m, flats), cls: 'root'})), ...now.r.map(m => ({m, label: label(m, flats), cls: 'tone'}))]);
-  const tell = ms => { if (ms.length) $('.read', host).textContent = ms.map(m => both(M.noteName(m, flats))).join(' + '); };
+  const now = {r: [], l: []}, paint = () => kb.set([...now.l.map(m => ({m, label: nn(name(m)), cls: 'root'})), ...now.r.map(m => ({m, label: nn(name(m)), cls: 'tone'}))]);
+  const tell = ms => { if (ms.length) $('.read', host).textContent = ms.map(m => both(name(m))).join(' + '); };
   draw(); let last = box.clientWidth; new ResizeObserver(() => { if (Math.abs(box.clientWidth - last) > 4) { last = box.clientWidth; draw(); } }).observe(box);
   const ring = (x, hd, at, spb, bus) => x.ms.forEach(m => Sound.note(m, {at, dur: x.dur * spb * 1.05, vol: (hd === 'l' ? .42 : .6) / Math.sqrt(x.ms.length) * 1.1, bus}));
   box.onclick = e => { const g = e.target.closest('.ev'); if (!g || d.on) return; const hd = g.dataset.v, x = (hd === 'r' ? R : L)[g.dataset.i]; Sound.init(); ring(x, hd, 0, 60 / d.bpm); now.r = now.l = []; now[hd] = x.ms; paint(); tell(x.ms); };
   $('.nl', host).onchange = e => { letters = e.target.checked; draw(); };
   $('.hands2', host)?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { hand = b.dataset.h; dim(); } });
-  d = deck($('.dk', host), {bpm: w.start || w.bpm, goal: w.bpm, per, bars: n, swing: w.swing, guitar: true, band: w.chs && !two, need: ['piano'], look: k => $(`.ev[data-b="${k}"]`, box) || box, onRegion: (a, b) => { reg = [a, b]; dim(); }, onOff: () => { $$('.on', box).forEach(x => x.classList.remove('on')); now.r = now.l = []; paint(); },
-    events: () => [['r', R], ['l', L]].flatMap(([hd, v]) => v.map((x, i) => ({t: x.t, play: (at, spb, bus) => x.ms.length && d.guitar() && (hand === 'both' || hand === hd) && ring(x, hd, at, spb, bus), show: () => { $$('.ev.' + hd, box).forEach(g => g.classList.toggle('on', +g.dataset.i === i)); now[hd] = x.ms; paint(); if (hd === 'r' || !one) tell(x.ms); }})))});
-  const both2 = () => { const at = {}; for (const [hd, v] of [['r', R], ['l', L]]) if (hand === 'both' || hand === hd) v.forEach((x, i) => { const b = Math.floor(x.t / per + 1e-6); if (x.ms.length && b >= reg[0] && b <= reg[1]) { const o = at[x.t] ||= {t: x.t, bar: b + 1, ms: [], els: [], r: [], l: []}; o.ms.push(...x.ms); o[hd] = x.ms; o.els.push(hd + i); } }); return Object.values(at).sort((a, b) => a.t - b.t).map(o => ({...o, names: o.ms.map(m => M.noteName(m, flats))})); };
+  d = deck($('.dk', host), {title: T(w.name), chs: w.chs, back: w.back, bpm: w.start || w.bpm, goal: w.bpm, per, bars: n, swing: w.swing, guitar: true, band: w.trio && 'trio', need: w.trio ? ['piano','bass'] : ['piano'], look: k => $(`.ev[data-b="${k}"]`, box) || box, onRegion: (a, b) => { reg = [a, b]; dim(); }, onOff: () => { $$('.on', box).forEach(x => x.classList.remove('on')); now.r = now.l = []; paint(); },
+    events: () => [['r', R], ['l', L]].flatMap(([hd, v]) => v.map((x, i) => ({t: x.t, play: (at, spb, bus) => x.ms.length && d.guitar() && (hand === 'both' || hand === hd) && ring(x, hd, at, spb, bus), show: () => { $$('.ev.' + hd, box).forEach(g => g.classList.toggle('on', +g.dataset.i === i)); now[hd] = x.ms; paint(); if (hd === 'r' || !one) tell(x.ms); }}))).concat(w.trio ? trio(w.chs, () => d.band(), w.trio, true) : [])});
+  const both2 = () => { const at = {}; for (const [hd, v] of [['r', R], ['l', L]]) if (hand === 'both' || hand === hd) v.forEach((x, i) => { const b = Math.floor(x.t / per + 1e-6); if (x.ms.length && b >= reg[0] && b <= reg[1]) { const o = at[x.t] ||= {t: x.t, bar: b + 1, ms: [], els: [], r: [], l: []}; o.ms.push(...x.ms); o[hd] = x.ms; o.els.push(hd + i); } }); return Object.values(at).sort((a, b) => a.t - b.t).map(o => ({...o, names: o.ms.map(m => name(m))})); };
   A.teacher.coach($('.co', host), {items: both2, show: (it, st) => { $$('.ev', box).forEach(g => { const on = !!it && it.els.includes(g.dataset.v + g.dataset.i); g.classList.toggle('on', on); g.classList.toggle('bad', on && st === 'bad'); }); now.r = it?.r || []; now.l = it?.l || []; paint(); }});
 };
 const player = (host, w) => w.k === 'keys' ? pianoWidget(host, w) : tabWidget(host, w);
 
 /* ---------- chord cards ---------- */
 const bassDots = name => { const c = M.parseChord(name), q = M.QUALITIES[c.q].i, r = 28 + M.mod(c.p - 28) + (M.mod(c.p - 28) < 1 ? 12 : 0), ns = [...new Set([0, q[1], q[2], q[3] ?? 12, 12])].filter(x => x != null).sort((a, b) => a - b); return ns.map(x => r + x); };
-const card = (name, style = 'full', prev) => {
+const card = (name, style = 'full', prev, grip) => {
   if (inst() === 'piano') { const h = P.hands(name, style, prev?.rh), all = [...h.lh, ...h.rh], el = document.createElement('div'), f = M.usesFlats(M.parseChord(name).root) || /b/.test(name) || /^m|7b9/.test(M.parseChord(name).q); keyboard(el, {lo: h.rh[0], hi: h.rh.at(-1), small: true, dots: h.rh.map(m => ({m, label: label(m, f), cls: M.mod(m - M.parseChord(name).p) ? '' : 'root'}))}); return {name, ...h, ms: all, html: `<div class="neck kb small">${el.innerHTML}</div><small>${h.lh.length ? T('Left hand: {n}', {n: both(M.noteName(h.lh[0], f))}) : T('Bass player: {n}', {n: both(M.parseChord(name).root)})}</small>`}; }
   if (inst() === 'bass') { const ms = bassDots(name), c = M.parseChord(name); return {name, ms, html: `<ol class="tones" dir="ltr">${ms.map(m => `<li class="${M.mod(m - c.p) ? '' : 'root'}"><b>${nn(M.spell(c.root, m - c.p))}</b><small>${m - ms[0] === 12 ? 8 : M.DEG[M.mod(m - c.p)]}</small></li>`).join('')}</ol>`}; }
-  const v = style === 'shell' ? P.shellGrip(name) : style === 'full' ? Jam.compGrip(name) : M.voicing(name); return {name: v.label, ms: M.midis(v.frets), html: chordBox(v)};
+  const v = grip || (style === 'shell' ? P.shellGrip(name) : style === 'full' ? Jam.compGrip(name) : M.voicing(name)); return {name: v.label, v, ms: M.midis(v.frets), pic: () => Lk.chordPic(v), get html() { return Lk.chordPic(v); }};
 };
+// The cards of a whole progression, each one close to the last.
+const grips = (chords, style) => { if (inst() === 'guitar') return P.grips(chords, style).map(v => card(v.label, style, null, v)); let prev; return chords.map(c => { prev = card(c.name, {colour:'rootless', shell:'shell', guide:'guide', full:'full'}[style] || style, prev); const x = prev; return Object.assign(x, {pic: () => x.html}); }); };
 const sound = (c, o = {}) => { if (inst() !== 'bass') return Sound.strum(c.ms, {dur: 2.4, spread: inst() === 'piano' ? .004 : .035, vol: .55, ...o}); const t = Math.max(o.at || 0, Sound.init().currentTime + .03), s = o.step || .34; c.ms.forEach((m, i) => (!o.max || i < o.max) && Sound.note(m, {at: t + i * s, dur: s * .95, vol: .65, bus: o.bus})); };
 const cardsWidget = (host, w) => {
-  let prev; const cs = w.v.map(v => prev = card(v, w.style, prev)); host.innerHTML = `<h3>${w.v.length > 1 ? T('Chord shapes') : T('Chord shape')}</h3><p style="margin-bottom:10px">${T('Tap a box to hear it.')}</p><div class="cards ${inst()}">${cs.map((c, i) => `<button data-i="${i}" aria-label="${T('Play')} ${c.name}"><b dir="ltr">${c.name}</b>${c.html}</button>`).join('')}</div>`;
+  let prev; const cs = w.grips || w.v.map(v => prev = card(v, w.style, prev)); Lk.on(host, () => { host.innerHTML = `<h3>${cs.length > 1 ? T('Chord shapes') : T('Chord shape')}</h3>${inst() === 'guitar' ? Lk.row(false) : ''}<p style="margin-bottom:10px">${T('Tap a box to hear it.')}</p><div class="cards ${inst()}">${cs.map((c, i) => `<button data-i="${i}" aria-label="${T('Play')} ${c.name}"><b dir="ltr">${c.name}</b>${c.html}</button>`).join('')}</div>`; });
   host.onclick = e => { const b = e.target.closest('[data-i]'); if (b) sound(cs[b.dataset.i]); };
 };
 // The chords of a piece in time: now, next, and the chart. chords: [{name, t, len}]
-const progress = (host, {chords, beats, bpm, per = 4, swing, style}) => {
-  let prev; const cs = chords.map(c => prev = card(c.name, style, prev)), bars = []; chords.forEach((c, i) => (bars[Math.floor(c.t / per + 1e-6)] ||= []).push(`<span data-i="${i}">${c.name}</span>`));
-  host.innerHTML = `<div class="two2 ${inst()}"></div><div class="chart">${bars.map(b => `<div>${b.join('')}</div>`).join('')}</div><div class="dk"></div>`; const cells = $$('.chart span', host);
-  const show = (k, on) => { cells.forEach((c, i) => c.classList.toggle('on', !!on && i === k)); $('.two2', host).innerHTML = [[T('Now'), cs[k]], [T('Next'), cs[(k + 1) % cs.length]]].map(([t, c]) => `<div><small>${t}</small><b dir="ltr">${c.name}</b>${c.html}</div>`).join(''); }; show(0);
-  const d = deck($('.dk', host), {bpm: Math.max(40, Math.round(bpm * .7)), goal: bpm, per, bars: beats / per, swing, click: true, guitar: true, onRegion: (a, b) => cells.forEach((c, i) => { const x = Math.floor(chords[i].t / per + 1e-6); c.classList.toggle('off', x < a || x > b); }), onOff: () => cells.forEach(c => c.classList.remove('on')),
-    events: () => chords.map((c, k) => ({t: c.t, show: () => show(k, true), play: (at, spb, bus) => d.guitar() && sound(cs[k], {at, dur: c.len * spb * .95, bus, step: spb, max: c.len, vol: .5})}))});
+const progress = (host, {chords, beats, bpm, per = 4, swing, style, near, title, feel, back}) => {
+  let prev, cur = 0; const cs = near ? grips(chords, style) : chords.map(c => prev = card(c.name, style, prev)), bars = []; chords.forEach((c, i) => (bars[Math.floor(c.t / per + 1e-6)] ||= []).push(`<span data-i="${i}">${c.name}</span>`));
+  host.innerHTML = `${inst() === 'guitar' ? Lk.row(false) : ''}<div class="two2 ${inst()}"></div><div class="chart">${bars.map(b => `<div>${b.join('')}</div>`).join('')}</div><div class="dk"></div>`; const cells = $$('.chart span', host);
+  const show = (k, on) => { cur = k; cells.forEach((c, i) => c.classList.toggle('on', !!on && i === k)); $('.two2', host).innerHTML = [[T('Now'), cs[k]], [T('Next'), cs[(k + 1) % cs.length]]].map(([t, c]) => `<div><small>${t}</small><b dir="ltr">${c.name}</b>${c.html}</div>`).join(''); }; Lk.on(host, () => show(cur, d?.on));
+  var d = deck($('.dk', host), {title: title || T('Chords'), chs: chords, band: feel && 'trio', need: feel ? ['bass'] : [], back, bpm: Math.max(40, Math.round(bpm * .7)), goal: bpm, per, bars: beats / per, swing, click: true, guitar: true, onRegion: (a, b) => cells.forEach((c, i) => { const x = Math.floor(chords[i].t / per + 1e-6); c.classList.toggle('off', x < a || x > b); }), onOff: () => cells.forEach(c => c.classList.remove('on')),
+    events: () => chords.map((c, k) => ({t: c.t, show: () => show(k, true), play: (at, spb, bus) => d.guitar() && sound(cs[k], {at, dur: c.len * spb * .95, bus, step: spb, max: c.len, vol: .5})})).concat(feel ? trio(chords, () => d.band(), feel, true) : [])});
   cells.forEach((c, i) => c.onclick = () => { if (!d.on) { show(i); sound(cs[i]); } });
 };
 
 /* ---------- making playable pieces for the chosen instrument ---------- */
 const FLAT = (key, minor) => minor ? ['C','F','G','D','Bb','Eb','Ab','Db'].includes(key) : ['F','Bb','Eb','Ab','Db'].includes(key);
-const piece = (ns, {name, bpm, beats = 4, swing, chs, flats, left, raw}) => {
-  if (inst() === 'piano') { ns = P.fit(ns, 'piano'); const l = left || (chs ? chs.map(c => { const p = M.parseChord(c.name), q = M.QUALITIES[p.q].i, r = 41 + M.mod(p.p - 41), s = q.find(x => x === 10 || x === 11) || q[2] || 7; return {t: c.t, dur: c.len, ms: [r, r + s], tech: ''}; }) : []); return {k:'keys', name, bpm, beats, swing, chs, flats, r: ns, l}; }
-  return {k:'tab', name, bpm, beats, swing, chs, flats, src: P.toTab(raw ? ns : P.fit(ns, inst()), inst(), beats)};
+const piece = (ns, {name, bpm, beats = 4, swing, chs, flats, left, raw, ...more}) => {
+  if (inst() === 'piano') { ns = P.fit(ns, 'piano'); const l = left || (chs ? chs.map(c => { const p = M.parseChord(c.name), q = M.QUALITIES[p.q].i, r = 41 + M.mod(p.p - 41), s = q.find(x => x === 10 || x === 11) || q[2] || 7; return {t: c.t, dur: c.len, ms: [r, r + s], tech: ''}; }) : []); return {...more, k:'keys', name, bpm, beats, swing, chs, flats, r: ns, l}; }
+  return {...more, k:'tab', name, bpm, beats, swing, chs, flats, src: P.toTab(raw ? ns : P.fit(ns, inst()), inst(), beats)};
 };
 const INST = [['guitar','Guitar'],['bass','Bass guitar'],['piano','Piano'],['oud','Oud']];
 
@@ -172,5 +174,5 @@ const mine = host => {
   };
   $('form', host).onsubmit = e => { e.preventDefault(); make(); }; make(true);
 };
-return {keyboard, pianoWidget, player, card, cardsWidget, sound, progress, lib, INST};
+return {keyboard, pianoWidget, player, card, cardsWidget, sound, progress, grips, piece, FLAT, lib, INST};
 };
