@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fretwise music school</title>
+<meta name="claude:search" content="Music school for guitar, bass guitar, piano and oud in English, Arabic and French. Each instrument goes from beginner to professional in five separate levels. The teacher explains one small thing, plays it, and the student plays it at once; the app listens and says which note was wrong. Real recorded instruments, a voice that reads aloud, an AI teacher and a personal page. A course teaches reading sheet music. A jazz studio with shell voicings, licks, solos and backing tracks, a style library, 13 Arabic maqamat, rhythms, practice loops, tuner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400..800&family=Limelight&family=Noto+Music&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#start">Fretwise</a>
+  <a class="here" href="#start" id="here"></a>
+  <nav class="scroll" aria-label="Fretwise">
+    <a href="#learn" data-t="Lessons">Lessons</a><a href="#tools" data-t="Practice room">Practice room</a><a href="#read" data-t="Read music">Read music</a><a href="#me" data-t="My page">My page</a>
+  </nav>
+  <button id="askt"><span data-t="Ask the teacher">Ask the teacher</span><span data-t="Teacher">Teacher</span></button>
+  <select id="lang" aria-label="Language / اللغة / Langue"></select>
+  <details class="set"><summary data-t="Settings">Settings</summary><div>
+    <label class="sw" for="voice"><span data-t="Guitar sound">Guitar sound</span> <select id="voice"><option value="jazz" data-t="Warm jazz guitar">Warm jazz guitar</option><option value="nylon" data-t="Soft nylon guitar">Soft nylon guitar</option></select></label>
+    <label class="sw" for="vr"><span data-t="Teacher's voice">Teacher's voice</span> <select id="vr"><option value="normal" data-t="Normal speed">Normal speed</option><option value="slow" data-t="Slow and clear">Slow and clear</option></select></label>
+    <label class="sw" for="tv" id="tvl" hidden><span data-t="Who speaks">Who speaks</span> <select id="tv"></select></label>
+    <label class="sw" for="vol"><span data-t="Volume">Volume</span> <input type="range" id="vol" min="10" max="100"></label>
+    <label class="sw"><input type="checkbox" id="lefty"> <span data-t="Left-handed">Left-handed</span></label>
+    <label class="sw"><input type="checkbox" id="names"> <span data-t="Show Do Re Mi on the neck">Show Do Re Mi on the neck</span></label>
+    <label class="sw" for="who"><span data-t="Your name">Your name</span> <input id="who" dir="auto" maxlength="40" autocomplete="off"></label>
+  </div></details>
+</header>
+<main id="view" tabindex="-1"></main>
+<footer dir="ltr" lang="en">Every sound is a recording of a real instrument. Guitar: <a href="https://github.com/sfzinstruments/karoryfer.shinyguitar">Shinyguitar</a> archtop by Karoryfer. Bass guitar: <a href="https://github.com/sfzinstruments/karoryfer.black-and-blue-basses">Black And Blue Basses</a> by Karoryfer. Double bass: <a href="https://github.com/smpldsnds/sfzinstruments-dsmolken-double-bass">D. Smolken</a>. Oud: tarane468 on <a href="https://freesound.org/people/tarane468/">Freesound</a>. Piano: <a href="https://github.com/sfzinstruments/SalamanderGrandPiano">Salamander Grand Piano</a> by Alexander Holm, and nylon guitar: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a>, both <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, trimmed and softened. The musicians pictured are invented.</footer>
+<p id="say" class="sr" aria-live="polite"></p>
+<script src="music.js"></script>
+<script src="audio.js"></script>
+<script src="phrase.js"></script>
+<script src="jam.js"></script>
+<script src="library.js"></script>
+<script src="lessons.js"></script>
+<script src="guide.js"></script>
+<script src="courses.js"></script>
+<script src="oud.js"></script>
+<script src="reading.js"></script>
+<script src="first.js"></script>
+<script src="texts.js"></script>
+<script src="school.js"></script>
+<script src="teacher.js"></script>
+<script src="score.js"></script>
+<script src="studio.js"></script>
+<script src="look.js"></script>
+<script src="duo.js"></script>
+<script src="easy.js"></script>
+<script src="jazz.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# XcodeGen makes the Xcode project from this file.
+name: BlueOud
+options: {bundleIdPrefix: app.blueoud, deploymentTarget: {iOS: "16.0"}}
+targets:
+  BlueOud:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - {path: www, type: folder, buildPhase: resources}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.blueoud.school
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Blue Oud
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, fr, ar]
+        NSMicrophoneUsageDescription: The tuner and the teacher listen to your playing. The sound stays on this device.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {UIColorName: Night}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

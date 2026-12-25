@@ -1,0 +1,9 @@
+build/
+.gradle/
+local.properties
+# Made by store/build.mjs --app
+app/src/main/assets/www/
+# Never put the signing key in the repository
+*.jks
+*.keystore
+key.properties
