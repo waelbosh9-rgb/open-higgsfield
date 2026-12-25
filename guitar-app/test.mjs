@@ -34,8 +34,8 @@ for (const l of LESSONS) {
 globalThis.LANG = {}; const src = ['app.js','school.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
 for (const m of src.matchAll(/(?<![A-Za-z])T\('((?:[^'\\]|\\.)*)'/g)) used.add(m[1]); for (const m of src.matchAll(/data-t="([^"]*)"/g)) used.add(m[1]);
 for (const m of src.matchAll(/\bg:'([A-Z][^']*)'/g)) used.add(m[1]);
-for (const re of [/const LEVELS = .*/, /const CHEER = .*/, /const WHY = .*/, /const LEN = .*/, /const SIGN = .*/, /const FORM = .*/, /const FINGER = .*/]) for (const m of src.match(re)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]);
-['Folk','Blues','Funk','Bossa','Jazz','Drums','Bass','(bend up)','(hammer on)','(pull off)','(slide)','(vibrato)'].forEach(x => used.add(x));
+for (const re of [/const LEVELS = .*/, /const CHEER = .*/, /const WHY = .*/, /const LEN = .*/, /const SIGN = .*/, /const FORM = .*/, /const FINGER = .*/, /const MASTERS = .*/]) for (const m of src.match(re)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]);
+['Slow','Medium','Full speed','Easy','Folk','Blues','Funk','Bossa','Jazz','Drums','Bass','(bend up)','(hammer on)','(pull off)','(slide)','(vibrato)'].forEach(x => used.add(x));
 LESSONS.forEach(l => l.w.forEach(w => { if (w.name) used.add(w.name); if (w.label) used.add(w.label); })); Object.values(Jam.JAMS).forEach(j => [j.n, j.g, j.tip].forEach(x => used.add(x)));
 Object.values(M.SCALES).forEach(s => { used.add(s.n); used.add(s.use); }); Object.values(M.QUALITIES).forEach(q => used.add(q.n));
 const slots = s => (s.match(/\{\w+\}/g) || []).sort().join();

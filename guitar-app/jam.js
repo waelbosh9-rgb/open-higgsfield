@@ -52,7 +52,7 @@ const build = (id, key, mix, onChord) => {
     const next = ch.chords[(i + 1) % ch.chords.length], grip = M.midis(compGrip(c.name).frets);
     ev.push({t: c.t, show: () => onChord(i)});
     for (const [t, len, up] of COMP[j.feel]) if (t < c.len) ev.push({t: c.t + t, play: (at, spb, bus) => mix.chords && Sound.strum(grip, {at, dur: len * spb, vol: .34, up, bus})});
-    for (const [t, m] of bassLine(j.feel, c, next)) ev.push({t: c.t + t, play: (at, spb, bus) => mix.bass && Sound.note(m, {at, dur: spb * (j.feel === 'funk' ? .3 : .85), vol: .62, bus})});
+    for (const [t, m] of bassLine(j.feel, c, next)) ev.push({t: c.t + t, play: (at, spb, bus) => mix.bass && Sound.note(m, {at, dur: spb * (j.feel === 'funk' ? .3 : .85), vol: .6, as: 'bass', bus})});
   });
   for (let b = 0; b < ch.bars; b++) for (const [d, ts] of Object.entries(DRUM[j.feel])) for (const t of ts)
     ev.push({t: b*4 + t, play: (at, spb, bus) => mix.drums && Sound.drum[d](at, t % 1 ? .65 : 1, bus)});

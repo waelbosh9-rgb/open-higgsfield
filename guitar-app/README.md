@@ -19,6 +19,14 @@ npx serve guitar-app
 
 ## Languages, notes and motivation
 
-- `school.js`: language switching, note names (C D E and Do Re Mi), the classroom drawings, badges, practice diary and music staff.
+- `school.js`: language switching, note names (C D E and Do Re Mi), badges, practice diary and music staff.
 - `lang-ar.js`, `lang-fr.js`: the full course and interface in Arabic (right to left) and French. Interface text is keyed by the English sentence, so changing an English sentence means changing its key here too. `node test.mjs` reports anything missing.
 - To add a language, copy `lang-fr.js`, translate it, and add it to `LANGS` in `school.js`.
+
+## Sound, loops and pictures
+
+- `sound-nylon.js`, `sound-jazz.js`, `sound-bass.js`: recorded notes as base64 mp3, filtered and levelled to be soft. `audio.js` picks the nearest note and shifts it.
+  - Nylon guitar: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) samples by N. Brosowsky, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), modified.
+  - Jazz guitar and double bass: FluidR3 GM from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/), modified.
+- `deck` in `app.js` is the practice deck every player uses: tempo, bar loop, speed trainer, click, keyboard keys.
+- `img/`: generated photographs of invented musicians, cropped from one picture. They are not portraits of real people.

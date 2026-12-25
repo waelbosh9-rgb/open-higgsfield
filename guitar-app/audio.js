@@ -1,26 +1,43 @@
-// Sound: a plucked-string synth, a small drum kit and a beat scheduler. No samples to download.
+// Sound: recorded nylon and jazz guitars and a double bass (sound-*.js), a small brushed kit and a beat scheduler.
 {
-let ctx, master, wet, drive, noiseBuf;
+let ctx, master, wet, drive, noiseBuf, voice = 'nylon', level = .8;
 const cache = new Map();
 const init = () => {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
-    master = ctx.createGain(); master.gain.value = .62; master.connect(comp); comp.connect(ctx.destination);
-    // short generated room
-    const ir = ctx.createBuffer(2, ctx.sampleRate * 1.1, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * (1 - i/d.length)**3.5; }
-    const conv = ctx.createConvolver(); conv.buffer = ir; wet = ctx.createGain(); wet.gain.value = .16; wet.connect(conv); conv.connect(master);
-    // overdrive path for rock tones
-    drive = ctx.createGain(); drive.gain.value = 3.2;
-    const ws = ctx.createWaveShaper(), curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) curve[i] = Math.tanh((i/512-1)*3.5); ws.curve = curve;
-    const cab = ctx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 3400; const lvl = ctx.createGain(); lvl.gain.value = .22;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 24; comp.ratio.value = 3; comp.attack.value = .012; comp.release.value = .22;
+    master = ctx.createGain(); master.gain.value = level; master.connect(comp); comp.connect(ctx.destination);
+    // a small wooden club: a soft tail that loses its top end as it fades
+    const n = Math.floor(ctx.sampleRate * 1.9), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { const p = i / n; y += (.42 - .36 * p) * ((Math.random()*2-1) - y); d[i] = y * Math.exp(-5.2 * p) * Math.min(1, i / 300); } }
+    const conv = ctx.createConvolver(); conv.buffer = ir; wet = ctx.createGain(); wet.gain.value = .3; wet.connect(conv); conv.connect(master);
+    // warm valve amp for the rock lessons
+    drive = ctx.createGain(); drive.gain.value = 2.4;
+    const ws = ctx.createWaveShaper(), curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) curve[i] = Math.tanh((i/512-1)*2.6); ws.curve = curve; ws.oversample = '2x';
+    const cab = ctx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 2300; const lvl = ctx.createGain(); lvl.gain.value = .26;
     drive.connect(ws); ws.connect(cab); cab.connect(lvl); lvl.connect(master); lvl.connect(wet);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const n = noiseBuf.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random()*2-1;
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const nz = noiseBuf.getChannelData(0); for (let i = 0; i < nz.length; i++) nz[i] = Math.random()*2-1;
   }
   if (ctx.state !== 'running') ctx.resume();
   return ctx;
 };
+/* Recorded notes. Each bank is a script, so the app also works straight from a folder. */
+const sets = {}, ready = {};
+const load = v => ready[v] ||= new Promise(ok => {
+  const el = document.createElement('script'), fail = () => { delete ready[v]; ok(false); }; el.src = `sound-${v}.js`; el.onerror = fail;
+  el.onload = async () => { try {
+    const oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
+    sets[v] = (await Promise.all(Object.entries(BANK[v]).map(async ([m, [cents, b64]]) => {
+      const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i);
+      const buf = await new Promise((a, b) => oc.decodeAudioData(u.buffer, a, b)), d = buf.getChannelData(0); let k = 0; while (k < 9000 && Math.abs(d[k]) < .012) k++;
+      return {m: +m, cents, buf, off: Math.max(0, k / buf.sampleRate - .003)};   // skip the silence that mp3 adds in front
+    }))).sort((a, b) => a.m - b.m); delete BANK[v]; ok(true); } catch { fail(); } };
+  document.head.append(el);
+});
+const nearest = (v, midi) => sets[v]?.reduce((a, b) => Math.abs(b.m - midi) < Math.abs(a.m - midi) ? b : a);
+const setVoice = v => { voice = v; return Promise.all([load(v), load('bass')]); };
+const setLevel = x => { level = x; if (master) master.gain.setTargetAtTime(x, ctx.currentTime, .03); };
+// Only if a recording cannot be loaded: a plucked string, computed.
 // Karplus-Strong: a burst of noise in a delay line, averaged each pass. The whole-sample
 // period is corrected with the playback rate, so every note is in tune.
 const pluckBuf = midi => {
@@ -36,37 +53,38 @@ const pluckBuf = midi => {
   for (let i = 0; i < len; i++) y[i] *= .8 / max * Math.min(1, (len - i) / 4000);
   const out = {b, rate: f / (sr / (N + .5))}; cache.set(midi, out); return out;
 };
-const note = (midi, {at = 0, dur = 2, vol = .5, tech = '', from, tone = 'clean', bus} = {}) => {
-  init(); const t = Math.max(at, ctx.currentTime + .002), g = ctx.createGain();
+const note = (midi, {at = 0, dur = 2, vol = .5, tech = '', from, tone = 'clean', bus, as = voice} = {}) => {
+  init(); if (!sets[as] && ready[as]) { if (!at) ready[as].then(() => note(midi, {dur, vol, tech, from, tone, bus, as})); return; }
+  const t = Math.max(at, ctx.currentTime + .002), g = ctx.createGain();
   if (tech === 'x') { noise(t, .035, 900, 'bandpass', vol * .5, bus); return; }
-  const {b, rate} = pluckBuf(midi), src = ctx.createBufferSource(); src.buffer = b;
+  const rec = nearest(as, midi), syn = rec ? null : pluckBuf(midi), rate = rec ? 2 ** ((midi - rec.m) / 12 - rec.cents / 1200) : syn.rate, src = ctx.createBufferSource(); src.buffer = rec ? rec.buf : syn.b;
   const R = src.playbackRate; R.setValueAtTime(rate, t);
   if (tech === 'b') { R.setValueAtTime(rate, t + .06); R.linearRampToValueAtTime(rate * 2 ** (2/12), t + .06 + Math.min(.28, dur * .5)); }
   if (tech === 's' && from != null) { R.setValueAtTime(rate * 2 ** ((from - midi)/12), t); R.linearRampToValueAtTime(rate, t + .09); }
   if (tech === 'v') for (let k = 0; k * .045 < dur; k++) R.linearRampToValueAtTime(rate * (1 + .011 * Math.sin(k * 1.5) * Math.min(1, k/5)), t + .1 + k * .045);
   const v = vol * (tech === 'h' || tech === 'p' ? .6 : 1);
-  g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + dur); g.gain.exponentialRampToValueAtTime(.001, t + dur + .09);
+  g.gain.setValueAtTime(v, t); g.gain.setTargetAtTime(0, t + dur, .07);
   src.connect(g); g.connect(bus?.[tone] || (tone === 'drive' ? drive : master)); if (tone !== 'drive') g.connect(bus?.wet || wet);
-  src.start(t); src.stop(t + dur + .12);
+  src.start(t, rec ? rec.off : 0); src.stop(t + dur + .5);
 };
-const strum = (ms, {at = 0, up = false, spread = .012, ...o} = {}) => {
+const strum = (ms, {at = 0, up = false, spread = .02, ...o} = {}) => {
   init(); const list = ms.filter(m => m != null); if (up) list.reverse();
   const t = Math.max(at, ctx.currentTime + .002);
-  list.forEach((m, i) => note(m, {...o, at: t + i * spread, vol: (o.vol || .5) * .62}));
+  list.forEach((m, i) => note(m, {...o, at: t + i * spread, vol: (o.vol || .5) * (.5 + .08 * Math.random())}));
 };
 const noise = (t, dur, f, type, vol, bus) => {
   const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; fl.type = type; fl.frequency.value = f;
-  g.gain.setValueAtTime(Math.max(vol, .001), t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(fl); fl.connect(g); g.connect(bus?.clean || master); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(Math.max(vol, .001), t + Math.min(.012, dur / 4)); g.gain.exponentialRampToValueAtTime(.0005, t + dur); s.connect(fl); fl.connect(g); g.connect(bus?.clean || master); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
 };
 const blip = (t, f0, f1, dur, vol, bus, type = 'sine') => {
   const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .5);
   g.gain.setValueAtTime(Math.max(vol, .001), t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(bus?.clean || master); o.start(t); o.stop(t + dur + .02);
 };
-const drum = {
-  k:(t,v,b) => blip(t, 150, 48, .22, .8*v, b), s:(t,v,b) => { noise(t, .16, 1800, 'highpass', .32*v, b); blip(t, 220, 150, .1, .3*v, b); },
-  h:(t,v,b) => noise(t, .045, 8000, 'highpass', .16*v, b), o:(t,v,b) => noise(t, .22, 7500, 'highpass', .14*v, b),
-  r:(t,v,b) => { noise(t, .3, 6500, 'highpass', .085*v, b); blip(t, 3200, 3100, .1, .012*v, b, 'square'); },
-  c:(t,v,b) => blip(t, 1700, 1650, .035, .22*v, b, 'square'), t:(t,v,b) => blip(t, 1000, 980, .05, .2*v, b, 'square'), T:(t,v,b) => blip(t, 1500, 1480, .06, .28*v, b, 'square')
+const drum = { // felt kick, brushed snare, dark cymbals, wooden click
+  k:(t,v,b) => blip(t, 105, 46, .24, .55*v, b), s:(t,v,b) => { noise(t, .2, 2600, 'bandpass', .3*v, b); blip(t, 190, 150, .07, .08*v, b); },
+  h:(t,v,b) => noise(t, .05, 6500, 'bandpass', .13*v, b), o:(t,v,b) => noise(t, .24, 6000, 'bandpass', .11*v, b),
+  r:(t,v,b) => { noise(t, .38, 5200, 'bandpass', .1*v, b); blip(t, 2350, 2340, .16, .008*v, b); },
+  c:(t,v,b) => blip(t, 1150, 1100, .05, .13*v, b), t:(t,v,b) => blip(t, 780, 740, .06, .2*v, b), T:(t,v,b) => blip(t, 1170, 1110, .07, .28*v, b)
 };
 const makeBus = () => {
   init(); const g = ctx.createGain(), w = ctx.createGain(), d = ctx.createGain(); g.connect(master); w.connect(wet); d.connect(drive);
@@ -81,7 +99,9 @@ const start = ({events, beats, bpm, swing = false, loop = true, countIn = 0, onL
   const list = events.map(e => ({...e, t: warp(e.t)})).sort((a, b) => a.t - b.t);
   const me = {bpm, bus: makeBus(), stopped: false}, vis = [];
   let i = 0, base = ctx.currentTime + .12, pos = 0;                 // audio time `base` is beat `pos`
+  const begin = () => { if (me.stopped) return; base = ctx.currentTime + .12;
   if (countIn) { for (let c = 0; c < countIn; c++) drum[c ? 't' : 'T'](base + c * 60 / bpm, 1, me.bus); base += countIn * 60 / bpm; }
+  timer = setInterval(tick, 25); tick(); draw(); };
   const tick = () => {
     if (me.stopped) return;
     const horizon = ctx.currentTime + (document.hidden ? 1.6 : .16);
@@ -91,13 +111,14 @@ const start = ({events, beats, bpm, swing = false, loop = true, countIn = 0, onL
       base = at; pos = e.t;
       if (e.end) {
         if (!loop) { vis.push([at, () => { stop(); onEnd?.(); }]); clearInterval(timer); return; }
-        i = 0; pos = 0; onLoop?.(me); continue;
+        i = 0; pos = 0; me.round = (me.round || 0) + 1; onLoop?.(me); continue;
       }
       e.play?.(at, spb, me.bus); if (e.show) vis.push([at, e.show]); i++;
     }
   };
   const draw = () => { if (me.stopped) return; while (vis.length && vis[0][0] <= ctx.currentTime) vis.shift()[1](); requestAnimationFrame(draw); };
-  const timer = setInterval(tick, 25); tick(); draw();
+  let timer; const need = [voice, 'bass'].filter(v => !sets[v] && ready[v]).map(v => ready[v]);
+  if (need.length) Promise.all(need).then(begin); else setTimeout(begin);
   me.stop = () => { me.stopped = true; clearInterval(timer); me.bus.end(); onEnd?.(); onEnd = null; };
   return current = me;
 };
@@ -115,5 +136,5 @@ const detect = (buf, sr) => {
   }
   return null;
 };
-globalThis.Sound = {init, note, strum, drum, start, stop, detect, get ctx() { return ctx; }, get playing() { return current; }};
+globalThis.Sound = {init, note, strum, drum, start, stop, detect, setVoice, setLevel, ready, get ctx() { return ctx; }, get playing() { return current; }};
 }

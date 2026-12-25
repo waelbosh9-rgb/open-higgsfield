@@ -3,8 +3,8 @@ const M = Music, {T, both, sol} = School, $ = (q, e = document) => e.querySelect
 const view = $('#view'), KEY = 'fretwise-v1';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const say = t => { $('#say').textContent = t; };
-const S = {lang:'', names:'abc', name:'', why:-1, days:{}, done:{}, step:{}, whole:false, lefty:false, jam:{id:'blues', key:'A', bpm:0, mix:{drums:true, bass:true, chords:true}, scale:''}, chord:{root:'C', q:''}, sc:{root:'A', id:'minpent', deg:true}, met:{bpm:80, n:4, sub:1}, best:{ear:0, neck:0}};
-const merge = o => { if (!o) return; for (const k in S) if (o[k] !== undefined) S[k] = typeof S[k] === 'object' ? {...S[k], ...o[k]} : o[k]; if (!Jam.JAMS[S.jam.id]) S.jam.id = 'blues'; if (!M.SCALES[S.sc.id]) S.sc.id = 'minpent'; };
+const S = {lang:'', names:'abc', name:'', why:-1, days:{}, done:{}, step:{}, whole:false, lefty:false, jam:{id:'blues', key:'A', bpm:0, mix:{drums:true, bass:true, chords:true}, scale:''}, chord:{root:'C', q:''}, sc:{root:'A', id:'minpent', deg:true}, met:{bpm:80, n:4, sub:1}, best:{ear:0, neck:0}, voice:'nylon', vol:80, tr:{on:false, up:5, every:2}, loop:{piece:'melody:0', chords:['Dm7','G7','Cmaj7','']}};
+const merge = o => { if (!o) return; for (const k in S) if (o[k] !== undefined) S[k] = typeof S[k] === 'object' ? {...S[k], ...o[k]} : o[k]; if (!Jam.JAMS[S.jam.id]) S.jam.id = 'blues'; if (!M.SCALES[S.sc.id]) S.sc.id = 'minpent'; if (!['nylon','jazz'].includes(S.voice)) S.voice = 'nylon'; };
 try { merge(JSON.parse(localStorage.getItem(KEY))); } catch {}
 let mine = null; // the viewer's private collection, when signed in
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -68,13 +68,58 @@ const halt = () => { Sound.stop(); stopUI?.(); stopUI = null; };
 const own = fn => { halt(); stopUI = fn; };
 let uid = 0;
 const where = n => `${both(M.noteName(M.TUNE[n.s] + n.f))}${School.lang === 'ar' ? '،' : ','} ${n.f ? T('string {s}, fret {f}', {s:6-n.s, f:n.f}) : T('string {s} open', {s:6-n.s})}`;
+const tapper = fn => { let ts = []; return () => { const t = performance.now(); if (ts.length && t - ts.at(-1) > 2000) ts = []; ts.push(t); ts = ts.slice(-6); if (ts.length > 1) fn(60000 * (ts.length - 1) / (t - ts[0])); }; };
+/* The practice deck: play, tempo, loop region and speed trainer. Every player in the app uses it.
+   o: {bpm, goal, per, bars, events(), swing, guitar, onOff, onRegion(a, b), onBpm} */
+let pad = null;
+// While something plays and its deck is off the screen, a small bar keeps stop and tempo within reach.
+const mini = document.createElement('div'); mini.id = 'mini'; mini.hidden = true; document.body.append(mini);
+mini.onclick = e => { const x = e.target.closest('button'); if (!x || !pad) return; x.dataset.d ? pad.nudge(+x.dataset.d) : halt(); };
+let seen = true; const eye = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; float(); });
+const float = () => { mini.hidden = !pad?.on || seen || !pad.host.isConnected; const o = $('output', mini); if (o) o.textContent = pad?.bpm; };
+const deck = (host, o) => {
+  const id = 'd' + uid++, per = o.per || 4, n = o.bars, top = Math.max(200, o.goal + 60), pre = [[.6,'Slow'],[.8,'Medium'],[1,'Full speed']]; let bpm = o.bpm, me = null, a = 0, b = n - 1, round = 0, goal = Math.min(top, bpm >= o.goal ? bpm + 20 : o.goal);
+  host.className = 'deck'; host.innerHTML = `<div class="main"><button class="go play" data-a="play">${T('Play')}</button>
+      <div class="tempo"><button data-d="-5" aria-label="${T('Slower')}">−</button><p><output>${bpm}</output><small>BPM</small></p><button data-d="5" aria-label="${T('Faster')}">+</button></div>
+      <div class="fine"><input type="range" id="${id}b" min="30" max="${top}" value="${bpm}" aria-label="${T('Tempo')}"><div class="pre">${pre.map(([p, t]) => `<button data-p="${Math.max(30, Math.round(o.goal * p))}">${T(t)}</button>`).join('')}<button data-a="tap">${T('Tap tempo')}</button></div></div></div>
+    <div class="now"><span class="beats" aria-hidden="true">${'<i></i>'.repeat(per)}</span><span class="round" role="status"></span></div>
+    ${o.chips !== false && n > 1 ? `<div class="reg"><h4>${T('Practice loop')}</h4><p>${T('Tap a bar to repeat only that bar. Tap another one to repeat everything between them.')}</p><div class="pick" role="group" aria-label="${T('Practice loop')}"><button data-r="all">${T('Whole piece')}</button>${Array.from({length:n}, (_, i) => `<button data-r="${i}" aria-label="${T('Bar {a}', {a:i+1})}">${i + 1}</button>`).join('')}</div></div>` : ''}
+    <div class="opt"><label class="fld"><input type="checkbox" class="sw1" id="${id}t"${S.tr.on ? ' checked' : ''}> <b>${T('Speed trainer')}</b></label><label class="fld"><input type="checkbox" class="sw1" id="${id}c"${o.click ? ' checked' : ''}> ${T('Click')}</label>${o.guitar ? `<label class="fld"><input type="checkbox" class="sw1" id="${id}g" checked> ${T('Hear the guitar')}</label>` : ''}</div>
+    <div class="tr"${S.tr.on ? '' : ' hidden'}><p>${T('It gets faster by itself while you play.')}</p><label class="fld" for="${id}u">${T('Faster by')} <select id="${id}u">${opts([[2,'+2'],[3,'+3'],[5,'+5'],[10,'+10']], S.tr.up)}</select></label><label class="fld" for="${id}e">${T('after')} <select id="${id}e">${opts([[1,T('every round')],[2,T('2 rounds')],[4,T('4 rounds')]], S.tr.every)}</select></label><label class="fld" for="${id}m">${T('up to')} <input type="number" inputmode="numeric" id="${id}m" min="30" max="${top}" value="${goal}"></label></div>`;
+  const q = s => $(s, host), btn = q('.play'), out = q('output'), rng = q('input[type=range]'), msg = q('.round'), lights = $$('.beats i', host);
+  const paint = () => { out.textContent = bpm; rng.value = bpm; $$('[data-p]', host).forEach(x => x.setAttribute('aria-pressed', +x.dataset.p === bpm)); const all = a === 0 && b === n - 1; $$('[data-r]', host).forEach(x => x.setAttribute('aria-pressed', x.dataset.r === 'all' ? all : !all && +x.dataset.r >= a && +x.dataset.r <= b)); };
+  const set = v => { bpm = Math.max(30, Math.min(top, Math.round(v))); if (me) me.bpm = bpm; paint(); o.onBpm?.(bpm); float(); };
+  const off = () => { me = null; btn.textContent = T('Play'); btn.classList.remove('on'); msg.textContent = ''; lights.forEach(x => x.classList.remove('on')); o.onOff?.(); eye.disconnect(); mini.hidden = true; };
+  const tell = () => { msg.textContent = T('Round {n}', {n:round}) + (S.tr.on ? ' · ' + (bpm >= goal ? T('Goal reached. Bravo!') : T('Faster in: {n}', {n:S.tr.every - (round - 1) % S.tr.every})) : ''); };
+  const play = count => {
+    own(off); pad = api; round = 0; const A = a * per, B = (b + 1) * per, ev = o.events().filter(e => e.t >= A - 1e-6 && e.t < B - 1e-6).map(e => ({...e, t: e.t - A}));
+    for (let k = 0; k < B - A; k++) ev.push({t: k, play: (at, s, bus) => q(`#${id}c`)?.checked && Sound.drum[k % per ? 't' : 'T'](at, .9, bus), show: () => { if (!k) { round++; tell(); } lights.forEach((x, z) => x.classList.toggle('on', z === k % per)); }});
+    me = Sound.start({events: ev, beats: B - A, bpm, swing: o.swing, countIn: count ? per : 0, onEnd: off, onLoop: m => { if (S.tr.on && m.round % S.tr.every === 0 && bpm < goal) { set(Math.min(goal, bpm + S.tr.up)); m.bpm = bpm; } }});
+    btn.textContent = T('Stop'); btn.classList.add('on'); msg.textContent = count ? T('Get ready') : '';
+    mini.innerHTML = `<button data-d="-5" aria-label="${T('Slower')}">−</button><output>${bpm}</output><button data-d="5" aria-label="${T('Faster')}">+</button><button class="go">${T('Stop')}</button>`; mini.classList.toggle('up', !!$('.bar2')); seen = true; eye.observe(btn);
+    if (count && innerWidth < 760 && o.look) { const y = o.look(a).getBoundingClientRect().top; if (y < 110) scrollBy({top: y - 130, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); }
+  };
+  const api = {host, toggle: () => me ? halt() : play(true), again: () => me && play(false), nudge: d => set(bpm + d), get on() { return !!me; }, get bpm() { return bpm; }, guitar: () => q(`#${id}g`)?.checked !== false};
+  const tap = tapper(set);
+  host.onclick = e => { const x = e.target.closest('button'); if (!x) return; pad = api; const d = x.dataset;
+    if (d.a === 'play') api.toggle(); else if (d.a === 'tap') tap(); else if (d.d) set(bpm + +d.d); else if (d.p) set(+d.p);
+    else if (d.r) { const k = +d.r, all = a === 0 && b === n - 1; if (d.r === 'all' || (!all && a === b && a === k)) { a = 0; b = n - 1; } else if (!all && a === b) { [a, b] = [Math.min(a, k), Math.max(a, k)]; } else a = b = k; paint(); o.onRegion?.(a, b); api.again(); } };
+  rng.oninput = () => set(+rng.value);
+  q(`#${id}t`).onchange = e => { S.tr.on = e.target.checked; save(); q('.tr').hidden = !S.tr.on; if (me && round) tell(); };
+  q(`#${id}u`).onchange = e => { S.tr.up = +e.target.value; save(); }; q(`#${id}e`).onchange = e => { S.tr.every = +e.target.value; save(); };
+  q(`#${id}m`).onchange = e => { goal = Math.max(30, Math.min(top, Math.round(+e.target.value) || o.goal)); e.target.value = goal; };
+  paint(); if (!pad?.host.isConnected) pad = api; return api;
+};
+// Keyboard: space plays and stops, the arrows change the tempo.
+addEventListener('keydown', e => {
+  if (!pad?.host.isConnected || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('button,a,input,select,summary,dialog,[role=button]')) return;
+  if (e.key === ' ') { e.preventDefault(); if (!e.repeat) pad.toggle(); } else if (pad.on && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); pad.nudge(e.key === 'ArrowUp' ? 1 : -1); }
+});
 const tabWidget = (host, w) => {
   const id = 't' + uid++, p = M.parseTab(w.src), per = w.beats || 4, notes = p.events.filter(e => !e.bar);
-  const cfg = {bpm: w.start || w.bpm, loop: true, click: false, train: false}; let me = null, els = [];
-  host.innerHTML = `<h3>${esc(T(w.name))}</h3><div class="tab"></div><p class="read">${T('Tap any note to hear it and see its name.')}</p>
-    <div class="row"><button class="go" data-a="play">${T('Play')}</button><label class="fld" for="${id}b">${T('Tempo')} <input type="range" id="${id}b" min="30" max="${Math.max(180, w.bpm + 40)}" value="${w.start || w.bpm}"><output>${w.start || w.bpm}</output></label></div>
-    <div class="row"><label class="fld"><input type="checkbox" id="${id}l" checked> ${T('Loop')}</label><label class="fld"><input type="checkbox" id="${id}c"> ${T('Click')}</label><label class="fld"><input type="checkbox" id="${id}t"> ${T('Speed trainer (+3 each loop)')}</label></div>`;
-  const box = $('.tab', host), btn = $('[data-a=play]', host), out = $('output', host), rng = $('input[type=range]', host);
+  let els = [], reg = [0, 1e9], d;
+  host.innerHTML = `<h3>${esc(T(w.name))}</h3><div class="tab"></div><p class="read">${T('Tap any note to hear it and see its name.')}</p><div class="dk"></div>`;
+  const box = $('.tab', host), dim = () => els.forEach(x => { const k = Math.floor(notes[x.dataset.i].t / per + 1e-6); x.classList.toggle('off', k < reg[0] || k > reg[1]); });
   const bars = []; { let b = []; for (const e of p.events) if (e.bar) { bars.push(b); b = []; } else b.push(e); if (b.length) bars.push(b); }
   const draw = () => {
     const W = Math.max(280, box.clientWidth), need = Math.max(...bars.map(b => b.length * (b.some(e => e.dur < .4) ? 22 : 27) + 14)), cols = Math.max(1, Math.min(4, Math.floor((W - 20) / Math.max(need, 110)))), bw = (W - 20) / cols;
@@ -98,7 +143,7 @@ const tabWidget = (host, w) => {
         h += `<g class="ev" data-i="${num}">${g}</g>`;
       });
     });
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${rows * rh}" role="img" aria-label="${esc(T(w.name))}">${h}</svg>`; els = $$('.ev', box);
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${rows * rh}" role="img" aria-label="${esc(T(w.name))}">${h}</svg>`; els = $$('.ev', box); dim();
   };
   draw(); let lastW = box.clientWidth; const tabRO = new ResizeObserver(() => { if (Math.abs(box.clientWidth - lastW) > 4) { lastW = box.clientWidth; draw(); } }); tabRO.observe(box);
   const from = {}; const lastF = {}; notes.forEach((e, i) => e.notes?.forEach(n => { from[i + '-' + n.s] = lastF[n.s]; lastF[n.s] = n.f; }));
@@ -108,49 +153,37 @@ const tabWidget = (host, w) => {
     e.notes.forEach((n, k) => { const pf = from[i + '-' + n.s]; Sound.note(ms[k], {at, dur: w.beats === 3 && e.dur < 1 ? dur * 4 : dur * 1.1, vol: .6, tech: n.tech, from: pf != null ? M.TUNE[n.s] + pf : ms[k] - 2, tone: w.tone, bus}); });
   };
   const read = e => { if (!e.rest) $('.read', host).textContent = e.chord ? `${e.chord}: ${e.dir === 'u' ? T('strum up') : T('strum down')}` : e.notes[0].tech === 'x' ? T('muted') : e.notes.map(where).join(' + '); };
-  box.onclick = e => { const g = e.target.closest('.ev'); if (g && !me) { const i = +g.dataset.i; read(notes[i]); Sound.init(); sound(notes[i], i, 0, 60 / cfg.bpm); } };
-  const off = () => { me = null; btn.textContent = T('Play'); els.forEach(x => x.classList.remove('on')); };
-  btn.onclick = () => {
-    if (me) return halt();
-    own(off); cfg.loop = $(`#${id}l`).checked; cfg.click = $(`#${id}c`).checked;
-    const ev = notes.map((e, i) => ({t: e.t, play: (at, spb, bus) => sound(e, i, at, spb, bus), show: () => { read(e); els.forEach(x => x.classList.toggle('on', +x.dataset.i === i)); }}));
-    for (let b = 0; b < p.beats; b++) ev.push({t: b, play: (at, s, bus) => $(`#${id}c`)?.checked && Sound.drum[b % per ? 't' : 'T'](at, .8, bus)});
-    me = Sound.start({events: ev, beats: p.beats, bpm: cfg.bpm, swing: w.swing, loop: cfg.loop, countIn: per, onEnd: off, onLoop: m => { if ($(`#${id}t`)?.checked) { cfg.bpm = Math.min(+rng.max, cfg.bpm + 3); m.bpm = cfg.bpm; rng.value = cfg.bpm; out.textContent = cfg.bpm; } }});
-    btn.textContent = T('Stop');
-  };
-  rng.oninput = () => { cfg.bpm = +rng.value; out.textContent = rng.value; if (me) me.bpm = cfg.bpm; };
-  $(`#${id}l`).onchange = () => { if (me) { halt(); btn.click(); } };
+  box.onclick = e => { const g = e.target.closest('.ev'); if (g && !d.on) { const i = +g.dataset.i; read(notes[i]); Sound.init(); sound(notes[i], i, 0, 60 / d.bpm); } };
+  d = deck($('.dk', host), {bpm: w.start || w.bpm, goal: w.bpm, per, bars: Math.round(p.beats / per), swing: w.swing, guitar: true, look: k => els.find(x => Math.floor(notes[x.dataset.i].t / per + 1e-6) === k) || box, onRegion: (a, b) => { reg = [a, b]; dim(); }, onOff: () => els.forEach(x => x.classList.remove('on')),
+    events: () => notes.map((e, i) => ({t: e.t, play: (at, spb, bus) => d.guitar() && sound(e, i, at, spb, bus), show: () => { read(e); els.forEach(x => x.classList.toggle('on', +x.dataset.i === i)); }}))});
 };
 const opts = (list, cur) => list.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`).join('');
 const thin = (show, ds) => show === 'root' ? ds.filter(d => d.cls === 'root') : show === 'tones' ? ds.filter(d => d.cls) : ds;
 const jamWidget = (host, st, persist) => {
   const id = 'j' + uid++, j = Jam.JAMS[st.id]; st.bpm ||= j.bpm; st.mix ||= {drums:true, bass:true, chords:true}; if (![j.scale[1], ...j.also].includes(st.scale)) st.scale = j.scale[1];
-  let me = null, ch, nk, cells;
-  host.innerHTML = `<h3>${T(j.n)}</h3><p>${st.tip || T(j.tip)}</p><div class="row"><button class="go">${T('Play')}</button>
-    <label class="fld" for="${id}k">${T('Key')} <select id="${id}k">${opts(M.ROOTS.map(r => [r, r + (j.min ? ' ' + T('minor') : '')]), st.key)}</select></label>
-    <label class="fld" for="${id}b">${T('Tempo')} <input type="range" id="${id}b" min="40" max="240" value="${st.bpm}"><output>${st.bpm}</output></label></div>
-    <div class="chart"></div>
-    <div class="row"><label class="fld" for="${id}s">${T('Scale on the neck')} <select id="${id}s">${opts([j.scale[1], ...j.also].map(s => [s, T(M.SCALES[s].n)]), st.scale)}</select></label>
+  let d, ch, nk, cells;
+  host.innerHTML = `<h3>${T(j.n)}</h3><p>${st.tip || T(j.tip)}</p><div class="chart"></div><div class="dk"></div>
+    <div class="row"><label class="fld" for="${id}k">${T('Key')} <select id="${id}k">${opts(M.ROOTS.map(r => [r, r + (j.min ? ' ' + T('minor') : '')]), st.key)}</select></label>
+    <label class="fld" for="${id}s">${T('Scale on the neck')} <select id="${id}s">${opts([j.scale[1], ...j.also].map(s => [s, T(M.SCALES[s].n)]), st.scale)}</select></label>
     ${['drums','bass','chords'].map(m => `<label class="fld"><input type="checkbox" id="${id}${m}" data-m="${m}"${st.mix[m] ? ' checked' : ''}> ${T({drums:'Drums', bass:'Bass', chords:'Chords'}[m])}</label>`).join('')}</div>
     <div class="nk"></div><div class="keys"><span><i style="background:#d92b2b"></i>${T('root of the chord playing now')}</span><span><i style="background:#ffd23e"></i>${T('other notes of that chord')}</span><span><i style="background:#fff"></i>${T('rest of the scale')}</span></div>`;
-  const btn = $('.go', host), chartEl = $('.chart', host), nkEl = $('.nk', host);
+  const chartEl = $('.chart', host), nkEl = $('.nk', host);
   const paint = i => {
-    cells.forEach((c, k) => c.classList.toggle('on', !!me && k === i)); const c = M.parseChord(ch.chords[i].name);
+    cells.forEach((c, k) => c.classList.toggle('on', !!d?.on && k === i)); const c = M.parseChord(ch.chords[i].name);
     nk.set(thin(st.show, scaleDots(st.key, st.scale, 0, 15, {tones: M.QUALITIES[c.q].i.map(x => M.mod(c.p + x)), degrees: false, chord: c.root})));
   };
+  let reg = [0, 1e9]; const dim = () => cells.forEach(c => c.classList.toggle('off', +c.dataset.bar < reg[0] || +c.dataset.bar > reg[1]));
   const layout = () => {
-    ch = Jam.chart(st.id, st.key); const bars = []; ch.chords.forEach((c, i) => (bars[c.bar] ||= []).push(`<span data-i="${i}">${c.name}</span>`));
+    ch = Jam.chart(st.id, st.key); const bars = []; ch.chords.forEach((c, i) => (bars[c.bar] ||= []).push(`<span data-i="${i}" data-bar="${c.bar}">${c.name}</span>`));
     chartEl.innerHTML = bars.map(b => `<div>${b.join('')}</div>`).join(''); cells = $$('span', chartEl);
     nk = neck(nkEl, {lo: 0, hi: 15, onTap: pluck}); paint(0);
   };
-  const off = () => { me = null; btn.textContent = T('Play'); cells.forEach(c => c.classList.remove('on')); };
-  const go = () => { own(off); me = Sound.start({...Jam.build(st.id, st.key, st.mix, i => paint(i)), bpm: st.bpm, countIn: 4, onEnd: off}); btn.textContent = T('Stop'); };
-  btn.onclick = () => me ? halt() : go();
-  $(`#${id}k`).onchange = e => { const was = me; halt(); st.key = e.target.value; layout(); persist?.(); if (was) go(); };
-  $(`#${id}b`).oninput = e => { st.bpm = +e.target.value; $('output', host).textContent = st.bpm; if (me) me.bpm = st.bpm; persist?.(); };
+  layout();
+  d = deck($('.dk', host), {bpm: st.bpm, goal: j.bpm, bars: ch.bars, swing: Jam.build(st.id, st.key, st.mix, () => {}).swing, onBpm: v => { st.bpm = v; persist?.(); }, events: () => Jam.build(st.id, st.key, st.mix, paint).events,
+    onOff: () => cells.forEach(c => c.classList.remove('on')), onRegion: (a, b) => { reg = [a, b]; dim(); }});
+  $(`#${id}k`).onchange = e => { st.key = e.target.value; layout(); dim(); persist?.(); d.again(); };
   $(`#${id}s`).onchange = e => { st.scale = e.target.value; const i = Math.max(0, cells.findIndex(c => c.classList.contains('on'))); paint(i); persist?.(); };
   $$('[data-m]', host).forEach(c => c.onchange = () => { st.mix[c.dataset.m] = c.checked; persist?.(); });
-  layout();
 };
 const playScale = (root, id, lo, hi, nk, base, btn, strings = [0,1,2,3,4,5]) => {
   const r = M.pc(root), set = M.SCALES[id].i, seq = []; let last = -1;
@@ -284,12 +317,10 @@ const buildChord = (host, list) => {
   draw();
 };
 const changer = (host, list) => {
-  const id = 'x' + uid++; let bpm = 50, on = null, i = 0; const vs = list.map(M.voicing);
-  host.innerHTML = `<div class="two2"></div><div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="row"><button class="go">${T('Start')}</button><label class="fld" for="${id}">${T('Tempo')} <input type="range" id="${id}" min="30" max="140" value="50"><output>50</output></label><label class="fld"><input type="checkbox" id="${id}h" checked> ${T('Play the chords with me')}</label></div>`;
-  const b = $('.go', host), show = k => { i = k; $('.two2', host).innerHTML = [[T('Now'), vs[k]], [T('Next'), vs[(k + 1) % vs.length]]].map(([t, v]) => `<div><small>${t}</small><b>${v.label}</b>${chordBox(v)}</div>`).join(''); }; show(0);
-  const off = () => { on = null; b.textContent = T('Start'); $$('.beats i', host).forEach(x => x.classList.remove('on')); };
-  b.onclick = () => { if (on) return halt(); own(off); const ev = []; vs.forEach((v, k) => { for (let q = 0; q < 4; q++) ev.push({t: k*4 + q, show: () => { if (!q) show(k); $$('.beats i', host).forEach((x, z) => x.classList.toggle('on', z === q)); }, play: (at, spb, bus) => { Sound.drum[q ? 't' : 'T'](at, .7, bus); if ($(`#${id}h`)?.checked) Sound.strum(M.midis(v.frets), {at, dur: spb * .9, vol: .5, bus}); }}); }); on = Sound.start({events: ev, beats: vs.length * 4, bpm, countIn: 4, onEnd: off}); b.textContent = T('Stop'); };
-  $(`#${id}`, host).oninput = e => { bpm = +e.target.value; $('output', host).textContent = bpm; if (on) on.bpm = bpm; };
+  const vs = list.map(M.voicing);
+  host.innerHTML = `<div class="two2"></div><div class="dk"></div>`;
+  const show = k => { $('.two2', host).innerHTML = [[T('Now'), vs[k]], [T('Next'), vs[(k + 1) % vs.length]]].map(([t, v]) => `<div><small>${t}</small><b>${v.label}</b>${chordBox(v)}</div>`).join(''); }; show(0);
+  const d = deck($('.dk', host), {bpm: 50, goal: 80, bars: vs.length, chips: false, click: true, guitar: true, events: () => vs.map((v, k) => ({t: k * 4, show: () => show(k), play: (at, spb, bus) => d.guitar() && Sound.strum(M.midis(v.frets), {at, dur: spb * 3.8, vol: .55, spread: .035, bus})}))});
 };
 const quizInto = (host, l) => {
   const [q, as, why] = l.q, turn = l.id.length % 3;
@@ -298,7 +329,7 @@ const quizInto = (host, l) => {
 };
 const guided = l => {
   const st = stages(l), G = GUIDE[l.id], groups = [...new Set(st.map(s => s.g))], nx = LESSONS[LESSONS.indexOf(l) + 1]; let n = Math.min(S.step[l.id] || 0, st.length - 1);
-  view.innerHTML = `<section class="band sky ghead"><div class="row" style="justify-content:space-between"><p><a href="#learn">${T('Course')}</a> / ${l.unit.t}</p><button class="ghost" id="mode">${T('Whole lesson')}</button></div><h1>${esc(l.t)}</h1><nav class="groups" aria-label="${T('Parts of this lesson')}">${groups.map(g => { const k = st.filter(s => s.g === g).length; return `<button data-g="${g}" style="flex:${k}"><span>${T(g)}</span><i>${'<u></u>'.repeat(k)}</i></button>`; }).join('')}</nav></section>
+  view.innerHTML = `<section class="band sky ghead" style="--art:url(img/room${COURSE.indexOf(l.unit)+1}.webp)"><div class="row" style="justify-content:space-between"><p><a href="#learn">${T('Course')}</a> / ${l.unit.t}</p><button class="ghost" id="mode">${T('Whole lesson')}</button></div><h1>${esc(l.t)}</h1><nav class="groups" aria-label="${T('Parts of this lesson')}">${groups.map(g => { const k = st.filter(s => s.g === g).length; return `<button data-g="${g}" style="flex:${k}"><span>${T(g)}</span><i>${'<u></u>'.repeat(k)}</i></button>`; }).join('')}</nav></section>
     <section class="band stage" id="stage" tabindex="-1"></section><div class="bar2"><button id="back">${T('Back')}</button><span id="count"></span><button id="hard">${T('This is hard')}</button><button class="go" id="next">${T('Next')}</button></div>`;
   $('#mode').onclick = () => { S.whole = true; save(); route(true); scrollTo(0, 0); };
   const dots = $$('.groups u', view), host = $('#stage');
@@ -352,12 +383,25 @@ const DEMOS = [
   ['Bossa','','5:3 4:5+3:4+2:5 r 4:5+3:4+2:5 5:3 4:5+3:4+2:5 r 4:5+3:4+2:5 5:5 4:7+3:5+2:6 r 4:7+3:5+2:6 5:5 4:7+3:5+2:6*1.5',{bpm:120}],
   ['Jazz','','5:5 5:7 5:8 4:7 3:5 2:5 3:7 3:5 3:4 3:7 2:6 1:4 2:8 2:6 3:7 3:4 5:3+4:2+3:4+2:3*4',{bpm:120,swing:true}]
 ];
+const MASTERS = [["Wes Montgomery","1923–1968",'He plucked with his bare thumb instead of a pick. That is why his sound is so soft and round. He is famous for melodies in octaves.',"Four on Six","two-five"],["Lester Young","1909–1959",'He played tenor saxophone with a light, gentle tone. Guitarists learn from him how to tell a story with few notes.',"Lester Leaps In","phrase"],["Charlie Christian","1916–1942",'He showed that an electric guitar could play solos like a horn.',"Solo Flight","arps"],["Sister Rosetta Tharpe","1915–1973",'She brought the loud electric guitar into gospel and opened the road to rock and roll.',"Strange Things Happening Every Day","licks"],["B.B. King","1925–2015",'One note with his vibrato was enough to know it was him.',"The Thrill Is Gone","bend"]];
+const LOOPS = [['Easy',['G','C','D','Em']],['Blues',['A7','D7','A7','E7']],['Jazz',['Dm7','G7','Cmaj7','']],['Bossa',['Am7','D7','Gmaj7','Cmaj7']]];
 const pages = {
+  loop() {
+    const L = S.loop, all = LESSONS.flatMap(l => l.w.map((w, i) => [l, w, l.id + ':' + i])).filter(x => x[1].k === 'tab'); if (!all.some(x => x[2] === L.piece)) L.piece = all[0][2];
+    const list = ['','C','D','Dm','E','Em','F','G','A','Am','Bm','C7','D7','E7','F7','G7','A7','B7','Am7','Bm7','Cm7','Dm7','Em7','F#m7','Gm7','Cmaj7','Dmaj7','Fmaj7','Gmaj7','Bbmaj7','Bm7b5','C#dim7'];
+    view.innerHTML = `<section class="band sky"><h1>${T('Practice loops')}</h1><p class="lead">${T('Pick a piece, choose the bars you want, and repeat them until they feel easy.')}</p><p class="kb">${T('Keyboard: space to play or stop, up and down arrows for the tempo.')}</p></section>
+      <section class="band"><label class="fld wide" for="piece"><b>${T('Choose a piece')}</b> <select id="piece">${COURSE.map(u => { const xs = all.filter(x => x[0].unit === u); return xs.length ? `<optgroup label="${esc(u.t)}">${opts(xs.map(x => [x[2], esc(T(x[1].name))]), L.piece)}</optgroup>` : ''; }).join('')}</select></label><div class="w" id="pl"></div></section>
+      <section class="band pale"><h2>${T('My chord loop')}</h2><p style="margin:8px 0 14px">${T('Choose up to four chords, or start from a ready-made set. Change chord every four beats.')}</p><div class="pick" id="ready">${LOOPS.map(([n], i) => `<button data-l="${i}">${T(n)}</button>`).join('')}</div><div class="four">${[0,1,2,3].map(i => `<label for="c${i}">${T('Chord {n}', {n:i+1})}<select id="c${i}" dir="ltr">${opts(list.map(c => [c, c || '–']), L.chords[i])}</select></label>`).join('')}</div><div id="cl"></div></section>`;
+    const pick = () => tabWidget($('#pl'), all.find(x => x[2] === L.piece)[1]), chords = () => { const cs = L.chords.filter(Boolean); changer($('#cl'), cs.length ? cs : ['C']); };
+    $('#piece').onchange = e => { halt(); L.piece = e.target.value; save(); pick(); }; pick(); chords();
+    [0,1,2,3].forEach(i => $('#c' + i).onchange = e => { halt(); L.chords[i] = e.target.value; save(); chords(); });
+    $('#ready').onclick = e => { const b = e.target.closest('button'); if (!b) return; halt(); L.chords = [...LOOPS[b.dataset.l][1]]; save(); L.chords.forEach((c, i) => $('#c' + i).value = c); chords(); };
+  },
   learn() {
     const n = LESSONS.filter(l => isDone(l.id)).length, nx = nextLesson(), plan = today(nx);
     const lv = School.level(n), wk = School.week(S.days), mins = Math.floor(S.days[School.day()] || 0), practised = wk.filter(d => d.min).length;
-    view.innerHTML = `<section class="room"><div class="in"><div class="chalk hi"><h1>${S.name ? T('Welcome back, {n}', {n:esc(S.name)}) : T('Welcome to guitar school')}</h1><p>${T('{n} lessons from your first note to jazz. One small step at a time.', {n:LESSONS.length})}</p>
-      <p class="lesson-of">${!nx ? T('You have finished every lesson. Bravo!') : (n ? T('Your next lesson') : T('Your first lesson')) + ':'} <b>${nx ? esc(nx.t) : ''}</b></p><a class="btn go" href="#l-${(nx || LESSONS[0]).id}">${!nx ? T('Go round again') : n ? T('Continue') : T('Start')}</a></div>${School.scene()}</div></section>
+    view.innerHTML = `<section class="club"><picture><source media="(max-width:760px)" srcset="img/hero-m.webp"><img src="img/hero.webp" alt="" width="1920" height="1080" fetchpriority="high"></picture><div class="in"><div class="hi"><h1>${S.name ? T('Welcome back, {n}', {n:esc(S.name)}) : T('Welcome to guitar school')}</h1><p>${T('{n} lessons from your first note to jazz. One small step at a time.', {n:LESSONS.length})}</p>
+      <p class="lesson-of">${!nx ? T('You have finished every lesson. Bravo!') : (n ? T('Your next lesson') : T('Your first lesson')) + ':'} <b>${nx ? esc(nx.t) : ''}</b></p><a class="btn go" href="#l-${(nx || LESSONS[0]).id}">${!nx ? T('Go round again') : n ? T('Continue') : T('Start')}</a><a class="btn ghost" href="#loop">${T('Practice loops')}</a></div></div></section>
       <section class="band pale"><div class="two"><div><div class="talk">${School.face()}<p>${esc(cheer(null, new Date().getDate()))}</p></div>
         <h2 style="margin-top:22px">${T('Today, about {n} minutes', {n:plan.reduce((a, x) => a + x[0], 0)})}</h2><ol class="plan">${plan.map(([m, t, d, h]) => `<li><a href="#${h}"><b>${esc(t)}</b><span>${esc(d)}</span><small>${T('{n} min', {n:m})}</small></a></li>`).join('')}</ol></div>
         <div class="diary"><h2>${T('My practice diary')}</h2><ol class="week">${wk.map(d => `<li class="${d.min ? 'on' : ''} ${d.today ? 'now' : ''}"><i>${d.min ? '★' : ''}</i><span>${d.name}</span><small>${d.min ? T('{n} min', {n:d.min}) : '–'}</small></li>`).join('')}</ol><p>${mins >= 10 ? T('You reached 10 minutes today. Well done!') : T('Today: {a} of 10 minutes.', {a:mins})} ${practised ? T('Days practised this week: {n}.', {n:practised}) : T('Missed some days? No problem. Today counts.')}</p>
@@ -367,7 +411,8 @@ const pages = {
       <div class="row demos">${DEMOS.map((d, i) => `<button data-d="${i}" aria-pressed="false">${T(d[0])}</button>`).join('')}</div><p class="read big" role="status">${both('C')} · ${both('E')} · ${both('G')}</p><div class="nk" style="--nk:#fff"></div></section>
       <section class="band"><div class="row" style="justify-content:space-between"><h2>${T('Classrooms')}</h2><p>${T('{a} of {b} lessons done', {a:n, b:LESSONS.length})}</p></div><div class="meter" style="margin-top:12px"><i style="width:${n / LESSONS.length * 100}%"></i></div>
       <p style="margin-top:14px">${T('Go in order if you are new. If you already play, open any lesson that interests you.')}</p>
-      <div class="units">${COURSE.map((u, i) => { const k = u.l.filter(l => isDone(l.id)).length; return `<div class="unit" style="--c:${School.COLORS[i % 11]}"><div class="plate"><span>${T('Room {n}', {n:i+1})}</span><span>${k}/${u.l.length}</span></div><h3>${u.t}</h3><p>${u.d}</p><ul>${u.l.map(l => `<li class="${l === nx ? 'next' : ''}"><a href="#l-${l.id}"><i class="tick ${isDone(l.id) ? 'on' : ''}"></i><span>${esc(l.t)}${isDone(l.id) ? `<b class="sr"> (${T('done')})</b>` : ''}</span><small>${l === nx ? T('Next up') : T('{n} min', {n:l.m})}</small></a></li>`).join('')}</ul></div>`; }).join('')}</div></section>
+      <div class="units">${COURSE.map((u, i) => { const k = u.l.filter(l => isDone(l.id)).length; return `<div class="unit"><div class="plate"><img src="img/room${i+1}.webp" alt="" loading="lazy" width="640" height="480"><span>${T('Room {n}', {n:i+1})}</span><span>${k}/${u.l.length}</span></div><h3>${u.t}</h3><p>${u.d}</p><ul>${u.l.map(l => `<li class="${l === nx ? 'next' : ''}"><a href="#l-${l.id}"><i class="tick ${isDone(l.id) ? 'on' : ''}"></i><span>${esc(l.t)}${isDone(l.id) ? `<b class="sr"> (${T('done')})</b>` : ''}</span><small>${l === nx ? T('Next up') : T('{n} min', {n:l.m})}</small></a></li>`).join('')}</ul></div>`; }).join('')}</div></section>
+      <section class="band sky masters"><h2>${T('Listen to the masters')}</h2><p>${T('The best teacher is a great record. Close your eyes and listen to how softly they play.')}</p><ul>${MASTERS.map(([n, y, d, s, l]) => `<li><h3 dir="ltr">${n}<small>${y}</small></h3><p>${T(d)}</p><p>${T('Listen to')}: <bdi><i>${s}</i></bdi><br><a href="#l-${l}">${T('Learn')}: ${esc(LESSONS.find(x => x.id === l).t)}</a></p></li>`).join('')}</ul></section>
       <section class="band pale"><h2>${T('My badges')}</h2><p style="margin:8px 0 18px">${T('Finish every lesson in a room to earn its badge. Then tap it to open your certificate.')}</p><div class="badges">${COURSE.map((u, i) => { const ok = u.l.every(l => isDone(l.id)); return `<button data-b="${i}"${ok ? '' : ' disabled'}>${School.badge(i, ok)}<span>${u.t}</span></button>`; }).join('')}</div></section>`;
     $('#why').onchange = e => { S.why = +e.target.value; save(); route(true); };
     $$('[data-b]', view).forEach(b => b.onclick = () => certificate(+b.dataset.b));
@@ -396,10 +441,10 @@ const pages = {
   },
   jam() {
     const groups = [...new Set(Object.values(Jam.JAMS).map(j => j.g))];
-    view.innerHTML = `<section class="band"><h1>${T('Backing tracks')}</h1><p style="margin:10px 0 22px">${T('Pick a style and solo over it. The neck shows which notes belong to the chord you are hearing.')}</p><div class="w" id="player"></div></section>
+    view.innerHTML = `<section class="band sky"><h1>${T('Backing tracks')}</h1><p style="margin:10px 0 22px">${T('Pick a style and solo over it. The neck shows which notes belong to the chord you are hearing.')}</p><div class="w" id="player"></div></section>
       <section class="band pale"><h2 style="margin-bottom:18px">${T('Choose a style')}</h2><div class="jams">${groups.map(g => `<div><h3>${T(g)}</h3>${Object.entries(Jam.JAMS).filter(([, j]) => j.g === g).map(([id, j]) => `<button data-j="${id}" aria-pressed="${id === S.jam.id}"><span>${T(j.n)}</span><span>${j.bpm}</span></button>`).join('')}</div>`).join('')}</div></section>`;
     jamWidget($('#player'), S.jam, save);
-    $$('[data-j]', view).forEach(b => b.onclick = () => { halt(); const j = Jam.JAMS[b.dataset.j]; Object.assign(S.jam, {id: b.dataset.j, key: j.key, bpm: j.bpm, scale: ''}); save(); $$('[data-j]', view).forEach(x => x.setAttribute('aria-pressed', x === b)); jamWidget($('#player'), S.jam, save); $('#player').scrollIntoView({block: 'start'}); $('#player .go').click(); });
+    $$('[data-j]', view).forEach(b => b.onclick = () => { halt(); const j = Jam.JAMS[b.dataset.j]; Object.assign(S.jam, {id: b.dataset.j, key: j.key, bpm: j.bpm, scale: ''}); save(); $$('[data-j]', view).forEach(x => x.setAttribute('aria-pressed', x === b)); jamWidget($('#player'), S.jam, save); $('#player').scrollIntoView({block: 'start'}); $('#player .play').click(); });
   },
   notes() {
     const LEN = [[4,'Whole note','Let it ring for four beats.'],[2,'Half note','Two beats. Two of them fill a bar.'],[1,'Quarter note','One beat. This is what your foot taps.'],[.5,'Eighth note','Half a beat. Count: 1 and 2 and.'],[.25,'Sixteenth note','A quarter of a beat. Count: 1 e and a.']];
@@ -428,7 +473,7 @@ const pages = {
     $('.qa', view).onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = M.noteName(q); if (b.dataset.n === n) { Sound.note(q, {dur:1.4, vol:.6}); $('.qm', view).textContent = `${T('Right.')} ${both(n)}. ${T('Here is another one.')}`; ask(); } else $('.qm', view).textContent = T('Not that one. The lines, from the bottom, are E G B D F. The spaces are F A C E.'); };
   },
   chords() {
-    view.innerHTML = `<section class="band"><h1>${T('Chord library')}</h1><p style="margin:10px 0 20px">${T('Choose a root and a type. Tap a box to hear it.')}</p><div class="stack"><div class="pick" id="roots" role="group" aria-label="${T('Root')}"></div><div class="pick" id="quals" role="group" aria-label="${T('Chord type')}"></div></div></section><section class="band pale big" id="res" aria-live="polite"></section>`;
+    view.innerHTML = `<section class="band sky"><h1>${T('Chord library')}</h1><p style="margin:10px 0 20px">${T('Choose a root and a type. Tap a box to hear it.')}</p><div class="stack"><div class="pick" id="roots" role="group" aria-label="${T('Root')}"></div><div class="pick" id="quals" role="group" aria-label="${T('Chord type')}"></div></div></section><section class="band pale big" id="res" aria-live="polite"></section>`;
     const go = () => {
       const c = S.chord, q = M.QUALITIES[c.q];
       $('#roots').innerHTML = M.ROOTS.map(r => `<button data-r="${r}" aria-pressed="${r === c.root}">${r}</button>`).join('');
@@ -440,7 +485,7 @@ const pages = {
   },
   scales() {
     const s = S.sc;
-    view.innerHTML = `<section class="band"><h1>${T('Scale explorer')}</h1><div class="row" style="margin:18px 0"><label class="fld" for="sr">${T('Root')} <select id="sr">${opts(M.ROOTS.map(r => [r, r]), s.root)}</select></label><label class="fld" for="ss">${T('Scale')} <select id="ss">${opts(Object.entries(M.SCALES).map(([k, v]) => [k, T(v.n)]), s.id)}</select></label><button class="go">${T('Hear it')}</button><button id="lab"></button></div><p id="use" style="margin-bottom:18px"></p><div class="nk"></div></section>
+    view.innerHTML = `<section class="band sky"><h1>${T('Scale explorer')}</h1><div class="row" style="margin:18px 0"><label class="fld" for="sr">${T('Root')} <select id="sr">${opts(M.ROOTS.map(r => [r, r]), s.root)}</select></label><label class="fld" for="ss">${T('Scale')} <select id="ss">${opts(Object.entries(M.SCALES).map(([k, v]) => [k, T(v.n)]), s.id)}</select></label><button class="go">${T('Hear it')}</button><button id="lab"></button></div><p id="use" style="margin-bottom:18px"></p><div class="nk"></div></section>
       <section class="band pale"><h2>${T('One position at a time')}</h2><p style="margin:8px 0 14px">${T('Limit the neck to a few frets while you learn. Then move up.')}</p><div class="pick" id="pos"></div></section>`;
     let lo = 0, hi = 15, nk; const b = $('.go', view), dots = () => scaleDots(s.root, s.id, lo, hi, {degrees: s.deg});
     const go = () => { halt(); nk = neck($('.nk', view), {lo: 0, hi: 15, dots: dots(), onTap: pluck}); $('#lab').textContent = s.deg ? T('Show note names') : T('Show scale numbers'); $('#use').textContent = `${T(M.SCALES[s.id].use)} ${T('Notes')}: ${M.SCALES[s.id].i.map(i => both(M.spell(s.root, i))).join(' · ')}`; $('#pos').innerHTML = [[0,15],[0,3],[2,5],[5,8],[7,10],[9,12],[12,15]].map(([a, z]) => `<button data-p="${a}-${z}" aria-pressed="${a === lo && z === hi}">${z - a > 9 ? T('Whole neck') : T('Frets {a}–{b}', {a, b:z})}</button>`).join(''); save(); };
@@ -483,10 +528,10 @@ const pages = {
     const tempo = v => { m.bpm = Math.max(30, Math.min(240, Math.round(v))); $('#mb').value = m.bpm; $('#mo').textContent = m.bpm; if (on) on.bpm = m.bpm; save(); };
     $('#mp').onclick = () => on ? halt() : go(); $('#mb').oninput = e => tempo(+e.target.value);
     $('#mn').onchange = e => { m.n = +e.target.value; save(); lights(); if (on) go(); }; $('#ms').onchange = e => { m.sub = +e.target.value; save(); if (on) go(); };
-    let taps = []; $('#tap').onclick = () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2000) taps = []; taps.push(t); taps = taps.slice(-6); if (taps.length > 1) tempo(60000 * (taps.length - 1) / (t - taps[0])); };
+    $('#tap').onclick = tapper(tempo);
   },
   train() {
-    view.innerHTML = `<section class="band"><h1>${T('Ear and neck')}</h1><p style="margin-top:10px">${T('Five minutes a day on these two games will help everything else you play.')}</p><div class="two" style="margin-top:26px">
+    view.innerHTML = `<section class="band sky"><h1>${T('Ear and neck')}</h1><p style="margin-top:10px">${T('Five minutes a day on these two games will help everything else you play.')}</p><div class="two" style="margin-top:26px">
       <div class="stack" id="ear"><h2>${T('Name what you hear')}</h2><label class="fld" for="em">${T('Listen for')} <select id="em">${opts([['i1',T('easy intervals')],['i2',T('all intervals')],['c1',T('major or minor')],['c2',T('seventh chords')]], 'c1')}</select></label><div class="row"><button class="go" id="ep">${T('Play sound')}</button></div><div class="ans"></div><p class="msg" role="status"></p><p class="sc"></p></div>
       <div class="stack" id="find"><h2>${T('Find the note')}</h2><label class="fld" for="fm">${T('Use')} <select id="fm">${opts([['0',T('String {s}', {s:6})],['1',T('String {s}', {s:5})],['01',T('strings 6 and 5')],['012345',T('the whole neck')]], '01')}</select></label><p id="ask" style="font-size:22px;font-weight:650" role="status"></p><p class="msg" role="status"></p><p class="sc"></p></div></div></section><div class="band pale"><div class="nk"></div></div>`;
     const IV = {1:T('Minor 2nd'),2:T('Major 2nd'),3:T('Minor 3rd'),4:T('Major 3rd'),5:T('Perfect 4th'),6:T('Tritone'),7:T('Perfect 5th'),8:T('Minor 6th'),9:T('Major 6th'),10:T('Minor 7th'),11:T('Major 7th'),12:T('Octave')};
@@ -513,7 +558,7 @@ const pages = {
 let cleanup = null, here = null;
 const route = (keep) => {
   const h = location.hash.slice(1), l = h.startsWith('l-') && LESSONS.find(x => 'l-' + x.id === h), pg = l ? 'lesson' : pages[h] && h !== 'lesson' ? h : 'learn';
-  halt(); cleanup?.(); cleanup = null; if (keep !== true) $('.set').open = false; pages[pg](l);
+  halt(); cleanup?.(); cleanup = null; if (keep !== true) $('.set').open = false; view.dataset.page = pg; pages[pg](l);
   $$('.top nav a').forEach(a => { if (a.hash.slice(1) === (l ? 'learn' : pg)) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({block: 'nearest', inline: 'nearest'}); } else a.removeAttribute('aria-current'); });
   if (keep !== true) { scrollTo(0, 0); if (here !== null) view.focus({preventScroll: true}); } here = h;
 };
@@ -523,6 +568,9 @@ const start = async data => {
   $('#lang').onchange = async e => { S.lang = e.target.value; save(); await language(S.lang); route(true); };
   $('#names').onchange = e => { S.names = e.target.checked ? 'sol' : 'abc'; save(); route(true); };
   $('#who').onchange = e => { S.name = e.target.value.trim(); save(); if (!location.hash || location.hash === '#learn') route(true); };
+  Sound.setVoice(S.voice); Sound.setLevel(S.vol / 100); $('#voice').value = S.voice; $('#vol').value = S.vol;
+  const taste = () => { if (!Sound.playing) { const t = Sound.init().currentTime + .05; [50,57,60,65].forEach((m, i) => Sound.note(m, {at: t + i * .16, dur: 1.8, vol: .5})); } };
+  $('#voice').onchange = async e => { S.voice = e.target.value; save(); Sound.init(); await Sound.setVoice(S.voice); taste(); }; $('#vol').oninput = e => { S.vol = +e.target.value; save(); Sound.setLevel(S.vol / 100); }; $('#vol').onchange = taste;
   $('#lefty').onchange = e => { S.lefty = e.target.checked; save(); route(true); };
   addEventListener('hashchange', route); addEventListener('click', e => { if (!e.target.closest('.set')) $('.set').open = false; });
   sync();
