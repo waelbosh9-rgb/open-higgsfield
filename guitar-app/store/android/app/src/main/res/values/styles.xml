@@ -1,0 +1,9 @@
+<resources>
+    <color name="night">#070F15</color>
+    <color name="petrol">#0F2833</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+    </style>
+</resources>

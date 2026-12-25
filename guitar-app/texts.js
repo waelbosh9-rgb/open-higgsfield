@@ -530,4 +530,30 @@ Copy the text in the box.|Copie le texte de la case.|انسخ النص الذي 
 Your progress is back.|Tes progrès sont de retour.|عاد تقدّمك.
 This code does not work. Copy all of it and try again.|Ce code ne marche pas. Copie-le en entier et réessaie.|هذا الرمز لا يعمل. انسخه كاملًا وحاول من جديد.
 Good practice! Now take your first lesson.|Bon travail ! Prends maintenant ta première leçon.|تمرين جيد! والآن خذ درسك الأول.
+The store does not answer. Check your internet and try again.|La boutique ne répond pas. Vérifie ta connexion et réessaie.|المتجر لا يستجيب. تحقق من الإنترنت وحاول من جديد.
+The purchase did not work. Nothing was opened. Try again.|L'achat n'a pas marché. Rien n'a été ouvert. Réessaie.|لم تنجح عملية الشراء ولم يُفتح شيء. حاول من جديد.
+Your payment is waiting. The school opens when it is confirmed.|Ton paiement est en attente. L'école s'ouvrira quand il sera confirmé.|دفعتك قيد الانتظار. ستُفتح المدرسة عند تأكيدها.
+No purchase was found on your store account.|Aucun achat trouvé sur ton compte de la boutique.|لم نجد أي عملية شراء في حسابك في المتجر.
+Privacy|Confidentialité|الخصوصية
+Terms of use|Conditions d'utilisation|شروط الاستخدام
+Thank you! The whole school is open.|Merci ! Toute l'école est ouverte.|شكرًا لك! المدرسة كلها مفتوحة.
+The whole school is open|Toute l'école est ouverte|المدرسة كلها مفتوحة
+Open the whole school|Ouvrir toute l'école|افتح المدرسة كلها
+Every level and every room is yours.|Tous les niveaux et toutes les salles sont à toi.|كل المستويات وكل الغرف لك.
+The first level of every course is free for as long as you like. This opens all the rest.|Le premier niveau de chaque cours est gratuit, aussi longtemps que tu veux. Ceci ouvre tout le reste.|المستوى الأول من كل دورة مجاني ما دمت تريد. وهذا يفتح كل الباقي.
+All five levels of guitar, bass, piano and oud|Les cinq niveaux de guitare, basse, piano et oud|المستويات الخمسة كلها للجيتار والباص والبيانو والعود
+The whole course for reading sheet music|Tout le cours de lecture de partition|دورة قراءة النوتة كاملة
+The jazz studio: shell voicings, comping, licks, solos|Le studio de jazz : shell voicings, accompagnement, plans, solos|استوديو الجاز: كوردات الشِل والمرافقة والجمل والصولو
+Backing tracks, styles, songs and maqamat|Playbacks, styles, morceaux et maqams|مسارات المصاحبة والأنماط والأغاني والمقامات
+One price for all four instruments|Un seul prix pour les quatre instruments|سعر واحد للآلات الأربع
+One year|Un an|سنة واحدة
+For life|À vie|مدى الحياة
+Each year, until you stop it|Chaque année, jusqu'à ce que tu l'arrêtes|كل سنة إلى أن توقفه
+Pay once|Paie une seule fois|ادفع مرة واحدة
+The yearly plan renews by itself at the same price. You can stop it at any time in your store account, under Subscriptions.|L'abonnement annuel se renouvelle tout seul au même prix. Tu peux l'arrêter à tout moment dans ton compte de la boutique, à la page Abonnements.|يتجدد الاشتراك السنوي تلقائيًا بالسعر نفسه. يمكنك إيقافه في أي وقت من حسابك في المتجر، في صفحة الاشتراكات.
+The prices come from the store. You need internet to see them.|Les prix viennent de la boutique. Il faut internet pour les voir.|الأسعار تأتي من المتجر. تحتاج إلى الإنترنت لرؤيتها.
+I already bought it|Je l'ai déjà acheté|اشتريتها من قبل
+Try again|Réessayer|حاول من جديد
+Full school|École complète|المدرسة الكاملة
+See the prices|Voir les prix|اعرض الأسعار
 `.trim().split('\n')) { const [en, fr, ar] = line.split('|'); COURSEKIT.UI.fr[en] = fr; COURSEKIT.UI.ar[en] = ar; }

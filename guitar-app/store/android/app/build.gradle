@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+
+// key.properties holds the place and password of the signing key. It is never in the repository.
+def key = new Properties(), keyFile = file(System.getenv('KEY_PROPERTIES') ?: rootProject.file('key.properties').path)
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace = 'app.blueoud.school'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'app.blueoud.school' // can never change after the first upload
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1 // one more for every upload
+        versionName = '1.0'
+    }
+    signingConfigs { release { if (keyFile.exists()) { storeFile = file(key.storeFile); storePassword = key.password; keyAlias = key.alias; keyPassword = key.password } } }
+    buildTypes { release { minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro'; if (keyFile.exists()) signingConfig = signingConfigs.release } }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'com.android.billingclient:billing:9.2.1'
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

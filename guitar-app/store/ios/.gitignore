@@ -1,0 +1,4 @@
+# Made by XcodeGen and by store/build.mjs --app
+*.xcodeproj/
+www/
+build/
