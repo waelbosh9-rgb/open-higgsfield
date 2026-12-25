@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fretwise guitar course</title>
-<meta name="claude:search" content="Music school for guitar, bass guitar and piano in English, Arabic and French, from first notes to solo jazz. Each lesson goes one small step at a time with recorded sound, playable tab, piano staff and keyboard. A library of 41 styles has backing tracks, shell voicings, licks and solos in any key, free classic songs, and a tool that turns typed chords into a band track. Practice loops with a speed trainer, tuner, ear training, badges. Night jazz club look.">
+<title>Fretwise music school</title>
+<meta name="claude:search" content="Music school for guitar, bass guitar, piano and oud in English, Arabic and French. The student picks one instrument and a level and follows its lessons in order; a personal page shows where they started and stopped. Explanations can be read aloud, the app listens to practice and says which note was wrong, and an AI teacher answers questions. A course teaches reading sheet music. Style library with backing tracks, licks and solos, 13 Arabic maqamat, rhythms, practice loops, tuner. Night jazz club look.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400..800&family=Limelight&family=Noto+Music&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#learn">Fretwise</a>
+  <a class="brand" href="#start">Fretwise</a>
+  <a class="here" href="#start" id="here"></a>
   <nav class="scroll" aria-label="Fretwise">
-    <a href="#learn" data-t="School">School</a><a href="#lib" data-t="Style library">Style library</a><a href="#notes" data-t="Notes">Notes</a><a href="#chords" data-t="Chords">Chords</a><a href="#scales" data-t="Scales">Scales</a><a href="#loop" data-t="Practice loops">Practice loops</a><a href="#jam" data-t="Backing tracks">Backing tracks</a><a href="#tune" data-t="Tuner">Tuner</a><a href="#train" data-t="Ear and notes">Ear and notes</a>
+    <a href="#learn" data-t="Lessons">Lessons</a><a href="#tools" data-t="Practice room">Practice room</a><a href="#read" data-t="Read music">Read music</a><a href="#me" data-t="My page">My page</a>
   </nav>
+  <button id="askt"><span data-t="Ask the teacher">Ask the teacher</span><span data-t="Teacher">Teacher</span></button>
   <select id="lang" aria-label="Language / اللغة / Langue"></select>
   <details class="set"><summary data-t="Settings">Settings</summary><div>
     <label class="sw" for="voice"><span data-t="Guitar sound">Guitar sound</span> <select id="voice"><option value="jazz" data-t="Warm jazz guitar">Warm jazz guitar</option><option value="nylon" data-t="Soft nylon guitar">Soft nylon guitar</option></select></label>
@@ -25,7 +27,7 @@
   </div></details>
 </header>
 <main id="view" tabindex="-1"></main>
-<footer dir="ltr" lang="en">Recorded guitar, bass and piano notes: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> and <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, softened. The musicians pictured are invented.</footer>
+<footer dir="ltr" lang="en">Recorded guitar, bass and piano notes: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> and <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, softened. The oud sound is made from recorded nylon guitar strings. The musicians pictured are invented.</footer>
 <p id="say" class="sr" aria-live="polite"></p>
 <script src="music.js"></script>
 <script src="audio.js"></script>
@@ -35,7 +37,12 @@
 <script src="lessons.js"></script>
 <script src="guide.js"></script>
 <script src="courses.js"></script>
+<script src="oud.js"></script>
+<script src="reading.js"></script>
+<script src="texts.js"></script>
 <script src="school.js"></script>
+<script src="teacher.js"></script>
+<script src="score.js"></script>
 <script src="studio.js"></script>
 <script src="app.js"></script>
 </body>

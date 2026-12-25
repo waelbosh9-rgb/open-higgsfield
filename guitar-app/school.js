@@ -5,7 +5,7 @@ globalThis.LANG = globalThis.LANG || {};
 let cur = 'en';
 const SOL = {en:['Do','Re','Mi','Fa','Sol','La','Si'], fr:['Do','Ré','Mi','Fa','Sol','La','Si'], ar:['دو','ري','مي','فا','صول','لا','سي']};
 // Inside right-to-left text, keep Latin names, chord names and ranges such as "When the Saints", F#m7 or 5–8 in one piece.
-const LAT = /(?:[A-Za-z0-9#°ø+\/.–'-]*[A-Za-z#][A-Za-z0-9#°ø+\/–'-]*|\/ \/ \/ \/|\d+[–-]\d+(?:-\d+)*)(?: (?=[^ ]*[A-Za-z])[A-Za-z0-9#°ø+\/.–'-]+)*/g;
+const LAT = /(?:[A-Za-z0-9#°ø+\/.–'-]*[A-Za-z#][A-Za-z0-9#°ø+\/½♭♯–'-]*|\/ \/ \/ \/|\d+[–-]\d+(?:-\d+)*)(?: (?=[^ ]*[A-Za-z])[A-Za-z0-9#°ø+\/.–'-]+)*/g;
 const iso = s => cur !== 'ar' || /[\u2066&]/.test(s) ? s : String(s).replace(LAT, m => { const e = m.match(/\.*$/)[0]; return `\u2066${m.slice(0, m.length - e.length)}\u2069${e}`; });
 const T = (en, v) => (LANG[cur]?.ui[en] ?? en).split(/(\{\w+\})/).map(p => { const k = p[0] === '{' && p.slice(1, -1); return k && v && k in v ? iso(String(v[k])) : iso(p); }).join('');
 const deep = x => Array.isArray(x) ? x.map(deep) : typeof x === 'string' ? iso(x) : x;
@@ -24,7 +24,7 @@ const setLang = async code => {
 };
 const guess = () => { const n = (navigator.language || 'en').slice(0, 2); return LANGS[n] ? n : 'en'; };
 const sol = n => SOL[cur]['CDEFGAB'.indexOf(n[0])] + n.slice(1);
-const both = n => `${iso(n)} (${cur === 'ar' ? sol(n[0]) + ({'#':' دييز', b:' بيمول'}[n[1]] || '') : sol(n)})`;
+const both = n => `${iso(n)} (${cur === 'ar' ? sol(n[0]) + ({'#':' دييز', b:' بيمول', '½':n[2] === '♭' ? ' نصف بيمول' : ' نصف دييز'}[n[1]] || '') : sol(n)})`;
 
 /* ---------- drawings ---------- */
 const face = () => '<img class="face" src="img/teacher.webp" alt="" width="220" height="220">';

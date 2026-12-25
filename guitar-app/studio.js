@@ -24,7 +24,7 @@ const list = x => typeof x === 'string' ? (x ? P.parse(x) : []) : x || [];
 const pianoWidget = (host, w) => {
   const per = w.beats || 4, R = list(w.r), L = list(w.l), beats = Math.max(P.total(R), P.total(L)), n = Math.round(beats / per), flats = w.flats ?? /[A-G]b\d/.test(`${w.r} ${w.l}`);
   let hand = w.hand || 'both', reg = [0, 1e9], d;
-  host.innerHTML = `<h3>${esc(T(w.name))}</h3><div class="row seg2">${R.length && L.length ? `<div class="pick hands2" role="group" aria-label="${T('Hands')}">${[['both','Both hands'],['r','Right hand'],['l','Left hand']].map(([k, t]) => `<button data-h="${k}">${T(t)}</button>`).join('')}</div>` : ''}<label class="fld"><input type="checkbox" class="sw1 nl"${letters ? ' checked' : ''}> ${T('Letters in the notes')}</label></div><div class="tab score"></div><p class="read">${T('Tap any note to hear it and see its name.')}</p><div class="nk"></div><div class="dk"></div>`;
+  host.innerHTML = `<h3>${esc(T(w.name))}</h3><div class="row seg2">${R.length && L.length ? `<div class="pick hands2" role="group" aria-label="${T('Hands')}">${[['both','Both hands'],['r','Right hand'],['l','Left hand']].map(([k, t]) => `<button data-h="${k}">${T(t)}</button>`).join('')}</div>` : ''}<label class="fld"><input type="checkbox" class="sw1 nl"${letters ? ' checked' : ''}> ${T('Letters in the notes')}</label></div><div class="tab score"></div><p class="read">${T('Tap any note to hear it and see its name.')}</p><div class="nk"></div><div class="co"></div><div class="dk"></div>`;
   const box = $('.score', host), every = [...R, ...L].flatMap(x => x.ms), kb = keyboard($('.nk', host), {lo: Math.min(60, ...every), hi: Math.max(71, ...every), onTap: m => { Sound.note(m, {dur: 2, vol: .6}); kb.set([{m, label: label(m, flats), cls: 'root'}]); }});
   const G = 7, two = L.length > 0, one = R.length > 0, top = 54, rowH = one && two ? 306 : 170;
   const step = m => { const nm = M.noteName(m, flats); return 'CDEFGAB'.indexOf(nm[0]) + 7 * (Math.floor(m / 12) - 1); };
@@ -66,6 +66,8 @@ const pianoWidget = (host, w) => {
   $('.hands2', host)?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { hand = b.dataset.h; dim(); } });
   d = deck($('.dk', host), {bpm: w.start || w.bpm, goal: w.bpm, per, bars: n, swing: w.swing, guitar: true, band: w.chs && !two, need: ['piano'], look: k => $(`.ev[data-b="${k}"]`, box) || box, onRegion: (a, b) => { reg = [a, b]; dim(); }, onOff: () => { $$('.on', box).forEach(x => x.classList.remove('on')); now.r = now.l = []; paint(); },
     events: () => [['r', R], ['l', L]].flatMap(([hd, v]) => v.map((x, i) => ({t: x.t, play: (at, spb, bus) => x.ms.length && d.guitar() && (hand === 'both' || hand === hd) && ring(x, hd, at, spb, bus), show: () => { $$('.ev.' + hd, box).forEach(g => g.classList.toggle('on', +g.dataset.i === i)); now[hd] = x.ms; paint(); if (hd === 'r' || !one) tell(x.ms); }})))});
+  const both2 = () => { const at = {}; for (const [hd, v] of [['r', R], ['l', L]]) if (hand === 'both' || hand === hd) v.forEach((x, i) => { const b = Math.floor(x.t / per + 1e-6); if (x.ms.length && b >= reg[0] && b <= reg[1]) { const o = at[x.t] ||= {t: x.t, bar: b + 1, ms: [], els: [], r: [], l: []}; o.ms.push(...x.ms); o[hd] = x.ms; o.els.push(hd + i); } }); return Object.values(at).sort((a, b) => a.t - b.t).map(o => ({...o, names: o.ms.map(m => M.noteName(m, flats))})); };
+  A.teacher.coach($('.co', host), {items: both2, show: (it, st) => { $$('.ev', box).forEach(g => { const on = !!it && it.els.includes(g.dataset.v + g.dataset.i); g.classList.toggle('on', on); g.classList.toggle('bad', on && st === 'bad'); }); now.r = it?.r || []; now.l = it?.l || []; paint(); }});
 };
 const player = (host, w) => w.k === 'keys' ? pianoWidget(host, w) : tabWidget(host, w);
 
@@ -97,8 +99,7 @@ const piece = (ns, {name, bpm, beats = 4, swing, chs, flats, left, raw}) => {
   if (inst() === 'piano') { ns = P.fit(ns, 'piano'); const l = left || (chs ? chs.map(c => { const p = M.parseChord(c.name), q = M.QUALITIES[p.q].i, r = 41 + M.mod(p.p - 41), s = q.find(x => x === 10 || x === 11) || q[2] || 7; return {t: c.t, dur: c.len, ms: [r, r + s], tech: ''}; }) : []); return {k:'keys', name, bpm, beats, swing, chs, flats, r: ns, l}; }
   return {k:'tab', name, bpm, beats, swing, chs, flats, src: P.toTab(raw ? ns : P.fit(ns, inst()), inst(), beats)};
 };
-const INST = [['guitar','Guitar'],['bass','Bass guitar'],['piano','Piano']];
-const switcher = () => `<div class="insts" role="group" aria-label="${T('Instrument')}">${INST.map(([k, t]) => `<button data-inst="${k}" aria-pressed="${k === S.inst}">${T(t)}</button>`).join('')}</div>`;
+const INST = [['guitar','Guitar'],['bass','Bass guitar'],['piano','Piano'],['oud','Oud']];
 
 /* ---------- the library ---------- */
 const STEPS = ['Listen','Chords','Scale','Licks','Solo','Your turn'], FEELS = [['rock','Rock'],['shuffle','Blues'],['slow','Slow blues'],['swing','Swing'],['ballad','Jazz ballad'],['bossa','Bossa nova'],['funk','Funk'],['soul','Soul ballad'],['gospel','Gospel'],['country','Country'],['folk','Folk'],['reggae','Reggae'],['samba','Samba'],['salsa','Salsa'],['arab','Arabic rhythm'],['house','House'],['lofi','Hip hop']];
@@ -106,7 +107,7 @@ const styleKey = id => `g-${S.inst}-${id}`;
 const lib = () => {
   const B = S.lib, J = Jam.JAMS; if (!J[B.id] || B.id === 'mine') B.id = 'blues'; if (!Library.SONGS[B.song]) B.song = 0; if (!M.ROOTS.includes(B.key)) B.key = J[B.id].key; let step = B.step = Math.min(5, Math.max(0, B.step | 0));
   const ids = Object.keys(J), total = ids.length, done = ids.filter(id => isDone(styleKey(id))).length;
-  view.innerHTML = `<section class="band sky"><h1>${T('Style library')}</h1><p class="lead">${T('{n} styles from every corner of music. Each one is a small course: listen, chords, scale, licks, solo, play.', {n: total})}</p>${switcher()}
+  view.innerHTML = `<section class="band sky"><h1>${T('Style library')}</h1><p class="lead">${T('{n} styles from every corner of music. Each one is a small course: listen, chords, scale, licks, solo, play.', {n: total})}</p>
     <div class="modes" role="group">${[['style','Styles'],['song','Songs'],['mine','My song']].map(([k, t]) => `<button data-mode="${k}" aria-pressed="${B.mode === k}">${T(t)}</button>`).join('')}</div></section><section class="band" id="lb"></section>`;
   const host = $('#lb');
   view.onclick = e => { const m = e.target.closest('[data-mode]'); if (m) { halt(); B.mode = m.dataset.mode; save(); lib(); $(`[data-mode="${B.mode}"]`, view).focus(); } };
@@ -171,5 +172,5 @@ const mine = host => {
   };
   $('form', host).onsubmit = e => { e.preventDefault(); make(); }; make(true);
 };
-return {keyboard, pianoWidget, player, card, cardsWidget, sound, progress, switcher, lib, INST};
+return {keyboard, pianoWidget, player, card, cardsWidget, sound, progress, lib, INST};
 };

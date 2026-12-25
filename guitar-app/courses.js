@@ -230,6 +230,7 @@ L('p-pro',14,[keys(N('Amazing Grace, arranged','Amazing Grace, arrangé','Amazin
 
 for (const C of [BASS, PIANO]) for (const u of C) for (const l of u.l) l.unit = u;
 globalThis.COURSES = {guitar: COURSE, bass: BASS, piano: PIANO};
+globalThis.COURSEKIT = {N, U, L, TXT, UI};   // oud.js and reading.js add their lessons with the same helpers
 globalThis.ALL = [...COURSE, ...BASS, ...PIANO];
 globalThis.EXTRA_TEXT = {TXT, UI};
 }

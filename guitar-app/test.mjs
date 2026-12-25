@@ -1,6 +1,6 @@
 // node test.mjs: checks the music in the course is right (chord spellings, bar lengths, quiz data).
 import vm from 'node:vm'; import fs from 'node:fs'; import assert from 'node:assert';
-for (const f of ['music.js','phrase.js','jam.js','library.js','lessons.js','guide.js','courses.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
+for (const f of ['music.js','phrase.js','jam.js','library.js','lessons.js','guide.js','courses.js','oud.js','reading.js','texts.js']) vm.runInThisContext(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), {filename: f});
 const M = Music; let bad = 0; const fail = m => { bad++; console.log('FAIL', m); };
 const names = [...Object.keys(M.OPEN), ...M.ROOTS.flatMap(r => Object.keys(M.QUALITIES).map(q => r + q))];
 for (const n of names) {
@@ -31,7 +31,7 @@ for (const l of LS) {
   } catch (e) { fail(l.id + ': ' + e.message); }
 }
 // Every language must cover every lesson, glossary word and piece of interface text.
-globalThis.LANG = {}; const src = ['app.js','school.js','studio.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
+globalThis.LANG = {}; const src = ['app.js','school.js','studio.js','score.js','teacher.js','index.html'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'), used = new Set();
 for (const m of src.matchAll(/(?<![A-Za-z])T\('((?:[^'\\]|\\.)*)'/g)) used.add(m[1]); for (const m of src.matchAll(/data-t="([^"]*)"/g)) used.add(m[1]);
 for (const m of src.matchAll(/\bg:'([A-Z][^']*)'/g)) used.add(m[1]);
 for (const re of [/const LEVELS = .*/, /const CHEER = .*/, /const WHY = .*/, /const LEN = .*/, /const SIGN = .*/, /const FORM = .*/, /const FINGER = .*/, /const MASTERS = [^;]*;/]) for (const m of src.match(re)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]);
@@ -42,6 +42,12 @@ const ST = fs.readFileSync(new URL('studio.js', import.meta.url), 'utf8');
 for (const re of [/const INST = .*/, /const STEPS = .*/, /const styles = .*/, /const WHY = .*/, /\[\['style'.*/, /\[\['both'.*/]) for (const m of ST.match(re)[0].matchAll(/'([A-Z][^']{3,})'/g)) used.add(m[1]);
 for (const m of ST.matchAll(/head\('([^']+)', (?:inst\(\) === 'bass' \? '([^']+)' : )?'([^']+)'/g)) m.slice(1).filter(Boolean).forEach(x => used.add(x));
 used.add(Jam.JAMS.mine.n); used.add(Jam.JAMS.mine.tip);
+// K('…') marks text that is translated later through a variable, and T(a ? 'x' : 'y') holds two.
+for (const m of src.matchAll(/(?<![A-Za-z])K\('((?:[^'\\]|\\.)*)'\)/g)) used.add(m[1]); for (const m of src.matchAll(/(?<![A-Za-z])T\([^'()]*(?:\([^()]*\)[^'()]*)?(?:'\w+' )?\? '([^']+)' : '([^']+)'/g)) { used.add(m[1]); used.add(m[2]); }
+for (const m of src.match(/const IDEAS = .*/)[0].matchAll(/'([^']{3,})'/g)) used.add(m[1]); for (const q of Object.values(M.MAQAM)) { used.add(q.n); used.add(q.use); } for (const q of Object.values(M.IQA)) { used.add(q.n); used.add(q.use); } ['(tremolo)','Hear the oud','Oud neck','You are rushing. Wait for the click.','You are a little behind. Get ready before the click.','Say the count aloud and go again.'].forEach(x => used.add(x)); for (const j of new Set(Object.values(M.MAQAM).flatMap(q => (q.jins || []).flat().filter(x => typeof x === 'string')))) used.add(j);
+// The oud and reading courses: known maqamat and rhythms, and bars that add up.
+globalThis.School = {T: x => x}; vm.runInThisContext(fs.readFileSync(new URL('score.js', import.meta.url), 'utf8')); const { parse } = Score({});
+for (const l of LS) for (const w of l.w) { if ((w.k === 'maqam' || w.k === 'taqsim') && !M.MAQAM[w.id]) fail(l.id + ' maqam'); if (w.k === 'iqa' && !M.IQA[w.id]) fail(l.id + ' iqa'); if (w.k === 'score' || w.k === 'clap') { const p = parse(w.src.replace(/(^|\s)x/g, '$1B4')), n = w.ts[0] * 4 / w.ts[1]; p.bars.forEach((b, i) => { if (Math.abs(b.len - n) > 1e-3) fail(`${l.id} "${w.name}" bar ${i + 1} has ${b.len} beats`); }); if (w.order && Math.max(...w.order) >= p.bars.length) fail(l.id + ' order'); } }
 // The library: every lick fills its bars and can be played on guitar and bass in every key; every song has a chord for each bar.
 const bars = (src, n, tag) => src.split(' | ').map(b => { const t = Phrase.total(Phrase.parse(b)); if (Math.abs(t - n) > 1e-6) fail(`${tag}: a bar has ${t} beats`); }).length;
 for (const id in Jam.JAMS) if (!Library.STYLES[id]) fail('no licks for ' + id);

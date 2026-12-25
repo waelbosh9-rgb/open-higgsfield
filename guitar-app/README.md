@@ -1,7 +1,8 @@
 # Fretwise
 
-A music school for guitar (62 lessons), bass guitar (24) and piano (24), from first notes to solo jazz, with a
-library of 41 styles, playable tab, piano staff and keyboard, chord boxes, scales, backing tracks, a tuner, a metronome and ear training. Plain HTML, CSS and JavaScript, with no
+A music school for guitar (62 lessons), bass guitar (24), piano (24) and oud (24), each on its own, from the first sound to
+the professional level, and a course for reading sheet music (24). It has a library of 41 styles, 13 maqamat, a teacher that
+reads aloud, listens and answers questions, playable tab, piano staff and keyboard, chord boxes, scales, backing tracks, a tuner, a metronome and ear training. Plain HTML, CSS and JavaScript, with no
 build step and no connection to the Next.js studio in this repository.
 
 Open `index.html` in a browser. The microphone tuner may need a local server:
@@ -25,6 +26,14 @@ npx serve guitar-app
 - `studio.js`: the piano staff and keyboard, chord cards, and the library page (styles, songs, and "My song", which makes a track from typed chords).
 - `S.inst` in `app.js` holds the chosen instrument. `useInst` switches the course, tuning and sound.
 
+## One instrument at a time, oud, reading and the teacher
+
+- `#start` picks the instrument, `#level` the first unit, `#me` shows where the student started and stopped. `S.at`, `S.began` and `S.lvl` hold this for each course.
+- `oud.js`: the oud course. Pitches with .5 are quarter tones; `MAQAM` and `IQA` in `music.js` hold the maqamat and rhythms, and `Eh3` in a phrase is E half flat. The oud sound is made from the recorded nylon strings, because no free oud recording was found.
+- `reading.js`: the sheet music course. `score.js` draws staves (its notation is described at the top) and holds the reading game, the tapping game, the maqam, rhythm and taqsim tools.
+- `teacher.js`: the voice, the listening coach ("Play it to me") and the question panel. On claude.ai it uses the page's `sample` and `tts` capabilities. Opened from a folder, the device's own voice reads and the question panel says that it needs the online version.
+- `texts.js`: interface texts for these parts in three languages.
+
 ## Languages, notes and motivation
 
 - `school.js`: language switching, note names (C D E and Do Re Mi), badges, practice diary and music staff.
@@ -37,4 +46,4 @@ npx serve guitar-app
   - Nylon guitar: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) samples by N. Brosowsky, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), modified.
   - Jazz guitar, double bass, electric bass and piano: FluidR3 GM from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/), modified.
 - `deck` in `app.js` is the practice deck every player uses: tempo, bar loop, speed trainer, click, keyboard keys.
-- `img/`: generated photographs of invented musicians, cropped from two pictures. They are not portraits of real people.
+- `img/`: generated photographs of invented musicians, cropped from a few pictures. They are not portraits of real people.

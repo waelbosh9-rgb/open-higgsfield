@@ -1,21 +1,21 @@
 // Phrases written once in note names, then shown as guitar tab, bass tab or piano notes. Also piano voicings and the solo maker.
 {
 const M = Music, mod = M.mod;
-/* Notation: C4 is an eighth note (or `unit` beats), C4*1.5 is a beat and a half, C4+E4 two notes together, r a rest, | a bar line, C4*2~ vibrato. */
-const midi = n => { const m = n.match(/^([A-G](?:#|b)?)(\d)$/); if (!m) throw Error('Bad note ' + n); const i = 'C D EF G A B'.indexOf(m[1][0]) + (m[1][1] === '#' ? 1 : m[1][1] === 'b' ? -1 : 0); return 12 * (+m[2] + 1) + i; };
-const parse = (src, unit = .5) => { const out = []; let t = 0; for (const tok of src.trim().split(/\s+/)) { if (tok === '|') continue; const [b, d] = tok.replace('~', '').split('*'), dur = d ? +d : unit; if (!(dur > 0)) throw Error('Bad duration ' + tok); out.push({t, dur, tech: tok.includes('~') ? 'v' : '', ms: b === 'r' ? [] : b.split('+').map(midi)}); t += dur; } return out; };
+/* Notation: C4 is an eighth note (or `unit` beats), C4*1.5 is a beat and a half, C4+E4 two notes together, r a rest, | a bar line, C4*2~ vibrato, C4*2= tremolo. Eh4 is E half flat, Ft4 is F half sharp. */
+const midi = n => { const m = n.match(/^([A-G](?:#|b|h|t)?)(\d)$/); if (!m) throw Error('Bad note ' + n); const i = 'C D EF G A B'.indexOf(m[1][0]) + ({'#':1, b:-1, h:-.5, t:.5}[m[1][1]] || 0); return 12 * (+m[2] + 1) + i; };
+const parse = (src, unit = .5) => { const out = []; let t = 0; for (const tok of src.trim().split(/\s+/)) { if (tok === '|') continue; const [b, d] = tok.replace(/[~=]/, '').split('*'), dur = d ? +d : unit; if (!(dur > 0)) throw Error('Bad duration ' + tok); out.push({t, dur, tech: tok.includes('~') ? 'v' : tok.includes('=') ? 't' : '', ms: b === 'r' ? [] : b.split('+').map(midi)}); t += dur; } return out; };
 const total = ns => ns.length ? ns.at(-1).t + ns.at(-1).dur : 0;
 const shift = (ns, by) => ns.map(n => ({...n, ms: n.ms.map(m => m + by)}));
-const TUNES = {guitar: M.TUNE, bass: [null, null, 28, 33, 38, 43]};
-const RANGE = {guitar:[40,81], bass:[28,63], piano:[48,96]};
+const TUNES = {guitar: M.TUNE, bass: [null, null, 28, 33, 38, 43], oud: [36, 41, 45, 50, 55, 60]};
+const RANGE = {guitar:[40,81], bass:[28,63], piano:[48,96], oud:[36,72]};
 // Move a phrase by octaves until it sits well on the instrument.
-const fit = (ns, inst) => { const all = ns.flatMap(n => n.ms); if (!all.length) return ns; const [lo, hi] = RANGE[inst], aim = {guitar:62, bass:43, piano:70}[inst], mid = (Math.min(...all) + Math.max(...all)) / 2; let by = Math.round((aim - mid) / 12) * 12; while (Math.min(...all) + by < lo) by += 12; while (Math.max(...all) + by > hi && Math.min(...all) + by - 12 >= lo) by -= 12; return shift(ns, by); };
+const fit = (ns, inst) => { const all = ns.flatMap(n => n.ms); if (!all.length) return ns; const [lo, hi] = RANGE[inst], aim = {guitar:62, bass:43, piano:70, oud:56}[inst], mid = (Math.min(...all) + Math.max(...all)) / 2; let by = Math.round((aim - mid) / 12) * 12; while (Math.min(...all) + by < lo) by += 12; while (Math.max(...all) + by > hi && Math.min(...all) + by - 12 >= lo) by -= 12; return shift(ns, by); };
 // Where to play each note: the path along the neck that moves the hand least.
 const spots = (ms, tn) => { let sets = [[]]; for (const m of [...ms].sort((a, b) => a - b)) { const nx = []; for (const set of sets) tn.forEach((o, s) => { if (o == null) return; const f = m - o; if (f < 0 || f > 20 || set.some(x => x.s >= s)) return; const fr = [...set.map(x => x.f), f].filter(Boolean); if (fr.length && Math.max(...fr) - Math.min(...fr) > 4) return; nx.push([...set, {s, f}]); }); sets = nx; } return sets; };
 const toTab = (ns, inst, beats = 4) => {
   const tn = TUNES[inst], ev = ns.filter(n => n.ms.length); let prev = null; const cols = [];
   for (const n of ev) {
-    const c = spots(n.ms, tn).map(set => { const fr = set.map(x => x.f).filter(Boolean), pos = fr.length ? Math.min(...fr) : null; return {set, pos, s: set[0].s, cost: (pos > 12 ? (pos - 12) * .6 : 0) + (set.some(x => !x.f) ? .4 : 0), open: pos == null, from: -1}; });
+    const c = spots(n.ms, tn).map(set => { const fr = set.map(x => x.f).filter(Boolean), pos = fr.length ? Math.min(...fr) : null; return {set, pos, s: set[0].s, cost: (pos > 12 ? (pos - 12) * .6 : 0) + (set.some(x => !x.f) ? (inst === 'oud' ? -.5 : .4) : 0) + (inst === 'oud' && pos > 5 ? 2 : 0), open: pos == null, from: -1}; });
     if (!c.length) throw Error(`Cannot play ${n.ms} on ${inst}`);
     if (prev) for (const x of c) { let best = 1e9; prev.forEach((p, i) => { const P = p.hand ?? 3, X = x.pos ?? P, k = p.cost + Math.max(0, Math.abs(X - P) - 1) * 1.1 + Math.abs(x.s - p.s) * .25 + (x.open && P > 4 ? 2.5 : 0); if (k < best) { best = k; x.from = i; x.hand = x.pos == null ? P : Math.abs(X - P) <= 3 ? (X < P ? X : X - P > 3 ? X : P) : X; } }); x.cost += best; } else c.forEach(x => x.hand = x.pos ?? 2);
     cols.push(c); prev = c;

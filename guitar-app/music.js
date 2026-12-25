@@ -5,11 +5,13 @@ const SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const FLAT = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const ROOTS = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 const TUNE = [40,45,50,55,59,64];
-const pc = n => { const i = SHARP.indexOf(n); return i >= 0 ? i : FLAT.indexOf(n); };
+// Arabic music also uses the notes halfway between two frets. Pitches may end in .5, and E½♭ is the note between Eb and E.
+const HALF = {.5:'C½♯',1.5:'D½♭',2.5:'D½♯',3.5:'E½♭',4.5:'E½♯',5.5:'F½♯',6.5:'G½♭',7.5:'G½♯',8.5:'A½♭',9.5:'A½♯',10.5:'B½♭',11.5:'B½♯'};
+const pc = n => { const i = SHARP.indexOf(n); if (i >= 0) return i; const h = Object.keys(HALF).find(k => HALF[k] === n); return h ? +h : FLAT.indexOf(n); };
 const mod = n => ((n % 12) + 12) % 12;
 const freq = m => 440 * 2 ** ((m - 69) / 12);
 const usesFlats = root => /b/.test(root) || root === 'F';
-const noteName = (p, flats) => (flats ? FLAT : SHARP)[mod(p)];
+const noteName = (p, flats) => HALF[mod(p)] || (flats ? FLAT : SHARP)[mod(p)];
 
 // Name a note by its job above a root: flattened degrees get flat names (Eb in A blues), raised ones sharps.
 const spell = (root, i, raised) => noteName(pc(root) + i, usesFlats(root) || (!raised && [1,3,6,8,10].includes(mod(i))));
@@ -108,12 +110,45 @@ const SCALES = {
   halfwhole:{n:'Diminished (half-whole)',i:[0,1,3,4,6,7,9,10],use:'13b9 sounds on dominant chords.'},
   wholetone:{n:'Whole tone',i:[0,2,4,6,8,10],use:'Augmented and 7#5 chords.'}
 };
+/* The maqamat. root: the usual first note. jins: the lower and upper family. go: [lower notes, upper notes] as scale numbers, where the two families meet at `gh`.
+   ph: three phrases in scale numbers (8 is the octave, 0 the note under home): opening, climb, ending. */
+const MAQAM = {
+  rast:{n:'Rast',root:'C',i:[0,2,3.5,5,7,9,10.5],gh:5,jins:['Rast','Rast'],use:'Proud, warm and clear. Many call it the father of the maqamat.',ph:['1*1 2 3 4*1 3*1 | 2 3 4 3 2*1 1*1','5*1 5 6 7*1 6*1 | 8*1 7 6 5*2','5 4 3 2 3*1 2*1 | 1 0 1 2 1*2']},
+  suznak:{n:'Suznak',root:'C',i:[0,2,3.5,5,7,8,11],gh:5,jins:['Rast','Hijaz'],use:'Rast below, Hijaz above. Joy with longing in it.',ph:['1*1 2 3 4*1 5*1 | 4 3 2 3 1*2','5*1 6 7 8*1 7*1 | 6 7 6 5 5*2','6 5 4 3 2*1 3*1 | 2 1 0 1 1*2']},
+  bayati:{n:'Bayati',root:'D',i:[0,1.5,3,5,7,8,10],gh:4,jins:['Bayati','Nahawand'],use:'Soft and human. The sound of many folk songs.',ph:['1*1 2 3 4*1 3*1 | 2 3 2 1 1*2','4*1 5 6 7*1 6*1 | 5 6 5 4 4*2','4 3 2 3 2*1 1*1 | 0 1 2 1 1*2']},
+  husayni:{n:'Husayni',root:'D',i:[0,1.5,3,5,7,8.5,10],gh:5,jins:['Bayati','Rast'],use:'Bayati that rests on the fifth. Open and strong.',ph:['1*1 5*1 5 6 5*1 | 4 5 4 3 2*1 1*1','5*1 6 7 8*1 7*1 | 6 7 6 5 5*2','5 4 3 4 3*1 2*1 | 1 2 3 2 1*2']},
+  hijaz:{n:'Hijaz',root:'D',i:[0,1,4,5,7,8,10],gh:4,jins:['Hijaz','Nahawand'],use:'The wide step from the second note to the third gives the sound of the desert.',ph:['1*1 2 3 4*1 3*1 | 2 3 4 3 2*1 1*1','4*1 5 6 5*1 4*1 | 5 6 7 6 5*2','4 3 2 3 2*1 1*1 | 0 1 2 1 1*2']},
+  hijazkar:{n:'Hijaz Kar',root:'C',i:[0,1,4,5,7,8,11],gh:5,jins:['Hijaz','Hijaz'],use:'Hijaz twice, above and below. Rich and dramatic.',ph:['8*1 7 6 5*1 6*1 | 7 8 7 6 5*2','5*1 6 7 8*1 7*1 | 6 5 4 3 4*1 5*1','5 4 3 2 3*1 2*1 | 1 0 1 2 1*2']},
+  nahawand:{n:'Nahawand',root:'C',i:[0,2,3,5,7,8,11],gh:5,jins:['Nahawand','Hijaz'],use:'Close to the Western minor. Tender and romantic.',ph:['1*1 2 3 4*1 5*1 | 4 3 2 3 1*2','5*1 6 5 4*1 5*1 | 6 7 8 7 5*2','5 4 3 4 3*1 2*1 | 1 0 1 2 1*2']},
+  nikriz:{n:'Nikriz',root:'C',i:[0,2,3,6,7,9,10],gh:5,jins:['Nikriz','Nahawand'],use:'A raised fourth pulls up to the fifth. Bright and restless.',ph:['1*1 2 3 4*1 5*1 | 4 3 4 3 2*1 1*1','5*1 6 7 6*1 5*1 | 4 5 6 5 5*2','5 4 3 4 3*1 2*1 | 3 2 1 0 1*2']},
+  ajam:{n:'Ajam',root:'Bb',i:[0,2,4,5,7,9,11],gh:5,jins:['Ajam','Ajam'],use:'The same notes as the Western major. Happy and festive.',ph:['1*1 3 4 5*1 3*1 | 4 3 2 3 1*2','5*1 6 7 8*1 5*1 | 6 7 6 5 5*2','5 4 3 4 3*1 2*1 | 1 2 3 2 1*2']},
+  kurd:{n:'Kurd',root:'D',i:[0,1,3,5,7,8,10],gh:4,jins:['Kurd','Nahawand'],use:'Simple, gentle and a little sad. Loved in modern songs.',ph:['1*1 2 3 4*1 3*1 | 2 3 2 1 1*2','4*1 5 6 7*1 6*1 | 5 6 5 4 4*2','4 3 2 3 2*1 1*1 | 0 1 2 1 1*2']},
+  saba:{n:'Saba',root:'D',i:[0,1.5,3,4,7,8,10],gh:3,jins:['Saba','Hijaz'],use:'The saddest maqam. The fourth note is lowered, so it never feels at rest.',ph:['1*1 2 3 4*1 3*1 | 4 3 2 3 2*1 1*1','3*1 4 5 6*1 5*1 | 4 5 4 3 3*2','4 3 2 3 2*1 1*1 | 0 1 2 1 1*2']},
+  sikah:{n:'Sikah',root:'E½♭',i:[0,1.5,3.5,5.5,7,8.5,10.5],gh:3,jins:['Sikah','Rast'],use:'It begins on the note between two notes. Used for chanting and love songs.',ph:['1*1 2 3 2*1 1*1 | 3 4 3 2 1*2','3*1 4 5 6*1 5*1 | 4 5 4 3 3*2','5 4 3 2 3*1 2*1 | 1 0 1 2 1*2']},
+  huzam:{n:'Huzam',root:'E½♭',i:[0,1.5,3.5,4.5,7.5,8.5,10.5],gh:3,jins:['Sikah','Hijaz'],use:'Sikah with Hijaz above it. Full of longing.',ph:['1*1 2 3 4*1 3*1 | 2 3 2 1 1*2','3*1 4 5 6*1 5*1 | 4 5 4 3 3*2','5 4 3 4 3*1 2*1 | 1 0 1 2 1*2']}
+};
+// The letters of a seven-note scale go in order, so Saba on D has Gb, not F#.
+const spellScale = (root, i) => { const L = 'CDEFGAB', nat = [0,2,4,5,7,9,11], k0 = L.indexOf(root[0]); return i.map((x, k) => { const k1 = (k0 + k) % 7, d = mod(pc(root) + x - nat[k1] + 6) - 6; return L[k1] + ({'-2':'bb','-1':'b','-0.5':'½♭','0.5':'½♯','1':'#','2':'##'}[d] || ''); }); };
+/* The rhythms. D dum, T tak, k a light tak, - silence. cell: how many beats one letter lasts. */
+const IQA = {
+  maqsum:{n:'Maqsum',s:'DT-TD-T-',cell:.5,per:4,bpm:92,use:'The most common rhythm in Arabic song.'},
+  baladi:{n:'Baladi',s:'DD-TD-T-',cell:.5,per:4,bpm:88,use:'Maqsum with two dums at the start. Heavy and earthy.'},
+  saidi:{n:'Saidi',s:'DT-DD-T-',cell:.5,per:4,bpm:96,use:'From Upper Egypt. Two dums in the middle.'},
+  wahda:{n:'Wahda',s:'D--T--T-',cell:.5,per:4,bpm:72,use:'One dum and much space. Made for singing and taqsim.'},
+  masmudi:{n:'Masmudi Kabir',s:'D-D---T-D---T-T-',cell:.5,per:8,bpm:96,use:'Eight slow beats, for long classical songs.'},
+  malfuf:{n:'Malfuf',s:'D--T--T-',cell:.25,per:2,bpm:100,use:'Two quick beats that roll forward.'},
+  ayyub:{n:'Ayyub',s:'D--TD-T-',cell:.25,per:2,bpm:84,use:'Two beats, repeated until it carries you away.'},
+  darij:{n:'Darij',s:'D-T-T-',cell:.5,per:3,bpm:104,use:'Three beats, like a waltz.'},
+  samai:{n:'Samai Thaqil',s:'D--T-DDT--',cell:1,per:10,bpm:150,use:'Ten beats, counted 3 + 2 + 2 + 3. The rhythm of the samai form.'},
+  hindi:{n:'Dawr Hindi',s:'DTTD-T-',cell:1,per:7,bpm:190,use:'Seven beats, counted 3 + 2 + 2.'},
+  aqsaq:{n:'Aqsaq',s:'D-T-D-T-T',cell:1,per:9,bpm:200,use:'Nine beats, counted 2 + 2 + 2 + 3.'}
+};
 const DEG = ['1','b2','2','b3','3','4','b5','5','b6','6','b7','7'];
 
 /* Tab notation, one token per event:
    3:5      string 3, fret 5, half a beat (an eighth note)
    3:5*1    the same for 1 beat          6:3+1:0  two notes together
-   3:7b     technique suffix: b bend up a tone, h hammer-on, p pull-off, s slide in, v vibrato, x dead
+   3:7b     technique suffix: b bend up a tone, h hammer-on, p pull-off, s slide in, v vibrato, t tremolo, x dead
    @Am      strum down   @Am^ strum up   @Am! short, muted chop
    r        rest         |  bar line */
 const parseTab = src => {
@@ -128,7 +163,7 @@ const parseTab = src => {
       Object.assign(e, {chord:v.label, dir:m[2][0] === "^" ? 'u' : 'd', chop:m[2].endsWith("!")});
       e.notes = v.frets.map((f, s) => ({s, f})).filter(n => n.f !== X);
     } else e.notes = body.split('+').map(p => {
-      const m = p.match(/^([1-6]):(\d+)([bhpsvx]?)$/);
+      const m = p.match(/^([1-6]):(\d+(?:\.5)?)([bhpsvxt]?)$/);
       if (!m) throw Error('Bad note ' + tok);
       return {s: 6 - m[1], f: +m[2], tech: m[3]};
     });
@@ -136,5 +171,5 @@ const parseTab = src => {
   }
   return {events: ev, beats: t};
 };
-globalThis.Music = {SHARP,FLAT,ROOTS,TUNE,QUALITIES,SCALES,DEG,OPEN,GRIPS,pc,mod,freq,noteName,usesFlats,spell,parseChord,voicings,voicing,midis,parseTab};
+globalThis.Music = {SHARP,FLAT,ROOTS,TUNE,QUALITIES,SCALES,MAQAM,IQA,spellScale,DEG,OPEN,GRIPS,pc,mod,freq,noteName,usesFlats,spell,parseChord,voicings,voicing,midis,parseTab};
 }
