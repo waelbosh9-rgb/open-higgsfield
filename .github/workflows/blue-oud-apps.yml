@@ -40,6 +40,8 @@ jobs:
           sleep 25
           xcrun simctl io "$id" screenshot iphone.png
           xcrun simctl spawn "$id" launchctl list | grep app.blueoud.school
+          swift read-screen.swift iphone.png | tee words.txt
+          grep -q "Blue Oud\|want to play\|Guitar" words.txt
       - uses: actions/upload-artifact@v4
         with: {name: iphone, path: guitar-app/store/ios/iphone.png}
   android:
@@ -71,10 +73,13 @@ jobs:
           adb install guitar-app/store/android/app/build/outputs/apk/debug/app-debug.apk
           adb logcat -c; adb shell am start -W -n app.blueoud.school/.MainActivity; sleep 25
           adb exec-out screencap -p > android.png
+          words() { adb shell uiautomator dump /sdcard/w.xml > /dev/null; adb shell cat /sdcard/w.xml | grep -o 'text="[^"]*"' | grep -v '""' | head -25; }
+          echo "== first page"; words | tee w1.txt
           adb shell pidof app.blueoud.school
           read w h < <(adb shell wm size | sed 's/.*: //; s/x/ /')
-          adb shell input tap $((w / 4)) $((h * 45 / 100)); sleep 4; adb exec-out screencap -p > android-2.png
-          adb shell input keyevent BACK; sleep 3; adb exec-out screencap -p > android-3.png
+          adb shell input tap $((w / 4)) $((h * 45 / 100)); sleep 4; adb exec-out screencap -p > android-2.png; echo "== after a tap"; words | tee w2.txt
+          adb shell input keyevent BACK; sleep 3; adb exec-out screencap -p > android-3.png; echo "== after going back"; words | tee w3.txt
+          grep -q "want to play\|Guitar" w1.txt; if cmp -s w1.txt w2.txt; then echo "the tap did nothing"; exit 1; fi; cmp w1.txt w3.txt
           adb shell dumpsys activity activities | grep -m1 -i 'topResumedActivity' | grep app.blueoud.school
           adb logcat -d | grep -i "chromium.*CONSOLE\|AndroidRuntime" | head -20 || true
       - uses: actions/upload-artifact@v4
