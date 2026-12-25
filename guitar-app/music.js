@@ -104,6 +104,7 @@ const SCALES = {
   altered:{n:'Altered',i:[0,1,3,4,6,8,10],use:'V7 chords that resolve down a fifth, when you want the most tension.'},
   lyddom:{n:'Lydian dominant',i:[0,2,4,6,7,9,10],use:'Dominant 7 chords that do not resolve, and tritone substitutes.'},
   bebop:{n:'Bebop dominant',i:[0,2,4,5,7,9,10,11],use:'Eight notes, so chord tones stay on the beat in running eighths.'},
+  hijaz:{n:'Phrygian dominant (Hijaz)',i:[0,1,4,5,7,8,10],use:'Flamenco and Arabic music. Its wide step gives the colour.'},
   halfwhole:{n:'Diminished (half-whole)',i:[0,1,3,4,6,7,9,10],use:'13b9 sounds on dominant chords.'},
   wholetone:{n:'Whole tone',i:[0,2,4,6,8,10],use:'Augmented and 7#5 chords.'}
 };

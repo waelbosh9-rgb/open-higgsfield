@@ -22,9 +22,9 @@ const init = () => {
   return ctx;
 };
 /* Recorded notes. Each bank is a script, so the app also works straight from a folder. */
-const sets = {}, ready = {};
-const load = v => ready[v] ||= new Promise(ok => {
-  const el = document.createElement('script'), fail = () => { delete ready[v]; ok(false); }; el.src = `sound-${v}.js`; el.onerror = fail;
+const sets = {}, ready = {}, FILES = {nylon:1, jazz:1, bass:1, ebass:1, piano:1};
+const load = v => ready[v] ||= !(v in FILES) ? Promise.resolve(false) : new Promise(ok => {
+  const el = document.createElement('script'), fail = () => ok(false); el.src = `sound-${v}.js`; el.onerror = fail;
   el.onload = async () => { try {
     const oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
     sets[v] = (await Promise.all(Object.entries(BANK[v]).map(async ([m, [cents, b64]]) => {
@@ -34,6 +34,7 @@ const load = v => ready[v] ||= new Promise(ok => {
     }))).sort((a, b) => a.m - b.m); delete BANK[v]; ok(true); } catch { fail(); } };
   document.head.append(el);
 });
+const tried = {};   // banks that finished loading, well or not
 const nearest = (v, midi) => sets[v]?.reduce((a, b) => Math.abs(b.m - midi) < Math.abs(a.m - midi) ? b : a);
 const setVoice = v => { voice = v; return Promise.all([load(v), load('bass')]); };
 const setLevel = x => { level = x; if (master) master.gain.setTargetAtTime(x, ctx.currentTime, .03); };
@@ -54,7 +55,7 @@ const pluckBuf = midi => {
   const out = {b, rate: f / (sr / (N + .5))}; cache.set(midi, out); return out;
 };
 const note = (midi, {at = 0, dur = 2, vol = .5, tech = '', from, tone = 'clean', bus, as = voice} = {}) => {
-  init(); if (!sets[as] && ready[as]) { if (!at) ready[as].then(() => note(midi, {dur, vol, tech, from, tone, bus, as})); return; }
+  init(); if (!sets[as] && !tried[as]) { load(as).then(() => { tried[as] = 1; }); if (!at) load(as).then(() => note(midi, {dur, vol, tech, from, tone, bus, as})); return; }
   const t = Math.max(at, ctx.currentTime + .002), g = ctx.createGain();
   if (tech === 'x') { noise(t, .035, 900, 'bandpass', vol * .5, bus); return; }
   const rec = nearest(as, midi), syn = rec ? null : pluckBuf(midi), rate = rec ? 2 ** ((midi - rec.m) / 12 - rec.cents / 1200) : syn.rate, src = ctx.createBufferSource(); src.buffer = rec ? rec.buf : syn.b;
@@ -93,7 +94,7 @@ const makeBus = () => {
 
 let current = null;
 /* events: [{t: beats, play(time, secondsPerBeat, bus), show()}], sorted. Tempo can change while it runs. */
-const start = ({events, beats, bpm, swing = false, loop = true, countIn = 0, onLoop, onEnd}) => {
+const start = ({events, beats, bpm, swing = false, loop = true, countIn = 0, need: also = ['bass'], onLoop, onEnd}) => {
   stop(); init();
   const warp = t => { if (!swing) return t; const w = Math.floor(t + 1e-6), f = t - w; return w + (f <= .5 ? f * 4/3 : 2/3 + (f - .5) * 2/3); };
   const list = events.map(e => ({...e, t: warp(e.t)})).sort((a, b) => a.t - b.t);
@@ -117,7 +118,7 @@ const start = ({events, beats, bpm, swing = false, loop = true, countIn = 0, onL
     }
   };
   const draw = () => { if (me.stopped) return; while (vis.length && vis[0][0] <= ctx.currentTime) vis.shift()[1](); requestAnimationFrame(draw); };
-  let timer; const need = [voice, 'bass'].filter(v => !sets[v] && ready[v]).map(v => ready[v]);
+  let timer; const need = [voice, ...also].filter(v => !sets[v] && !tried[v]).map(v => load(v).then(() => { tried[v] = 1; }));
   if (need.length) Promise.all(need).then(begin); else setTimeout(begin);
   me.stop = () => { me.stopped = true; clearInterval(timer); me.bus.end(); onEnd?.(); onEnd = null; };
   return current = me;
@@ -125,9 +126,9 @@ const start = ({events, beats, bpm, swing = false, loop = true, countIn = 0, onL
 const stop = () => { const c = current; current = null; c?.stop(); };
 
 /* Pitch from the microphone, by normalised autocorrelation. */
-const detect = (buf, sr) => {
+const detect = (buf, sr, low = 65) => {
   let e = 0; for (const x of buf) e += x*x; if (Math.sqrt(e / buf.length) < .006) return null;
-  const n = buf.length >> 1, lo = Math.floor(sr / 420), hi = Math.min(n - 1, Math.floor(sr / 65)), c = new Float32Array(hi + 2);
+  const n = buf.length >> 1, lo = Math.floor(sr / 420), hi = Math.min(n - 1, Math.floor(sr / low)), c = new Float32Array(hi + 2);
   let best = 0;
   for (let L = lo; L <= hi + 1; L++) { let a = 0, p = 0, q = 0; for (let i = 0; i < n; i++) { a += buf[i]*buf[i+L]; p += buf[i]**2; q += buf[i+L]**2; } c[L] = a / Math.sqrt(p*q + 1e-12); if (L <= hi && c[L] > best) best = c[L]; }
   if (best < .85) return null;
@@ -136,5 +137,5 @@ const detect = (buf, sr) => {
   }
   return null;
 };
-globalThis.Sound = {init, note, strum, drum, start, stop, detect, setVoice, setLevel, ready, get ctx() { return ctx; }, get playing() { return current; }};
+globalThis.Sound = {init, note, strum, drum, load, start, stop, detect, setVoice, setLevel, ready, get ctx() { return ctx; }, get playing() { return current; }};
 }

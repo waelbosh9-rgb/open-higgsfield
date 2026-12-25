@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fretwise guitar course</title>
-<meta name="claude:search" content="Guitar school in English, Arabic and French, from first notes to solo jazz. Each lesson is walked through one small step at a time with recorded soft guitar, playable tab, finger-by-finger chords, scales and quizzes. Has practice loops with a speed trainer, a notes room with staff and Do Re Mi, a practice diary, badges, backing tracks, a tuner and ear training. Night jazz club look with photographs, petrol blue, wine red and amber.">
+<meta name="claude:search" content="Music school for guitar, bass guitar and piano in English, Arabic and French, from first notes to solo jazz. Each lesson goes one small step at a time with recorded sound, playable tab, piano staff and keyboard. A library of 41 styles has backing tracks, shell voicings, licks and solos in any key, free classic songs, and a tool that turns typed chords into a band track. Practice loops with a speed trainer, tuner, ear training, badges. Night jazz club look.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400..800&family=Limelight&family=Noto+Music&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -13,7 +13,7 @@
 <header class="top">
   <a class="brand" href="#learn">Fretwise</a>
   <nav class="scroll" aria-label="Fretwise">
-    <a href="#learn" data-t="School">School</a><a href="#notes" data-t="Notes">Notes</a><a href="#chords" data-t="Chords">Chords</a><a href="#scales" data-t="Scales">Scales</a><a href="#loop" data-t="Practice loops">Practice loops</a><a href="#jam" data-t="Backing tracks">Backing tracks</a><a href="#tune" data-t="Tuner">Tuner</a><a href="#train" data-t="Ear and neck">Ear and neck</a>
+    <a href="#learn" data-t="School">School</a><a href="#lib" data-t="Style library">Style library</a><a href="#notes" data-t="Notes">Notes</a><a href="#chords" data-t="Chords">Chords</a><a href="#scales" data-t="Scales">Scales</a><a href="#loop" data-t="Practice loops">Practice loops</a><a href="#jam" data-t="Backing tracks">Backing tracks</a><a href="#tune" data-t="Tuner">Tuner</a><a href="#train" data-t="Ear and notes">Ear and notes</a>
   </nav>
   <select id="lang" aria-label="Language / اللغة / Langue"></select>
   <details class="set"><summary data-t="Settings">Settings</summary><div>
@@ -25,14 +25,18 @@
   </div></details>
 </header>
 <main id="view" tabindex="-1"></main>
-<footer dir="ltr" lang="en">Recorded guitar and bass notes: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> and <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, softened. The musicians pictured are invented.</footer>
+<footer dir="ltr" lang="en">Recorded guitar, bass and piano notes: <a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> and <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3 GM</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, softened. The musicians pictured are invented.</footer>
 <p id="say" class="sr" aria-live="polite"></p>
 <script src="music.js"></script>
 <script src="audio.js"></script>
+<script src="phrase.js"></script>
 <script src="jam.js"></script>
+<script src="library.js"></script>
 <script src="lessons.js"></script>
 <script src="guide.js"></script>
+<script src="courses.js"></script>
 <script src="school.js"></script>
+<script src="studio.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
