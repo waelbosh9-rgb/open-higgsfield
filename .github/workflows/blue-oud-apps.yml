@@ -70,7 +70,11 @@ jobs:
           adb logcat -c; adb shell am start -W -n app.blueoud.school/.MainActivity; sleep 25
           adb exec-out screencap -p > android.png
           adb shell pidof app.blueoud.school
+          read w h < <(adb shell wm size | sed 's/.*: //; s/x/ /')
+          adb shell input tap $((w / 4)) $((h * 45 / 100)); sleep 4; adb exec-out screencap -p > android-2.png
+          adb shell input keyevent BACK; sleep 3; adb exec-out screencap -p > android-3.png
+          adb shell dumpsys activity activities | grep -m1 -i 'topResumedActivity' | grep app.blueoud.school
           adb logcat -d | grep -i "chromium.*CONSOLE\|AndroidRuntime" | head -20 || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: android, path: android.png}
+        with: {name: android, path: 'android*.png'}

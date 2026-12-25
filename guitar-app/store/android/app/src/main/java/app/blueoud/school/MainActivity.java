@@ -76,6 +76,9 @@ public class MainActivity extends Activity {
                 return files.shouldInterceptRequest(r.getUrl());
             }
 
+            @Override
+            public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { listenForBack(); }
+
             // Only the app's own pages open here. Every other link opens in the browser or its own app.
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -176,8 +179,24 @@ public class MainActivity extends Activity {
         fileCallback = null;
     }
 
+    // From Android 13 the back gesture is asked for only while there is a page to go back to. Otherwise the phone closes the app itself.
+    private android.window.OnBackInvokedCallback back;
+
+    private void listenForBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (back == null && web.canGoBack()) {
+            back = () -> { web.goBack(); web.post(this::listenForBack); };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
+        } else if (back != null && !web.canGoBack()) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
+            back = null;
+        }
+    }
+
+    /** Android 12 and older. */
     @Override
     @SuppressWarnings("deprecation")
+    @android.annotation.SuppressLint("GestureBackNavigation")
     public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }

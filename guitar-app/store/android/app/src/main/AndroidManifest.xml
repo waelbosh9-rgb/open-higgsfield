@@ -13,6 +13,7 @@
         android:theme="@style/App"
         android:supportsRtl="true"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
