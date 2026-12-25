@@ -3,8 +3,8 @@ const M = Music, {T, both, sol} = School, $ = (q, e = document) => e.querySelect
 const view = $('#view'), KEY = 'fretwise-v1';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const say = t => { $('#say').textContent = t; };
-const S = {lang:'', names:'abc', name:'', why:-1, days:{}, done:{}, step:{}, whole:false, lefty:false, jam:{id:'blues', key:'A', bpm:0, mix:{drums:true, bass:true, chords:true}, scale:''}, chord:{root:'C', q:''}, sc:{root:'A', id:'minpent', deg:true}, met:{bpm:80, n:4, sub:1}, best:{ear:0, neck:0}, voice:'nylon', vol:80, tr:{on:false, up:5, every:2}, loop:{piece:'melody:0', chords:['Dm7','G7','Cmaj7','']}};
-const merge = o => { if (!o) return; for (const k in S) if (o[k] !== undefined) S[k] = typeof S[k] === 'object' ? {...S[k], ...o[k]} : o[k]; if (!Jam.JAMS[S.jam.id]) S.jam.id = 'blues'; if (!M.SCALES[S.sc.id]) S.sc.id = 'minpent'; if (!['nylon','jazz'].includes(S.voice)) S.voice = 'nylon'; };
+const S = {lang:'', names:'abc', name:'', why:-1, days:{}, done:{}, step:{}, whole:false, lefty:false, jam:{id:'blues', key:'A', bpm:0, mix:{drums:true, bass:true, chords:true}, scale:''}, chord:{root:'C', q:''}, sc:{root:'A', id:'minpent', deg:true}, met:{bpm:80, n:4, sub:1}, best:{ear:0, neck:0}, tone:'jazz', vol:80, tr:{on:false, up:5, every:2}, loop:{piece:'melody:0', chords:['Dm7','G7','Cmaj7','']}};
+const merge = o => { if (!o) return; for (const k in S) if (o[k] !== undefined) S[k] = typeof S[k] === 'object' ? {...S[k], ...o[k]} : o[k]; if (!Jam.JAMS[S.jam.id]) S.jam.id = 'blues'; if (!M.SCALES[S.sc.id]) S.sc.id = 'minpent'; if (!['nylon','jazz'].includes(S.tone)) S.tone = 'jazz'; };
 try { merge(JSON.parse(localStorage.getItem(KEY))); } catch {}
 let mine = null; // the viewer's private collection, when signed in
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -568,9 +568,9 @@ const start = async data => {
   $('#lang').onchange = async e => { S.lang = e.target.value; save(); await language(S.lang); route(true); };
   $('#names').onchange = e => { S.names = e.target.checked ? 'sol' : 'abc'; save(); route(true); };
   $('#who').onchange = e => { S.name = e.target.value.trim(); save(); if (!location.hash || location.hash === '#learn') route(true); };
-  Sound.setVoice(S.voice); Sound.setLevel(S.vol / 100); $('#voice').value = S.voice; $('#vol').value = S.vol;
+  Sound.setVoice(S.tone); Sound.setLevel(S.vol / 100); $('#voice').value = S.tone; $('#vol').value = S.vol;
   const taste = () => { if (!Sound.playing) { const t = Sound.init().currentTime + .05; [50,57,60,65].forEach((m, i) => Sound.note(m, {at: t + i * .16, dur: 1.8, vol: .5})); } };
-  $('#voice').onchange = async e => { S.voice = e.target.value; save(); Sound.init(); await Sound.setVoice(S.voice); taste(); }; $('#vol').oninput = e => { S.vol = +e.target.value; save(); Sound.setLevel(S.vol / 100); }; $('#vol').onchange = taste;
+  $('#voice').onchange = async e => { S.tone = e.target.value; save(); Sound.init(); await Sound.setVoice(S.tone); taste(); }; $('#vol').oninput = e => { S.vol = +e.target.value; save(); Sound.setLevel(S.vol / 100); }; $('#vol').onchange = taste;
   $('#lefty').onchange = e => { S.lefty = e.target.checked; save(); route(true); };
   addEventListener('hashchange', route); addEventListener('click', e => { if (!e.target.closest('.set')) $('.set').open = false; });
   sync();

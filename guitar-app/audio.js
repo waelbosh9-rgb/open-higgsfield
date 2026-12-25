@@ -1,6 +1,6 @@
 // Sound: recorded nylon and jazz guitars and a double bass (sound-*.js), a small brushed kit and a beat scheduler.
 {
-let ctx, master, wet, drive, noiseBuf, voice = 'nylon', level = .8;
+let ctx, master, wet, drive, noiseBuf, voice = 'jazz', level = .8;
 const cache = new Map();
 const init = () => {
   if (!ctx) {
