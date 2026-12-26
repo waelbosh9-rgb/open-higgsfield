@@ -17,6 +17,7 @@ from scipy.signal import butter, resample_poly, sosfilt, tf2sos
 SRC, OUT, SR = Path(sys.argv[1]), Path(__file__).parents[2] / "public/beats/audio", 44100
 PCS = {"c":0,"c#":1,"db":1,"d":2,"d#":3,"eb":3,"e":4,"f":5,"f#":6,"gb":6,"g":7,"g#":8,"ab":8,"a":9,"a#":10,"bb":10,"b":11}
 GAP, HEAD = 0.06, 0.25
+SRC2 = SRC.parent / "src2"
 
 def load(p, ch=2):
     raw = subprocess.run(["ffmpeg","-v","error","-i",str(p),"-ac",str(ch),"-ar",str(SR),"-f","f32le","-"],capture_output=True,check=True).stdout
@@ -89,6 +90,14 @@ def finish(name, takes, dur, fade, level, stereo, rel=.03):
 def notes(files, shift=0):
     for f, note, octv in files:
         g = PCS[note.lower()] + 12 * (int(octv) + 1) + shift; x = load(f); yield pitch(x, g), x
+def layered(name, banks, dur, fade, level, stereo, fx=lambda x, m: x):
+    """Several recorded strengths of the same notes: soft first. The player picks by how hard the note is hit."""
+    items = []
+    for l, (files, shift) in enumerate(banks):
+        for m, x in notes(files, shift):
+            x = shape(fx(x, m), dur, fade); x = x * (level * .32 / np.sqrt(np.mean(x[: int(.5*SR)] ** 2))); items.append(({"n": round(float(m), 3), "l": l}, x * min(1, .89 / peak(x))))
+    print(name, len(items), flush=True); return sprite(name, items, stereo)
+
 def tonal(name, files, dur, fade=.4, level=.5, shift=0, stereo=False, fx=lambda x, m: x, rel=.03):
     return finish(name, [(m, fx(x, m)) for m, x in notes(files, shift)], dur, fade, level, stereo, rel)
 
@@ -231,6 +240,80 @@ def kits():
         out.append(sprite(name, [({"k": k}, shape(norm(x if x.ndim > 1 else np.stack([x,x],1), LV[k]), 9, .05)) for k, v in kit.items() for x in v], True))
     return out
 
+# ---------- reggae chop: two real guitars, one each side, playing the same short stroke ----------
+def skanks():
+    def bank(r, rx_): return [(p, PCS[n.lower()] + 12*int(o)) for p, n, o in rx(r, rx_)]
+    gr = bank("k.black-and-green-guitars/Samples/green/stac", r"_([a-g]b?)(\d)_rr1"); bl = bank("k.black-and-green-guitars/Samples/black/stac", r"_([a-g]b?)(\d)_rr1"); pn = [(p, PCS[n.lower()] + 12*(int(o)+2)) for p, n, o in rx("splendid/Samples", r"M[Ff] (C|D|F|A)(\d)\.")]
+    near = lambda b, n: min(b, key=lambda t: abs(t[1] - n))
+    def get(b, n, dur, fade): p, m = near(b, n); x = load(p); return norm(shape(repitch(x, n - pitch(x, m)), dur, fade), 1).mean(1)
+    out = {"skank": [], "skankmute": [], "skankpiano": []}
+    for n in range(48, 85, 2):
+        L, R = get(bl, n, .42, .2), get(gr, n, .42, .2); R = np.concatenate([np.zeros(int(.007*SR)), R]); k = max(len(L), len(R)); L, R = np.pad(L, (0, k-len(L))), np.pad(R, (0, k-len(R)))
+        x = np.stack([L + .3*R, R + .3*L], 1); amp = drive(bell(filt(x, "highpass", 190), 1900, 3, .7), 1.6)
+        out["skank"].append((n, bell(shelf(amp, 4500, 4), 420, -2, 1)))
+        out["skankmute"].append((n, shape(filt(drive(bell(filt(x, "highpass", 170), 900, 3, .8), 2.2), "lowpass", 3600), .16, .09)))
+        q = get(pn, n, .24, .1); out["skankpiano"].append((n, add(.6*norm(amp, 1), .75*shelf(filt(np.stack([q, q], 1), "highpass", 200), 2500, 4))))
+    return [finish(k, v, .42, .15, .5, True) for k, v in out.items()]
+
+# ---------- more kits: three recorded strengths of every main drum ----------
+def drs(piece, close, layers=3, each=2, dur=.6, fade=.35, room_=.5, lo=.08):
+    """DRSKit: close mic plus stereo overheads and room. Takes are ranked by how hard they were played."""
+    D = SRC2 / "DrumGizmo.DRSKit/DrumGizmo/DRSKit/Samples" / piece; ids = sorted({f.name.split("-")[0] for f in D.glob("*-OHL.flac")}, key=int)
+    one = lambda i, mic: load(D / f"{i}-{piece}-{mic}.flac", 1)[:, 0]
+    rank = sorted(ids, key=lambda i: np.abs(one(i, close or "OHL")).max()); out = []
+    for l in range(layers):
+        at = lo + (1 - lo) * (l + .62) / layers; c = int(at * (len(rank) - 1)); pick = rank[max(0, c - each // 2):][:each]; tk = []
+        for i in pick:
+            sides = [one(i, "OH" + s) + room_ * one(i, "Amb" + s) for s in "LR"]; k = min(map(len, sides)); x = np.stack([y[:k] for y in sides], 1)
+            if close: c_ = one(i, close); x = add(x, (.9 * c_ / (np.abs(c_).max() + 1e-9) * peak(x) * 1.3)[:, None] * np.ones(2))
+            tk.append(shape(filt(x, "highpass", 28 if "Kdrum" in piece else 60), dur, fade))
+        out.append(tk)
+    return out
+def rusty(folder, stem, vls, mics, dur=.6, fade=.35):
+    B = SRC2 / "karoryfer.big-rusty-drums/Samples" / folder
+    return [[shape(add(*(load(next((B / m).glob(f"*_vl{v}_rr{r}.*"))) * g for m, g in mics.items() if (B / m).exists())), dur, fade) for r in (1, 2)] for v in vls]
+def franken(folder, stem, vls, dur=.45, fade=.25):
+    B = SRC2 / "karoryfer.frankensnare/Samples" / folder
+    return [[shape(add(load(next((B / "top").glob(f"{stem}_vl{v}_rr1.*"))), .8*load(next((B / "oh").glob(f"{stem}_vl{v}_rr1.*")))), dur, fade)] for v in vls]
+def kits2():
+    base = raw_kit(); one = lambda k: [base[k]]; each = lambda kit, k, f: kit.__setitem__(k, [[f(x) for x in l] for l in kit[k]])
+    glue = lambda x, k: drive(norm(x, 1), k)
+    def sk(x, top, g, *a): return add(norm(filt(x, "lowpass", top), 1), g * sine_kick(*a))
+    studio = {"kick": drs("Kdrum_with_contact", "Kdrum_front", dur=.5), "snare": drs("Snare", "Snare_top", each=3, lo=.25), "ghost": [sum(drs("Snare", "Snare_top", layers=4, each=2, dur=.3, fade=.18, lo=0)[:1], [])],
+              "rim": drs("Snare_rest", "Snare_top", layers=2, dur=.35), "hat": drs("Hihat_closed", "Hihat", each=3, dur=.25, fade=.14, lo=.1), "open": drs("Hihat_semi_open", "Hihat", layers=2, dur=.8, fade=.45), "ride": drs("Ride_tip", None, layers=2, dur=2, fade=1.3),
+              "crash": drs("Crash_left_shank", None, layers=1, dur=3, fade=2.2), "tomh": drs("Tom1", "Tom1", layers=2, dur=.7), "toml": drs("Tom3", "Tom3", layers=2, dur=.9, fade=.5), "shaker": one("shaker"), "perc": one("perc")}
+    for k in ("hat", "open", "ride", "crash"): each(studio, k, lambda x: filt(x, "highpass", 300))
+    C = lambda: {k: [[x.copy() for x in l] for l in v] for k, v in studio.items()}
+    seventies = {"kick": rusty("kick_24/kick", "k", (6,10,13), {"kick":1,"oh":.6,"sn":.3}), "snare": rusty("snare_14/center", "sn_c", (5,8,10), {"top":1,"oh":.8}) , "ghost": [sum(rusty("snare_14/center", "sn_c", (1,2), {"top":1,"oh":.8}, .3, .2), [])], "rim": studio["rim"],
+              "hat": rusty("hihat_14/tc", "ht_tc", (3,5,7), {"cl":.6,"oh":1}, .24, .13), "open": rusty("hihat_14/open", "ht_open", (3,5), {"cl":.6,"oh":1}, .8, .45), "ride": rusty("ride_22/rd", "rd", (3,6), {"cl":.5,"oh":1}, 2, 1.3), "crash": rusty("crash_17/cr", "cr", (3,), {"cl":.5,"oh":1}, 3, 2.2),
+              "tomh": rusty("tom_14/center", "t14_c", (3,5), {"cl":1,"oh":.6}), "toml": rusty("tom_18/center", "t18_c", (4,6), {"cl":1,"oh":.6}, .9, .5), "shaker": one("shaker"), "perc": one("perc")}
+    brush = {**seventies, "kick": rusty("kick_24/kick", "k", (3,5,8), {"kick":1,"oh":.6}), "snare": rusty("snare_14/brush", "sn_b", (3,5,8), {"top":.7,"oh":1}), "ghost": [sum(rusty("snare_14/brush", "sn_b", (1,2), {"top":.7,"oh":1}, .3, .2), [])],
+              "hat": rusty("hihat_14/tc_brush", "ht_tc_b", (2,3,5), {"cl":.7,"oh":1}, .22, .12), "open": rusty("hihat_14/open_brush", "ht_open_b", (2,4), {"cl":.7,"oh":1}, .7, .4), "ride": rusty("ride_22/brush", "rd_b", (2,4), {"cl":.6,"oh":1}, 1.8, 1.2), "crash": rusty("crash_17/brush", "cr_b", (3,), {"cl":.6,"oh":1}, 3, 2.2), "tomh": rusty("tom_14/brush", "t14_b", (3,5), {"cl":1,"oh":.6}), "toml": rusty("tom_18/brush", "t18_b", (3,5), {"cl":1,"oh":.6}, .9, .5)}
+    # early nineties sampler: records chopped short, tuned down, pushed hard
+    rimshots = franken("14a_rimshot", "sr", (1,2,3)); sampler = C()
+    each(sampler, "kick", lambda x: shape(glue(sk(repitch(x, -1), 4200, .95, .34, 135, 55, .022, .13), 2.1), .3, .1))
+    sampler["snare"] = [[shape(glue(bell(filt(add(norm(repitch(x, -1.5), 1), .9*norm(repitch(r[0], -1), 1)), "lowpass", 11500), 200, 3.5, 1.1), 2.2), .3, .12) for x in l] for l, r in zip(studio["snare"], rimshots)]
+    each(sampler, "ghost", lambda x: repitch(x, -1.5)); each(sampler, "hat", lambda x: shape(glue(repitch(x, -1), 1.5), .15, .08)); each(sampler, "open", lambda x: glue(repitch(x, -1), 1.5))
+    # a funk break: the whole old kit through one hot preamp
+    brk = {k: [[glue(shelf(repitch(x, 1), 5000, 3), 1.6 if k in ("ride","crash","open") else 2.3) for x in l] for l in v] for k, v in seventies.items()}
+    tight = C(); tight["snare"] = [[glue(bell(x, 230, 3), 1.6) for x in l] for l in franken("13b_rimshot", "sn", (2,4,6))]; each(tight, "kick", lambda x: glue(sk(x, 7000, .8, .3, 150, 58, .018, .11), 1.8))
+    each(tight, "hat", lambda x: shape(x, .13, .07))
+    # roots: blankets in the kick, small high snare, loud side stick
+    rock = C(); each(rock, "kick", lambda x: shape(glue(sk(x, 3200, .9, .28, 100, 60, .02, .1), 1.4), .26, .1)); rock["snare"] = [[glue(bell(repitch(x, 1), 480, 3), 1.5) for x in l] for l in franken("10_basic", "sn", (2,4,6))]
+    each(rock, "rim", lambda x: bell(repitch(x, 1), 1800, 4, 1)); each(rock, "hat", lambda x: shelf(x, 6000, 3)); each(rock, "tomh", lambda x: repitch(x, 4)); each(rock, "toml", lambda x: repitch(x, 3))
+    # 808: every sound calculated, nothing sampled
+    rng = np.random.default_rng(8); T = lambda d: np.arange(int(d*SR)) / SR; st = lambda y: np.stack([y, y], 1)
+    def boom(d): t = T(1.1); return st(drive((np.sin(2*np.pi*np.cumsum(49 + 60*np.exp(-t/.012))/SR) * np.exp(-t/d))[:, None], 1.3)[:, 0])
+    def snap(): t = T(.4); n = filt(rng.standard_normal((len(t), 2)), "highpass", 1800); return add(st((.7*np.sin(2*np.pi*182*t) + .4*np.sin(2*np.pi*331*t)) * np.exp(-t/.06)), n*np.exp(-t/.085)[:, None]*.35)
+    def metal(d, L): t = T(L); y = sum(np.sin(2*np.pi*f*h*t)/h for f in (205.3,304.4,369.6,522.7,540,800) for h in range(1, 60, 2) if f*h < 18000); return st(filt(y[:, None], "highpass", 6800, 4)[:, 0]*np.exp(-t/d))
+    def tone_(f, d, L=.4): t = T(L); return st(np.sin(2*np.pi*np.cumsum(f*(1+.35*np.exp(-t/.02)))/SR)*np.exp(-t/d))
+    def clap8(): t = T(.45); e = np.exp(-t/.07)*.7; e = np.maximum(e, sum(np.where(t >= d, np.exp(-(t-d)/.004), 0) for d in (0,.01,.02))); return bell(filt(rng.standard_normal((len(t), 2)), "highpass", 800), 1100, 6, 1.2)*e[:, None]
+    e8 = {"kick": [[boom(.32)]], "snare": [[add(snap(), .6*norm(clap8()))]], "ghost": [[snap()]], "rim": [[tone_(1700, .008, .08) + tone_(455, .012, .08)]], "hat": [[metal(.03, .16)]], "open": [[metal(.2, .7)]], "ride": [[metal(.35, 1.2)]], "crash": [[filt(metal(.8, 2.5), "highpass", 4000)]], "shaker": one("shaker"), "perc": [[add(tone_(540, .16), tone_(800, .16))], [tone_(310, .09)]], "tomh": [[tone_(165, .2, .6)]], "toml": [[tone_(98, .28, .8)]]}
+    lv = {**LV, "hat": .85, "open": .8}; out = []
+    for name, kit in (("kit-studio",studio),("kit-seventies",seventies),("kit-brush",brush),("kit-sampler",sampler),("kit-break",brk),("kit-tight",tight),("kit-rockers",rock),("kit-808",e8)):
+        items = [({"k": k, **({"l": l} if len(ls) > 1 else {})}, shape(norm(x if x.ndim > 1 else st(x), lv[k]), 9, .05)) for k, ls in kit.items() for l, xs in enumerate(ls) for x in xs]; print(name, len(items), flush=True); out.append(sprite(name, items, True))
+    return out
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     G = lambda n: rx("midi-js-soundfonts/FluidR3_GM/" + n + "-mp3", r"/(C|Eb|Gb|A)(\d)\.mp3$")
@@ -251,6 +334,19 @@ if __name__ == "__main__":
       "trumpet": lambda: tonal("trumpet", rx("vsco2/Brass/Trumpet/susvib", r"_([A-G]#?)(\d)_v[23]_"), 2.6, .3, shift=12, stereo=True, fx=clear(150), rel=.12),
       "flute": lambda: tonal("flute", rx("vsco2/Woodwinds/Flute/susvib", r"_([A-G]#?)(\d)_v1_1"), 2.6, .3, shift=12, stereo=True, fx=clear(230), rel=.15),
       "horns": horns, "organ": organ, "strings": strings, "kits": kits}
+    S2 = "../src2/"; pc = lambda x, m: narrow(shelf(bell(filt(x, "highpass", 38), 300, -2, .8), 2500, 3), .6); pno = r"(C|D#|F#|A)(\d)"
+    jobs.update({
+      "piano": lambda: layered("piano", [(rng(rx("splendid/Samples", r"M[Ff] (C|D|F|A)(\d)\."), 33, 92, 12), 12), (rng(rx("splendid/Samples", r"FF (C|D|F|A)(\d)\."), 33, 92, 12), 12)], 3.8, 1.2, .5, True, fx=lambda x, m: narrow(shelf(bell(filt(x, "highpass", 35), 300, -2, .8), 2500, 4), .55)),
+      "uprightpiano": lambda: layered("uprightpiano", [(rng(rx(S2+"upright-piano-KW/samples", pno+"vL"), 33, 92), 0), (rng(rx(S2+"upright-piano-KW/samples", pno+"vH"), 33, 92), 0)], 3.4, 1.1, .5, True, fx=pc),
+      "oldpiano": lambda: tonal("oldpiano", [f for f in rng(rx(S2+"old-piano-FB/samples", r"/(C|C#|D#|E|G|A#)(\d)\.flac"), 33, 88)], 2.8, .9, stereo=True, fx=lambda x, m: pc(filt(x, "lowpass", 11000), m)),
+      "cp80": lambda: layered("cp80", [(rng(rx(S2+"GregSullivan.E-Pianos/CP80", r"-([A-G]#?)(\d)-MP"), 33, 92), 0), (rng(rx(S2+"GregSullivan.E-Pianos/CP80", r"-([A-G]#?)(\d)-F\."), 33, 92), 0)], 3.4, 1.1, .5, True, fx=clear(45)),
+      "wurli": lambda: tonal("wurli", rng(rx(S2+"GregSullivan.E-Pianos", r"EP200/Samples/([a-g]b?)(\d)f\."), 33, 92), 3.0, 1, stereo=True, fx=lambda x, m: drive(filt(x, "highpass", 60), 1.3)),
+      "sneakybass": lambda: tonal("sneakybass", rng(rx(S2+"karoryfer.sneakybass/Samples/finger", r"_(a|c|eb|gb)(\d)_"), 24, 58, -12), 2.6, .8, .6, shift=-12, fx=bass_fx(6000, 2)),
+      "ergobass": lambda: tonal("ergobass", rng(rx(S2+"karoryfer.ergo/ergo/pizz", r"/([A-G]b?)(\d)_1_f"), 24, 58), 3, .8, .6, fx=bass_fx(5500, 2)),
+      "roundbass": lambda: tonal("roundbass", rng(rx(S2+"karoryfer.fashionbass/notes", r"/([a-g]b?)(\d)_f"), 24, 58), 3.4, .8, .6, fx=bass_fx(3200, 2)),
+      "brightbass": lambda: tonal("brightbass", rng(rx(S2+"karoryfer.swagbass/notes", r"/([a-g]b?)(\d)_f"), 24, 58, -12), 3.4, .8, .6, shift=-12, fx=bass_fx(7500, 0)),
+      "fmbass": lambda: tonal("fmbass", rng(rx(S2+"lately-bass/samples", r"/([A-G]#?)(\d)\."), 23, 60, -12), 2.4, .5, .6, shift=-12, fx=bass_fx(6500, 0)),
+      "skanks": skanks, "kits2": kits2})
     pick = sys.argv[2:] or list(jobs); old = OUT / "pack.json"; pack = json.loads(old.read_text()) if sys.argv[2:] else {}
     with ThreadPoolExecutor(4) as ex:
         for r in ex.map(lambda j: jobs[j](), pick):

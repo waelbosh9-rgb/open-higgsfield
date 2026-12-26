@@ -17,6 +17,7 @@ function validSong(s) {
     if (!s || !M.STYLES[s.style] || !M.FORMS[s.form] || !M.MODES[s.mode] || !(s.key >= 0 && s.key < 12) || !(s.bpm >= 50 && s.bpm <= 190) || !s.chords.length || s.chords.length > 8) return false;
     if (s.chords.some((c) => !M.QUALITIES[c.q] || !(c.r >= 0 && c.r < 12)) || M.TRACKS.some((t) => !M.INSTRUMENTS[t][s.tracks[t].inst] || !(s.tracks[t].vol >= 0)) || Object.keys(M.LANES).some((l) => s.drums[l].length !== 32)) return false;
     const base = M.newSong({ seed: 1, style: s.style }); for (const k in base.fx) if (!(s.fx[k] >= 0 && s.fx[k] <= 100)) return false;
+    if (s.groove != null && !M.GROOVES[s.groove] || Object.values(s.parts ?? {}).some((k) => !M.INSTRUMENTS.drums[k])) return false;
     M.renderBar(s, 0); return true;
   } catch { return false; }
 }
@@ -27,8 +28,9 @@ async function commit(next, { history = true, hush = false } = {}) {
   draw(); persist();
   if (hush && eng.playing) for (const v of eng.live) v.kill(eng.ctx.currentTime, 0.04);
   const ready = (i) => i === "sub" || i === "eight" || eng.bank[i];
-  if (M.TRACKS.every((t) => ready(next.tracks[t].inst) || !next.tracks[t].on)) { eng.setSong(next); return; }
-  const cover = structuredClone(next); for (const t of M.TRACKS) if (!ready(cover.tracks[t].inst) && old && ready(old.tracks[t].inst)) cover.tracks[t].inst = old.tracks[t].inst;
+  if (M.needs(next).every(ready)) { eng.setSong(next); return; }
+  const cover = structuredClone(next); for (const t of M.TRACKS) if (!ready(cover.tracks[t].inst) && old && ready(old.tracks[t].inst)) { cover.tracks[t].inst = old.tracks[t].inst; }
+  for (const p in cover.parts) if (!ready(cover.parts[p])) cover.parts[p] = cover.tracks.drums.inst;
   eng.setSong(cover);
   try { await eng.loadSong(next); } catch { say("An instrument did not load. Check your connection and pick it again."); }
   if (song === next) eng.setSong(next);
@@ -45,12 +47,17 @@ function build() {
   $("key").innerHTML = M.KEYS.map((k, i) => `<option value="${i}">${k.replace("b", "♭")}</option>`).join("");
   $("mode").innerHTML = Object.entries(M.MODES).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
   $("form").innerHTML = Object.entries(M.FORMS).map(([k, f]) => `<option value="${k}">${f.name}</option>`).join("");
-  $("mixer").innerHTML = M.TRACKS.map((t) => { const n = M.TRACK_NAMES[t]; return `<div data-t="${t}"><h3>${n}</h3><select id="inst-${t}" data-a="inst" aria-label="${n} instrument">${Object.entries(M.INSTRUMENTS[t]).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><input id="vol-${t}" data-a="vol" type="range" min="0" max="100" aria-label="${n} volume"><div class="row"><button data-a="on">Mute</button><button data-a="solo">Solo</button>${t === "pad" ? "" : `<button data-a="roll">New part</button><button data-a="lock">Keep</button>`}${t === "lead" ? `<select id="dens" aria-label="How much the soloist plays"><option value="0">Plays a little</option><option value="1">Plays some</option><option value="2">Plays a lot</option></select>` : ""}</div></div>`; }).join("");
+  const opts = (t) => { const all = Object.entries(M.INSTRUMENTS[t]), o = (l) => l.map(([k, v]) => `<option value="${k}">${v}</option>`).join(""); let i = 0; return M.SHELVES[t] ? Object.entries(M.SHELVES[t]).map(([n, c]) => `<optgroup label="${n}">${o(all.slice(i, (i += c)))}</optgroup>`).join("") : o(all); };
+  $("players").innerHTML = M.TRACKS.map((t) => `<div data-t="${t}"><button data-a="on"><b>${M.TRACK_NAMES[t]}</b><span></span></button><select data-a="inst" aria-label="${M.TRACK_NAMES[t]} sound">${opts(t)}</select></div>`).join("");
+  $("beat").innerHTML = `<option value="">My step pattern</option>` + [...new Set(M.GROOVES.map((g) => g.g))].map((g) => `<optgroup label="${g}, real drummers">${M.GROOVES.map((x, i) => (x.g === g ? `<option value="${i}">${M.grooveName(i)}</option>` : "")).join("")}</optgroup>`).join("");
+  const named = (o) => Object.entries(o).map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); $("line").innerHTML = named(M.LINE_NAMES); $("comp").innerHTML = named(M.COMP_NAMES);
+  $("parts2").innerHTML = Object.entries(M.PARTS).map(([p, x]) => `<label>${x.n}<select data-p="${p}"><option value="">Same as the kit</option>${opts("drums")}</select></label>`).join("");
+  $("mixer").innerHTML = M.TRACKS.map((t) => { const n = M.TRACK_NAMES[t]; return `<div data-t="${t}"><h3>${n}</h3><select id="inst-${t}" data-a="inst" aria-label="${n} instrument">${opts(t)}</select><input id="vol-${t}" data-a="vol" type="range" min="0" max="100" aria-label="${n} volume"><div class="row"><button data-a="on">Mute</button><button data-a="solo">Solo</button>${t === "pad" ? "" : `<button data-a="roll">New part</button><button data-a="lock">Keep</button>`}${t === "lead" ? `<select id="dens" aria-label="How much the soloist plays"><option value="0">Plays a little</option><option value="1">Plays some</option><option value="2">Plays a lot</option></select>` : ""}</div></div>`; }).join("");
   const sl = (host, defs, get) => { $(host).innerHTML = defs.map(([k, n, a, b]) => `<label for="s-${k}">${n}<output id="o-${k}"></output><input id="s-${k}" data-k="${k}" type="range" min="${a}" max="${b}"></label>`).join(""); };
   sl("feel", [["swing", "Swing", 50, 70], ["loose", "Looseness", 0, 100]]);
   sl("fx", [["tone", "Brightness", 0, 100], ["warmth", "Tape warmth", 0, 100], ["wobble", "Tape wobble", 0, 100], ["vinyl", "Vinyl crackle", 0, 100], ["space", "Room", 0, 100], ["echo", "Dub echo", 0, 100], ["duck", "Kick pump", 0, 100]]);
-  $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<span>${n}</span>` + Array.from({ length: 16 }, (_, i) => `<button data-l="${k}" data-i="${i}" class="${i % 4 ? "" : "q"}"></button>`).join("")).join("");
-  cells = [...$("grid").querySelectorAll("button")];
+  $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<button class="lane" data-lane="${k}" aria-pressed="true">${n}</button>` + Array.from({ length: 16 }, (_, i) => `<button data-l="${k}" data-i="${i}" class="${i % 4 ? "" : "q"}"></button>`).join("")).join("");
+  cells = [...$("grid").querySelectorAll("button:not(.lane)")];
 }
 let cells = [];
 function draw() {
@@ -62,6 +69,9 @@ function draw() {
   if (document.activeElement !== $("bpm")) $("bpm").value = song.bpm;
   press("lockkey", song.lock.key); press("lockbpm", song.lock.bpm); press("evolve", song.evolve); press("drops", song.drops);
   for (const d of $("mixer").children) { const t = d.dataset.t, tr = song.tracks[t]; $("inst-" + t).value = tr.inst; $("vol-" + t).value = tr.vol; for (const b of d.querySelectorAll("button")) { const a = b.dataset.a; if (a === "on") { b.setAttribute("aria-pressed", !tr.on); b.textContent = tr.on ? "Mute" : "Muted"; } if (a === "solo") b.setAttribute("aria-pressed", tr.solo); if (a === "lock") b.setAttribute("aria-pressed", !!song.lock[t]); } d.querySelector("h3").className = tr.on ? "" : "off"; }
+  for (const d of $("players").children) { const tr = song.tracks[d.dataset.t], b = d.firstChild; b.setAttribute("aria-pressed", tr.on); b.lastChild.textContent = tr.on ? "Playing" : "Stopped"; d.lastChild.value = tr.inst; }
+  $("beat").value = song.groove ?? ""; $("line").value = song.line; $("comp").value = song.comp; for (const x of $("parts2").querySelectorAll("select")) x.value = song.parts?.[x.dataset.p] ?? "";
+  for (const b of $("grid").querySelectorAll(".lane")) b.setAttribute("aria-pressed", !song.mute?.[b.dataset.lane]);
   $("dens").value = song.dens;
   for (const i of document.querySelectorAll("[data-k]")) { const v = song.fx[i.dataset.k] ?? song[i.dataset.k]; i.value = v; $("o-" + i.dataset.k).value = v + "%"; }
   drawGrid();
@@ -168,7 +178,8 @@ async function exportAs(kind) {
     else {
       const files = [[name + "/mix.wav", toWav(mix)]];
       for (const t of M.TRACKS) if (s.tracks[t].on) files.push([`${name}/${t}.wav`, toWav(await eng.render(s, n, { only: t, onProgress: pct("Rendering " + M.TRACK_NAMES[t].toLowerCase()) }))]);
-      files.push([name + "/beat.mid", M.toMidi(s, n)], [name + "/lyrics.txt", new TextEncoder().encode(ui.lyrics)], [name + "/notes.txt", new TextEncoder().encode(`${title(s)}\nChords: ${s.chords.map((c) => M.chordName(s, c)).join(" | ")}\nBeat code: ${encode(s)}\n\nInstruments: jRhodes3d by Jeff Learman (CC BY 4.0), nylon guitar from FluidR3 GM by Frank Wen (CC BY 3.0). Everything else is CC0 or public domain: Virtuosity Drums, VCSL, VSCO 2, Karoryfer, Splendid Grand Piano.\n`)]);
+      if (eng.loop) files.push([`${name}/own-loop.wav`, toWav(await eng.render(s, n, { only: "loop", onProgress: pct("Rendering your loop") }))]);
+      files.push([name + "/beat.mid", M.toMidi(s, n)], [name + "/lyrics.txt", new TextEncoder().encode(ui.lyrics)], [name + "/notes.txt", new TextEncoder().encode(`${title(s)}\nChords: ${s.chords.map((c) => M.chordName(s, c)).join(" | ")}\nBeat code: ${encode(s)}\n\nCredits to keep with a release that uses them: jRhodes3d by Jeff Learman (CC BY 4.0); DrumGizmo DRSKit (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); nylon guitar from FluidR3 GM by Frank Wen (CC BY 3.0); drum performances from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Everything else is CC0 or public domain.\n`)]);
       blob = toZip(files); file = name + ".zip";
     }
     msg("Ready to save."); await saveFile(file, blob); msg(`Saved ${file}`);
@@ -216,6 +227,24 @@ function wire() {
   on("chords", "click", (e) => { const b = e.target.closest("button"); if (!b) return; const i = +b.dataset.i; if (!eng.playing) eng.audition(M.voicings(song)[i]).catch(() => {}); sel = sel === i ? -1 : i; editor(); draw(); });
   on("chordedit", "change", (e) => { const k = e.target.dataset.c; if (!k) return; edit((s) => { if (k === "r") s.chords[sel].r = (+e.target.value - s.key + 12) % 12; else s.chords[sel].q = e.target.value; }); if (!eng.playing) eng.audition(M.voicings(song)[sel]).catch(() => {}); });
   on("chordedit", "click", (e) => { const a = e.target.dataset.a; if (!a) return; edit((s) => { const c = s.chords[sel]; if (a === "tri") s.chords[sel] = { r: (c.r + 6) % 12, q: "13" }; if (a === "two") { const nx = s.chords[(sel + 1) % s.chords.length]; s.chords[sel] = { r: (nx.r + 7) % 12, q: "7b9" }; } if (a === "del") s.chords.splice(sel, 1); }); if (a === "del") sel = -1; editor(); draw(); });
+  // players, always in reach
+  on("players", "click", (e) => { const b = e.target.closest("button"); if (b) { const t = b.parentNode.dataset.t; edit((s) => { s.tracks[t].on = !s.tracks[t].on; }); say(`${M.TRACK_NAMES[t]} ${song.tracks[t].on ? "playing" : "stopped"}`); } });
+  on("players", "change", (e) => { const t = e.target.closest("[data-t]").dataset.t; edit((s) => { s.tracks[t].inst = e.target.value; s.tracks[t].on = true; }); });
+  const beat = (i) => { edit((s) => { M.useGroove(s, i); s.tracks.drums.on = true; }); if (i !== null) say(M.grooveName(i)); };
+  on("beat", "change", (e) => beat(e.target.value === "" ? null : +e.target.value));
+  const step = (d) => { const g = song.groove === null ? null : M.GROOVES[song.groove].g, l = M.GROOVES.map((x, i) => i).filter((i) => !g || M.GROOVES[i].g === g); beat(l[(l.indexOf(song.groove) + d + l.length) % l.length]); }; flip("beatprev", () => step(-1)); flip("beatnext", () => step(1));
+  on("line", "change", (e) => edit((s) => { s.line = e.target.value; })); on("comp", "change", (e) => edit((s) => { s.comp = e.target.value; }));
+  on("parts2", "change", (e) => edit((s) => { s.parts ??= {}; if (e.target.value) s.parts[e.target.dataset.p] = e.target.value; else delete s.parts[e.target.dataset.p]; }));
+  on("grid", "click", (e) => { const l = e.target.dataset.lane; if (l) edit((s) => { s.mute = { ...s.mute, [l]: !s.mute?.[l] }; }); });
+  // the artist's own loop
+  const showLoop = () => { const l = eng.loop; $("loopset").hidden = !l; $("loadloop").textContent = l ? "Load another" : "Load a loop or beat"; if (l) { $("loopname").textContent = l.name; $("loopbars").value = l.bars; $("loopvol").value = l.vol; } };
+  flip("loadloop", () => $("loopfile").click());
+  on("loopfile", "change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try {
+    const l = await eng.setLoop(f), d = l.buf.duration; eng.dropLoop();
+    if (d < 45) { const fit = [1, 2, 4, 8, 16].map((b) => [b, (b * 240) / d]).filter(([, t]) => t >= 58 && t <= 130).sort((a, b) => Math.abs(Math.log(a[1] / song.bpm)) - Math.abs(Math.log(b[1] / song.bpm)))[0]; if (fit) { l.bars = fit[0]; edit((s) => { s.bpm = Math.round(fit[1]); }); } else l.bars = 4; }
+    $("loopmsg").textContent = l.bars ? `Fitted as ${l.bars} ${l.bars === 1 ? "bar" : "bars"} at ${song.bpm} BPM. If it runs too fast or slow, change the bars.` : "Playing it straight through as a full track. Tap the tempo to line up the bar counter."; showLoop(); if (eng.playing) eng.jump(0); } catch { $("loopmsg").textContent = "That file could not be read as audio. Try MP3, WAV or M4A."; } });
+  on("loopbars", "change", (e) => { eng.loop.bars = +e.target.value; eng.dropLoop(); if (eng.playing) eng.jump(0); }); on("loopvol", "input", (e) => { eng.loop.vol = +e.target.value; eng.loopVoice?.set(eng.loop.vol); });
+  flip("loopoff", () => { eng.dropLoop(); eng.loop = null; showLoop(); $("loopmsg").textContent = "Removed."; }); flip("loopalone", () => edit((s) => { const any = M.TRACKS.some((t) => s.tracks[t].on); for (const t of M.TRACKS) s.tracks[t].on = !any; }));
   // band
   on("mixer", "click", (e) => { const a = e.target.dataset.a, t = e.target.closest("[data-t]")?.dataset.t; if (a === "on") edit((s) => { s.tracks[t].on = !s.tracks[t].on; }); if (a === "solo") edit((s) => { s.tracks[t].solo = !s.tracks[t].solo; }); if (a === "lock") edit((s) => { s.lock[t] = !s.lock[t]; }); if (a === "roll") commit(M.reroll(song, t)); });
   on("mixer", "change", (e) => { const t = e.target.closest("[data-t]").dataset.t; if (e.target.id === "dens") edit((s) => { s.dens = +e.target.value; }); else if (e.target.dataset.a === "inst") edit((s) => { s.tracks[t].inst = e.target.value; s.tracks[t].on = true; }); else edit(() => {}); });
@@ -223,14 +252,14 @@ function wire() {
   for (const h of ["fx", "feel"]) { on(h, "input", (e) => edit((s) => { const k = e.target.dataset.k; (h === "fx" ? s.fx : s)[k] = +e.target.value; }, { history: false })); on(h, "change", () => edit(() => {})); }
   flip("evolve", () => edit((s) => { s.evolve = !s.evolve; })); flip("drops", () => edit((s) => { s.drops = !s.drops; }));
   // grid
-  let paint = null; const setCell = (c, v) => { if (+c.dataset.v === v) return; const s = structuredClone(song); s.drums[c.dataset.l][half * 16 + +c.dataset.i] = [0, 0.4, 0.95][v]; commit(s, { history: false }); if (v && !eng.playing) eng.hit(c.dataset.l, [0, 0.4, 0.95][v]).catch(() => {}); };
+  let paint = null; const setCell = (c, v) => { if (+c.dataset.v === v) return; const s = structuredClone(song); s.groove = null; s.drums[c.dataset.l][half * 16 + +c.dataset.i] = [0, 0.4, 0.95][v]; commit(s, { history: false }); if (v && !eng.playing) eng.hit(c.dataset.l, [0, 0.4, 0.95][v]).catch(() => {}); };
   const cyc = (c) => [2, 0, 1][+c.dataset.v];
-  on("grid", "pointerdown", (e) => { const c = e.target.closest("button"); if (!c) return; if (c.hasPointerCapture?.(e.pointerId)) c.releasePointerCapture(e.pointerId); paint = { v: cyc(c), touch: e.pointerType === "touch", c }; if (!paint.touch) setCell(c, paint.v); });
-  on("grid", "pointerover", (e) => { const c = e.target.closest("button"); if (paint && !paint.touch && c) setCell(c, paint.v); });
+  on("grid", "pointerdown", (e) => { const c = e.target.closest("button:not(.lane)"); if (!c) return; if (c.hasPointerCapture?.(e.pointerId)) c.releasePointerCapture(e.pointerId); paint = { v: cyc(c), touch: e.pointerType === "touch", c }; if (!paint.touch) setCell(c, paint.v); });
+  on("grid", "pointerover", (e) => { const c = e.target.closest("button:not(.lane)"); if (paint && !paint.touch && c) setCell(c, paint.v); });
   addEventListener("pointerup", () => { if (paint) { if (paint.touch) setCell(paint.c, paint.v); paint = null; edit(() => {}); } }); addEventListener("pointercancel", () => { paint = null; });
-  on("grid", "keydown", (e) => { const c = e.target.closest("button"); if (!c) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setCell(c, cyc(c)); edit(() => {}); } const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 16, ArrowUp: -16 }[e.key]; if (d) { e.preventDefault(); cells[cells.indexOf(c) + d]?.focus(); } });
+  on("grid", "keydown", (e) => { const c = e.target.closest("button:not(.lane)"); if (!c) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setCell(c, cyc(c)); edit(() => {}); } const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 16, ArrowUp: -16 }[e.key]; if (d) { e.preventDefault(); cells[cells.indexOf(c) + d]?.focus(); } });
   flip("barA", () => { half = 0; drawGrid(); }); flip("barB", () => { half = 1; drawGrid(); });
-  flip("copyAB", () => { edit((s) => { for (const l in s.drums) s.drums[l] = [...s.drums[l].slice(0, 16), ...s.drums[l].slice(0, 16)]; }); }); flip("clearbar", () => edit((s) => { for (const l in s.drums) s.drums[l].fill(0, half * 16, half * 16 + 16); }));
+  flip("copyAB", () => { edit((s) => { s.groove = null; for (const l in s.drums) s.drums[l] = [...s.drums[l].slice(0, 16), ...s.drums[l].slice(0, 16)]; }); }); flip("clearbar", () => edit((s) => { s.groove = null; for (const l in s.drums) s.drums[l].fill(0, half * 16, half * 16 + 16); }));
   // form
   on("form", "change", (e) => { edit((s) => { s.form = e.target.value; }); if (eng.playing) eng.jump(0); else eng.onState(); });
   on("parts", "click", (e) => { const b = e.target.closest("button"); if (!b) return; const bar = M.FORMS[song.form].parts.slice(0, +b.dataset.i).reduce((a, p) => a + p[1], 0); if (eng.playing) eng.jump(bar); else toggle().then(() => eng.playing && eng.jump(bar)); });
@@ -267,7 +296,7 @@ function editor() {
 function start(d) {
   const s = { ...store.get(), ...(d?.song ? d : {}) }; Object.assign(ui, s.ui); s.song = M.upgrade(s.song); ui.saved = ui.saved.map((b) => ({ ...b, song: M.upgrade(b.song) })); build(); wire();
   $("lyrics").value = ui.lyrics; $("perline").value = ui.perline; $("drill").value = ui.drill; $("vol").value = ui.vol; press("follow", ui.follow); press("colour", ui.colour); press("metro", ui.metro); press("countin", ui.countin); eng.metronome = ui.metro; eng.countIn = ui.countin;
-  commit(validSong(s.song) ? s.song : M.newSong({ style: "nystreet", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); eng.onState(); requestAnimationFrame(frame);
+  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); eng.onState(); requestAnimationFrame(frame);
 }
 window.studio = { eng, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));

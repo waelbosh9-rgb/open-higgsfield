@@ -165,4 +165,4 @@ settings.
 
 ## Sixteens beat studio
 
-`/beats` is a standalone New York rap, reggae and jazz hip hop beat generator and writing pad (static files in `public/beats`). Sound sources and licences: [CREDITS.md](public/beats/CREDITS.md).
+`/beats` is a standalone boom bap, New York rap, reggae, jazz reggae and jazz hip hop beat generator and writing pad (static files in `public/beats`). Sound sources and licences: [CREDITS.md](public/beats/CREDITS.md).

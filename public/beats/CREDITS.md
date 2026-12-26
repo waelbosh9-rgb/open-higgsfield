@@ -1,7 +1,7 @@
 # Sixteens: sources and licences
 
 The app in this folder has no build step: `index.html`, `style.css`, `app.js` (interface),
-`music.js` (composer), `engine.js` (audio). Serve the folder, or run the Next app and open `/beats`.
+`music.js` (composer), `engine.js` (audio), `grooves.js` (drummers' takes). Serve the folder, or run the Next app and open `/beats`.
 
 | Used for | Source | Licence |
 | --- | --- | --- |
@@ -13,6 +13,12 @@ The app in this folder has no build step: `index.html`, `style.css`, `app.js` (i
 | Upright bass | [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass), Karoryfer | CC0 1.0 |
 | Clean guitar | [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar), Karoryfer | CC0 1.0 |
 | Reggae guitar chop | [Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars), Karoryfer, recorded by Brian Wood | CC0 1.0 |
+| Drummers' beats and fills | [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove), Google Magenta (Gillick et al., 2019): four-bar passages selected, tidied and re-encoded | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Studio, 90s sampler, tight and rockers kits | [DRSKit](https://drumgizmo.org/wiki/doku.php?id=kits:drskit), DrumGizmo | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Seventies, brush and funk break kits; snares | [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums), [Frankensnare](https://github.com/sfzinstruments/karoryfer.frankensnare), Karoryfer | CC0 1.0 |
+| Late night double bass, electric upright, round and bright bass guitars | Sneakybass, Ergo, Fashionbass, Swagbass, [Karoryfer](https://github.com/sfzinstruments) | CC0 1.0 |
+| 90s keyboard bass, upright piano, old honky-tonk piano | [FreePats](https://freepats.zenvoid.org/): Lately Bass; Kawai upright by Gonzalo and Roberto; player piano by Piotr Barcz | CC0 1.0 |
+| Electric grand, Wurlitzer | [E-Pianos](https://github.com/sfzinstruments/GregSullivan.E-Pianos), Greg Sullivan | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Steinway piano | [Splendid Grand Piano](https://github.com/sfzinstruments/SplendidGrandPiano), Akai | Public domain |
 | Rhodes | [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d), Jeff Learman | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Nylon guitar | FluidR3 GM, Frank Wen, via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
@@ -21,8 +27,8 @@ The app in this folder has no build step: `index.html`, `style.css`, `app.js` (i
 | MP3 export | [lamejs 1.2.1](https://github.com/zhuker/lamejs) (LAME), unmodified in `lame.min.js` | LGPL |
 
 Changes: samples were cut, tuned, levelled, equalised and encoded to MP3. The horn section and string section
-are layers of several of the instruments above. Every drum kit except the jazz club kit is also tuned, saturated or layered
-with synthesised sound. The rotary organ, sub bass, 808, trap hats, echo, vinyl crackle and room are synthesised. Rebuild with `scripts/beats/`.
+are layers of several of the instruments above. Most drum kits are also tuned, saturated or layered
+with synthesised sound. The rotary organ, sub bass, 808 bass, 808 kit, trap hats, echo, vinyl crackle and room are synthesised. Rebuild with `scripts/beats/`.
 
 ## CMUdict
 

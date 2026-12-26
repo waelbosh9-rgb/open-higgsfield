@@ -1,9 +1,11 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { renderBar, STYLES, TRACKS } from "./music.js";
+import { kitFor, needs, renderBar, STYLES, TRACKS } from "./music.js";
 
-const LEVEL = { drums: 0.42, bass: 0.6, keys: 0.85, lead: 0.95, pad: 0.62 };
-const INST_GAIN = { sub: 0.6, eight: 0.58, skank: 2, flatbass: 0.72 };
+const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
+const INST_GAIN = { sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.65, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
+// How much each recording needs opening up on top (dB above 1.6 kHz) and underneath (dB below 110 Hz).
+const TOP = { rhodes: 13, cp80: 9, vibes: 4, organ: 5, wurli: 5, uprightpiano: 4, piano: 3, oldpiano: 2, upright: 5, sneakybass: 6, flatbass: 4, sax: 3, skank: 2, "kit-reggae": 4, "kit-dance": 5, "kit-dusty": 3, "kit-ny": 3, "kit-slow": 3, "kit-modern": 5, "kit-808": 6, "kit-lofi": 2 }, LOW = { brightbass: 5, ergobass: 5, roundbass: 5, fmbass: 3, "kit-studio": 5, "kit-rockers": 3, "kit-reggae": 2, "kit-jazz": 2 };
 const SEND = { drums: 0.09, bass: 0, keys: 0.4, lead: 0.6, pad: 0.6 };
 const ECHO = { keys: 0.3, lead: 0.55, pad: 0.12 }; // how much of each player reaches the dub echo
 const PAN = { drums: 0, bass: 0, keys: -0.14, lead: 0.16, pad: 0 };
@@ -38,11 +40,18 @@ export class Engine {
       } finally { delete this.loading[inst]; this.onLoad(); }
     })());
   }
-  needs(song) { return TRACKS.filter((t) => song.tracks[t].on).map((t) => song.tracks[t].inst); }
-  loadSong(song) { return Promise.all([...new Set(this.needs(song))].map((i) => this.load(i))); }
+  loadSong(song) { return Promise.all(needs(song).map((i) => this.load(i))); }
 
   setSong(song) { this.song = song; this.#cache.clear(); if (this.ctx) this.apply(); }
   apply() { applyMix(this.ctx, this.g, this.song, this.ctx.currentTime, 0.03); }
+  /* ---------- a loop or a whole beat the artist brings ---------- */
+  // bars 0 means a full track that plays straight through; otherwise it is fitted to that many bars.
+  async setLoop(file) { await this.wake(); this.loop = { buf: await this.ctx.decodeAudioData(await file.arrayBuffer()), bars: 0, vol: 80, name: file.name }; return this.loop; }
+  dropLoop() { this.loopVoice?.kill(this.ctx.currentTime, 0.02); this.loopVoice = null; }
+  #loopAt(bar, t) {
+    const l = this.loop; if (!l || (this.loopVoice && (!l.bars || bar % l.bars))) return;
+    this.dropLoop(); const v = (this.loopVoice = playLoop(this.ctx, this.g, l, bar, t, this.song.bpm)); if (v) { this.live.add(v); v.onend = () => this.live.delete(v); }
+  }
   #events(bar) {
     if (!this.#cache.has(bar)) { if (this.#cache.size > 12) this.#cache.clear(); this.#cache.set(bar, renderBar(this.song, bar)); }
     return this.#cache.get(bar);
@@ -60,11 +69,11 @@ export class Engine {
     this.run = (this.run ?? 0) + 1; if (!this.playing) return;
     this.playing = false; this.#timer?.stop(); this.#timer = null;
     const t = this.ctx.currentTime;
-    for (const v of this.live) v.kill(t, 0.05);
+    for (const v of this.live) v.kill(t, 0.05); this.loopVoice = null;
     this.live.clear(); this.voices = {}; this.marks = [];
     this.g.vinylOn.gain.setTargetAtTime(0, t, 0.1); this.onState();
   }
-  jump(bar) { this.bar = bar; this.step = 0; this.first = bar; }
+  jump(bar) { if (this.loopVoice) this.dropLoop(); this.bar = bar; this.step = 0; this.first = bar; }
   live = new Set();
   // A worker keeps ticking when the tab is in the background; page timers do not.
   #startTimer() {
@@ -82,7 +91,7 @@ export class Engine {
     if (this.next < now - 0.25) this.next = now + 0.03; // the machine slept: pick up on the spot
     while (this.next < now + ahead) {
       const sd = 15 / this.song.bpm;
-      if (this.step === 0 && this.bar >= 0) this.onBar?.(this.bar, this.next);
+      if (this.step === 0 && this.bar >= this.first) this.#loopAt(this.bar, this.next);
       if (this.step % 4 === 0) this.marks.push({ time: this.next, bar: this.bar, beat: this.step / 4, count: this.bar < this.first });
       if (this.step % 4 === 0 && (this.metronome || this.bar < this.first)) click(this.ctx, this.g.out, this.next, this.step === 0);
       if (this.bar >= this.first) for (const e of this.#events(this.bar)) if (e.s === this.step) this.note(e, this.next + Math.max(-0.02, e.o * sd + e.ms / 1000), sd);
@@ -102,7 +111,7 @@ export class Engine {
     await this.wake(); await this.load(this.song.tracks.keys.inst);
     notes.forEach((n, i) => this.note({ t: "keys", n, v: 0.75, d: 8 }, this.ctx.currentTime + 0.01 + i * 0.012, 0.15));
   }
-  async hit(lane, v) { await this.wake(); await this.load(this.song.tracks.drums.inst); this.note({ t: "drums", k: lane, v, rr: (Math.random() * 99) | 0 }, this.ctx.currentTime, 0.15); }
+  async hit(lane, v) { await this.wake(); await this.load(kitFor(this.song, lane)); this.note({ t: "drums", k: lane, v, rr: (Math.random() * 99) | 0 }, this.ctx.currentTime, 0.15); }
 
   /* ---------- export ---------- */
   async render(song, bars, { only = null, onProgress } = {}) {
@@ -110,7 +119,8 @@ export class Engine {
     const sd = 15 / song.bpm, secs = bars * 16 * sd + 2.5 + (song.fx.echo > 20 ? 2 : 0), ctx = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100), g = buildGraph(ctx, !!only);
     g.out.connect(ctx.destination); applyMix(ctx, g, song, 0, 0);
     g.vinylOn.gain.value = only ? 0 : 1; if (!only) g.vinylOn.gain.setTargetAtTime(0, bars * 16 * sd, 0.4);
-    const voices = {};
+    const voices = {}, L = this.loop;
+    if (L && (!only || only === "loop")) for (let b = 0; b < bars; b += L.bars || bars) playLoop(ctx, g, L, b, 0.01 + b * 16 * sd, song.bpm, bars * 16 * sd);
     for (let b = 0; b < bars; b++) {
       const evs = renderBar(song, b).sort((a, z) => a.s - z.s);
       for (const e of evs) if (!only || e.t === only || (e.t === "drums" && e.k === "kick")) playNote(ctx, g, this.bank, song, e, Math.max(0, 0.01 + (b * 16 + e.s + e.o) * sd + e.ms / 1000), sd, voices, only && e.t !== only);
@@ -151,7 +161,7 @@ export class Engine {
 function buildGraph(ctx, stem = false) {
   const G = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
   const F = (type, f, q = 0.7, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = gain; return n; };
-  const g = { track: {}, send: {}, duckers: [] }, out = G(stem ? 0.8 : 1), sum = G();
+  const g = { track: {}, top: {}, low: {}, send: {}, duckers: [] }, out = G(stem ? 0.8 : 0.86), sum = G();
   // Chords, soloist and layer share a tape stage. Drums and bass go around it, so the low end stays clean.
   const tapeIn = G(), tone = F("lowpass", 16000, 0.5), sat = ctx.createWaveShaper(), satIn = G(1), satOut = G(1), wow = ctx.createDelay(0.1);
   sat.curve = tanh(1); sat.oversample = "4x"; wow.delayTime.value = 0.004;
@@ -168,26 +178,27 @@ function buildGraph(ctx, stem = false) {
     const bus = G(), duck = G(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : G(), send = G(SEND[t]);
     if (pan.pan) pan.pan.value = PAN[t];
     const eq = { drums: F("highpass", 30), bass: F("lowpass", 6000, 0.5), keys: F("highpass", 130), lead: F("highpass", 170), pad: F("highpass", 220) }[t];
-    bus.connect(eq).connect(duck);
+    g.top[t] = F("highshelf", 1600, 0.6); g.low[t] = F("lowshelf", 110, 0.7); bus.connect(eq).connect(g.top[t]).connect(g.low[t]).connect(duck);
     if (t === "bass") { // steady level, a little weight at 80 Hz, a dip where it would cloud the chords
       const c = ctx.createDynamicsCompressor(), low = F("lowshelf", 95, 0.7, 2), mud = F("peaking", 260, 0.9, -2.5); set(c, -20, 10, 3.5, 0.018, 0.14); duck.connect(c).connect(low).connect(mud).connect(pan);
     } else duck.connect(pan);
-    if (t === "drums") { const p = ctx.createDynamicsCompressor(); set(p, -12, 10, 2, 0.022, 0.12); pan.connect(p).connect(sum); } else { pan.connect(t === "bass" ? sum : tapeIn); g.duckers.push(duck); }
+    if (t === "drums") { const p = ctx.createDynamicsCompressor(); set(p, -12, 10, 2, 0.022, 0.12); pan.connect(F("peaking", 380, 0.9, -2.5)).connect(F("highshelf", 5200, 0.7, 2.5)).connect(p).connect(sum); } else { pan.connect(t === "bass" ? sum : tapeIn); g.duckers.push(duck); }
     pan.connect(send).connect(verbIn); if (ECHO[t]) { const e = G(ECHO[t]); pan.connect(e).connect(echoIn); }
     g.track[t] = bus;
   }
+  const loopIn = G(0.62); loopIn.connect(sum);
   // crackle
   const vin = ctx.createBufferSource(), vinyl = G(0), vinylOn = G(0); vin.buffer = crackle(ctx); vin.loop = true; vin.connect(F("highpass", 90)).connect(vinyl).connect(vinylOn).connect(sum); vin.start();
   // master: gentle glue, a touch of air, then a limiter that only catches stray peaks
-  const hp = F("highpass", 26), air = F("highshelf", 8500, 0.7, 2.5);
+  const hp = F("highpass", 26), air = F("highshelf", 8500, 0.7, 1.5);
   if (stem) sum.connect(hp).connect(out);
   else { const glue = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor(), trim = G(0.68), clip = ctx.createWaveShaper(); set(glue, -12, 12, 1.6, 0.03, 0.2); set(lim, -2.5, 0, 20, 0.002, 0.08); clip.curve = soft(); sum.connect(hp).connect(air).connect(glue).connect(trim).connect(lim).connect(clip).connect(out); }
-  return Object.assign(g, { out, tone, satIn, satOut, d1, d2, verbOut, vinyl, vinylOn, eL, eR, echoOut, throwIn });
+  return Object.assign(g, { out, tone, satIn, satOut, d1, d2, verbOut, vinyl, vinylOn, eL, eR, echoOut, throwIn, loopIn });
 }
 const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
 function applyMix(ctx, g, song, t, tau) {
   const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = TRACKS.some((k) => song.tracks[k].solo), mix = STYLES[song.style].mix ?? {};
-  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) : 0); }
+  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
   to(g.tone.frequency, 900 * 2 ** ((x.tone / 100) * 4.4)); const drive = 0.25 + (x.warmth / 100) ** 1.3 * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 1 / drive ** 0.9);
   to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); to(g.verbOut.gain, (x.space / 100) * 0.9); to(g.vinyl.gain, (x.vinyl / 100) ** 1.5 * 0.14);
   const beat = Math.min(1.9, 45 / song.bpm); to(g.eL.delayTime, beat); to(g.eR.delayTime, beat); to(g.echoOut.gain, (x.echo / 100) * 1.1);
@@ -213,9 +224,19 @@ function crackle(ctx) {
 function findClick(buf) { const d = buf.getChannelData(0), n = Math.min(d.length, Math.floor(buf.sampleRate * 0.2)); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) if (Math.abs(d[i]) > m * 0.5) return i / buf.sampleRate; return 0; }
 function click(ctx, out, t, strong) { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = strong ? 1760 : 1175; a.gain.setValueAtTime(0.25, t); a.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(a).connect(out); o.start(t); o.stop(t + 0.06); }
 
+function playLoop(ctx, g, l, bar, t, bpm, stopAt = Infinity) {
+  const src = ctx.createBufferSource(), amp = ctx.createGain(), len = l.bars ? (l.bars * 240) / bpm : l.buf.duration, at = l.bars ? ((bar % l.bars) / l.bars) * l.buf.duration : (bar * 240) / bpm;
+  if (at >= l.buf.duration) return null;
+  src.buffer = l.buf; src.playbackRate.value = l.bars ? l.buf.duration / len : 1; amp.gain.value = curve(l.vol); src.connect(amp).connect(g.loopIn);
+  src.start(t, at); const v = { set: (x) => amp.gain.setTargetAtTime(curve(x), ctx.currentTime, 0.02), kill(a, tc) { amp.gain.setTargetAtTime(0, a, tc); try { src.stop(a + tc * 6); } catch {} } };
+  if (l.bars || stopAt < Infinity) src.stop(Math.min(t + len * (l.bars ? 1 - (bar % l.bars) / l.bars : 1), stopAt + 0.01)); src.onended = () => { amp.disconnect(); v.onend?.(); }; return v;
+}
+
 /* ---------- one note ---------- */
+// Real players sound different when they hit harder, not just louder: take the recording that matches.
+function strength(zs, v) { const n = zs.at(-1).l; if (!n) return zs; const l = Math.min(n, Math.floor(Math.max(0, (v - 0.3) / 0.7) * (n + 1))); return zs.filter((z) => z.l === l); }
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
-  const inst = song.tracks[e.t].inst, bus = g.track[e.t];
+  const inst = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, bus = g.track[e.t];
   if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.6; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
   if (silent) return null;
   const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd;
@@ -230,8 +251,8 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   } else {
     const b = bank[inst]; if (!b) return null;
     let z, rate = 1, vol;
-    if (e.k) { const zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.4; }
-    else { z = b.zones.reduce((a, x) => (Math.abs(x.n - e.n) < Math.abs(a.n - e.n) ? x : a)); rate = 2 ** ((e.n - z.n) / 12); vol = e.v ** 1.3; }
+    if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25; }
+    else { z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - e.n) < Math.abs(a.n - e.n) ? x : a)); rate = 2 ** ((e.n - z.n) / 12); vol = e.v ** 1.3; }
     const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
     const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, hold = e.k ? full : Math.min(full, len), rel = e.k ? 0.02 : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
     end = Math.min(t + full, t + hold + rel * 5);
