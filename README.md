@@ -162,3 +162,7 @@ stays neutral so the generated work is the only color on the surface.
 
 Built for people who work in long sessions, iterating on prompts, inputs and
 settings.
+
+## Sixteens beat studio
+
+`/beats` is a standalone jazz hip hop beat generator and writing pad (static files in `public/beats`). Sound sources and licences: [CREDITS.md](public/beats/CREDITS.md).

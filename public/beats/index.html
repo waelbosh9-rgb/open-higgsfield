@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sixteens beat studio</title>
+<meta name="claude:search" content="A jazz hip hop beat generator and writing pad for rappers and songwriters. Press play for an endless beat with real recorded drums, upright bass, Rhodes and horns, change tempo, key, chords and players live, write bars with rhyme colouring and a rhyme finder, record takes, and export MP3, stems and MIDI. Cobalt blue record-sleeve look. Also: boom bap maker, lo-fi generator, drum machine, freestyle practice tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <div class="top">
+    <h1>Sixteens</h1>
+    <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
+    <div class="row"><button id="undo" aria-label="Undo">Undo</button><button id="redo" aria-label="Redo">Redo</button><button id="save">Save beat</button></div>
+  </div>
+  <form id="vibeform"><label for="vibe">Describe the beat</label><div class="join"><input id="vibe" autocomplete="off" placeholder="dark dusty boom bap, 88 bpm, F minor, muted trumpet"><button class="hot">Make it</button></div></form>
+  <div id="styles" class="chips" role="group" aria-label="Style"></div>
+  <div id="chords" aria-label="Chord progression"></div>
+  <div id="chordedit" hidden></div>
+  <div class="settings">
+    <label>Key<select id="key"></select></label>
+    <label>Scale<select id="mode"></select></label>
+    <label>Chord colour<select id="jazz"><option value="0">Simple sevenths</option><option value="1">Ninths</option><option value="2">Deep jazz</option></select></label>
+    <label>Chord length<select id="rate"><option value="1">1 bar each</option><option value="2">2 bars each</option></select></label>
+    <button id="newchords">New chords</button>
+    <button id="addchord">Add chord</button>
+    <button id="lockkey" aria-pressed="false">Keep key</button>
+    <button id="lockbpm" aria-pressed="false">Keep tempo</button>
+  </div>
+</header>
+
+<main>
+<section class="paper band" aria-labelledby="hw">
+  <div class="write">
+    <div>
+      <div class="head"><h2 id="hw">Your bars</h2>
+        <div class="row"><button id="follow" aria-pressed="true">Follow the beat</button><button id="colour" aria-pressed="true">Colour rhymes</button><label class="inline">Line length <select id="perline"><option value="1">1 bar</option><option value="2">2 bars</option></select></label></div></div>
+      <div id="pad"><div id="mirror" aria-hidden="true"></div><textarea id="lyrics" spellcheck="false" aria-label="Lyrics, one line per bar"></textarea></div>
+      <div class="row foot"><span id="count"></span><button id="copyl">Copy lyrics</button><button id="clearl">Clear</button></div>
+    </div>
+    <aside>
+      <h2>Rhymes for <input id="rword" aria-label="Word to rhyme" autocomplete="off" placeholder="type a word"></h2>
+      <div id="rhymes"></div>
+      <h2>Freestyle drill</h2>
+      <div class="row">
+        <label class="inline">New word <select id="drill"><option value="0">Off</option><option value="1">Every bar</option><option value="2">Every 2 bars</option><option value="4">Every 4 bars</option><option value="8">Every 8 bars</option></select></label>
+        <button id="drops" aria-pressed="false">Beat drop-outs</button>
+      </div>
+      <p id="word" aria-live="off">Pick how often a word drops, press play, and work it into your next line.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="hb">
+  <div class="head"><h2 id="hb">The band</h2><div class="row"><button id="evolve" aria-pressed="true">Vary every 8 bars</button></div></div>
+  <div id="mixer"></div>
+</section>
+
+<section class="band deep" aria-labelledby="hd">
+  <div class="head"><h2 id="hd">Drum pattern</h2><div class="row" role="group" aria-label="Pattern bar"><button id="barA" aria-pressed="true">Bar A</button><button id="barB" aria-pressed="false">Bar B</button><button id="copyAB">Copy A to B</button><button id="clearbar">Clear bar</button></div></div>
+  <div class="scroll"><div id="grid"></div></div>
+  <p class="hint">Tap a step for loud, again for soft, again for off. Drag to paint.</p>
+  <div class="sliders" id="feel"></div>
+</section>
+
+<section class="band" aria-labelledby="hs">
+  <div class="head"><h2 id="hs">Sound</h2></div>
+  <div class="sliders" id="fx"></div>
+</section>
+
+<section class="band deep" aria-labelledby="hf">
+  <div class="head"><h2 id="hf">Song form</h2><label class="inline">Form <select id="form"></select></label></div>
+  <div id="parts"></div>
+</section>
+
+<section class="paper band" aria-labelledby="ht">
+  <div class="write even">
+    <div>
+      <h2 id="ht">Takes</h2>
+      <p>Record your voice over the beat. Wear headphones so the beat stays out of the mic.</p>
+      <div class="row"><button id="rec" class="hot">Record a take</button></div>
+      <p id="recmsg" aria-live="polite"></p>
+      <div id="takes"></div>
+      <h2>Export</h2>
+      <div class="row"><label class="inline">Length <select id="len"><option value="8">8 bars</option><option value="16" selected>16 bars</option><option value="32">32 bars</option><option value="song">Whole form</option></select></label><button id="mp3">MP3</button><button id="zip">Stems and MIDI</button></div>
+      <p id="exmsg" aria-live="polite">The ZIP holds the full mix and each player as WAV, a MIDI file for your DAW, and your lyrics.</p>
+    </div>
+    <div>
+      <h2>Saved beats</h2>
+      <div id="library"></div>
+      <div class="row"><button id="share">Copy beat code</button></div>
+      <form id="codeform" class="join"><input id="code" autocomplete="off" aria-label="Beat code" placeholder="Paste a beat code"><button>Load</button></form>
+      <p id="sharemsg" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <p>Played by free libraries: Virtuosity Drums, VCSL Steinway, vibraphone and tenor sax, and Karoryfer Meatbass (all CC0); jRhodes3d by Jeff Learman (CC BY 4.0); FluidR3 GM by Frank Wen (CC BY 3.0) for guitars, trumpets, flute, organ, strings and electric bass. Rhymes from CMUdict (BSD) and SymSpell word lists (MIT). MP3 by LAME via lamejs (LGPL). Samples were trimmed, levelled and in some kits processed. Beats you make are yours to use, credits appreciated.</p>
+  <p>Shortcuts: Space plays or stops, N makes a new beat, T taps the tempo, M toggles the metronome. While writing, use Ctrl or Cmd with Enter to play or stop.</p>
+</footer>
+
+<div id="bar" role="region" aria-label="Transport">
+  <button id="play" class="hot">Play</button>
+  <button id="new">New beat</button>
+  <div id="pos"><strong id="barno">Bar 1</strong><span id="secname">of 16</span><i></i><i></i><i></i><i></i></div>
+  <div id="tempo"><button id="slower" aria-label="Slower">−</button><label><input id="bpm" type="number" min="50" max="190" inputmode="numeric" aria-label="Tempo in BPM"><span>BPM</span></label><button id="faster" aria-label="Faster">+</button><button id="tap">Tap</button></div>
+  <button id="metro" aria-pressed="false">Click</button>
+  <button id="countin" aria-pressed="false">Count-in</button>
+  <label id="master"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="85"></label>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

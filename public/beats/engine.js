@@ -1,0 +1,260 @@
+// The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
+// mixes, records, and renders the same graph offline for export.
+import { renderBar, TRACKS } from "./music.js";
+
+const LEVEL = { drums: 0.42, bass: 0.86, keys: 0.62, lead: 0.8, pad: 0.36 };
+const INST_GAIN = { "kit-jazz": 1.45, sub: 0.6, eight: 0.62, organ: 0.6, vibes: 1, strings: 0.9 };
+const SEND = { drums: 0.1, bass: 0, keys: 0.45, lead: 0.7, pad: 0.8 };
+const PAN = { drums: 0, bass: 0, keys: -0.14, lead: 0.16, pad: 0 };
+const curve = (v) => (v / 100) ** 1.6 * 1.45; // fader: 80 is about unity
+
+export class Engine {
+  bank = {}; loading = {}; song = null; bar = 0; step = 0; playing = false; metronome = false; countIn = false;
+  marks = []; voices = {}; onState = () => {}; onLoad = () => {};
+  #cache = new Map(); #timer = null;
+
+  constructor(base = "audio/") { this.base = base; this.pack = fetch(base + "pack.json").then((r) => { if (!r.ok) throw Error("pack " + r.status); return r.json(); }); this.pack.catch(() => {}); }
+
+  // Must be first called from a tap or key press: browsers keep audio locked until then.
+  wake() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+      this.g = buildGraph(this.ctx); this.g.out.connect(this.ctx.destination);
+      this.scope = this.ctx.createAnalyser(); this.scope.fftSize = 512; this.g.out.connect(this.scope);
+      if (this.song) this.apply();
+    }
+    if (this.ctx.state !== "running") return this.ctx.resume();
+    return Promise.resolve();
+  }
+  async load(inst) {
+    if (inst === "sub" || inst === "eight" || this.bank[inst]) return;
+    return (this.loading[inst] ??= (async () => {
+      this.onLoad();
+      try {
+        const [pack, data] = await Promise.all([this.pack, fetch(this.base + inst + ".mp3").then((r) => { if (!r.ok) throw Error(inst + " " + r.status); return r.arrayBuffer(); })]);
+        const dec = this.ctx ?? new OfflineAudioContext(1, 1, 44100), buf = await dec.decodeAudioData(data);
+        this.bank[inst] = { buf, base: findClick(buf), zones: pack[inst] };
+      } finally { delete this.loading[inst]; this.onLoad(); }
+    })());
+  }
+  needs(song) { return TRACKS.filter((t) => song.tracks[t].on).map((t) => song.tracks[t].inst); }
+  loadSong(song) { return Promise.all([...new Set(this.needs(song))].map((i) => this.load(i))); }
+
+  setSong(song) { this.song = song; this.#cache.clear(); if (this.ctx) this.apply(); }
+  apply() { applyMix(this.ctx, this.g, this.song, this.ctx.currentTime, 0.03); }
+  #events(bar) {
+    if (!this.#cache.has(bar)) { if (this.#cache.size > 12) this.#cache.clear(); this.#cache.set(bar, renderBar(this.song, bar)); }
+    return this.#cache.get(bar);
+  }
+
+  async play(from = 0) {
+    const run = (this.run = (this.run ?? 0) + 1);
+    await this.wake(); if (run !== this.run) return;
+    this.bar = this.countIn ? from - 1 : from; this.first = from; this.step = 0; this.marks = [];
+    this.next = this.ctx.currentTime + 0.06; this.playing = true; this.g.duckers.forEach((d) => d.gain.setValueAtTime(1, this.ctx.currentTime));
+    this.g.vinylOn.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
+    this.#tick(); this.#startTimer(); this.onState();
+  }
+  stop() {
+    this.run = (this.run ?? 0) + 1; if (!this.playing) return;
+    this.playing = false; this.#timer?.stop(); this.#timer = null;
+    const t = this.ctx.currentTime;
+    for (const v of this.live) v.kill(t, 0.05);
+    this.live.clear(); this.voices = {}; this.marks = [];
+    this.g.vinylOn.gain.setTargetAtTime(0, t, 0.1); this.onState();
+  }
+  jump(bar) { this.bar = bar; this.step = 0; this.first = bar; }
+  live = new Set();
+  // A worker keeps ticking when the tab is in the background; page timers do not.
+  #startTimer() {
+    this.#timer?.stop();
+    const tick = () => this.#tick();
+    try {
+      const url = URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),25)"], { type: "text/javascript" })), w = new Worker(url);
+      w.onmessage = tick; let id = null; w.onerror = () => { id ??= setInterval(tick, 25); };
+      this.#timer = { stop() { w.terminate(); clearInterval(id); URL.revokeObjectURL(url); } };
+    } catch { const id = setInterval(tick, 25); this.#timer = { stop: () => clearInterval(id) }; }
+  }
+  #tick() {
+    if (!this.playing) return;
+    const now = this.ctx.currentTime, ahead = document.hidden ? 1.3 : 0.11;
+    if (this.next < now - 0.25) this.next = now + 0.03; // the machine slept: pick up on the spot
+    while (this.next < now + ahead) {
+      const sd = 15 / this.song.bpm;
+      if (this.step === 0 && this.bar >= 0) this.onBar?.(this.bar, this.next);
+      if (this.step % 4 === 0) this.marks.push({ time: this.next, bar: this.bar, beat: this.step / 4, count: this.bar < this.first });
+      if (this.step % 4 === 0 && (this.metronome || this.bar < this.first)) click(this.ctx, this.g.out, this.next, this.step === 0);
+      if (this.bar >= this.first) for (const e of this.#events(this.bar)) if (e.s === this.step) this.note(e, this.next + Math.max(-0.02, e.o * sd + e.ms / 1000), sd);
+      this.next += sd; if (++this.step === 16) { this.step = 0; this.bar++; }
+    }
+  }
+  // Where the listener is right now, allowing for speaker latency.
+  heard() {
+    if (!this.playing) return null;
+    const t = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    while (this.marks.length > 1 && this.marks[1].time <= t) this.marks.shift();
+    const m = this.marks[0]; if (!m || m.time > t) return null;
+    return { ...m, frac: Math.min(1, ((t - m.time) * this.song.bpm) / 60) };
+  }
+  note(e, t, sd) { const v = playNote(this.ctx, this.g, this.bank, this.song, e, Math.max(t, this.ctx.currentTime), sd, this.voices); if (v) { this.live.add(v); v.onend = () => this.live.delete(v); } }
+  async audition(notes) {
+    await this.wake(); await this.load(this.song.tracks.keys.inst);
+    notes.forEach((n, i) => this.note({ t: "keys", n, v: 0.75, d: 8 }, this.ctx.currentTime + 0.01 + i * 0.012, 0.15));
+  }
+  async hit(lane, v) { await this.wake(); await this.load(this.song.tracks.drums.inst); this.note({ t: "drums", k: lane, v, rr: (Math.random() * 99) | 0 }, this.ctx.currentTime, 0.15); }
+
+  /* ---------- export ---------- */
+  async render(song, bars, { only = null, onProgress } = {}) {
+    await this.loadSong(song);
+    const sd = 15 / song.bpm, secs = bars * 16 * sd + 2.5, ctx = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100), g = buildGraph(ctx, !!only);
+    g.out.connect(ctx.destination); applyMix(ctx, g, song, 0, 0);
+    g.vinylOn.gain.value = only ? 0 : 1; if (!only) g.vinylOn.gain.setTargetAtTime(0, bars * 16 * sd, 0.4);
+    const voices = {};
+    for (let b = 0; b < bars; b++) {
+      const evs = renderBar(song, b).sort((a, z) => a.s - z.s);
+      for (const e of evs) if (!only || e.t === only || (e.t === "drums" && e.k === "kick")) playNote(ctx, g, this.bank, song, e, Math.max(0, 0.01 + (b * 16 + e.s + e.o) * sd + e.ms / 1000), sd, voices, only && e.t !== only);
+    }
+    let done = false;
+    if (onProgress) (async () => { while (!done) { onProgress(Math.min(1, ctx.currentTime / secs)); await new Promise((r) => setTimeout(r, 120)); } })();
+    try { return await ctx.startRendering(); } finally { done = true; }
+  }
+
+  /* ---------- recording over the beat ---------- */
+  async armMic() {
+    await this.wake();
+    this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const src = this.ctx.createMediaStreamSource(this.mic), dest = this.ctx.createMediaStreamDestination(), voice = this.ctx.createGain(), late = this.ctx.createDelay(1), beat = this.ctx.createGain();
+    // the voice comes back late (out through the speaker, in through the mic), so the beat waits for it
+    late.delayTime.value = Math.min(0.9, (this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0) + 0.02); beat.gain.value = 0.75; voice.gain.value = 1.4;
+    src.connect(voice).connect(dest); this.g.out.connect(beat).connect(late).connect(dest);
+    this.rec = { src, voice, beat, late, dest };
+  }
+  startRec() {
+    const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t));
+    const mr = new MediaRecorder(this.rec.dest.stream, type ? { mimeType: type, audioBitsPerSecond: 192000 } : {}), parts = [];
+    mr.ondataavailable = (e) => e.data.size && parts.push(e.data);
+    this.taping = new Promise((res) => { mr.onstop = () => res(new Blob(parts, { type: mr.mimeType })); }); mr.start(500); this.mr = mr;
+  }
+  async stopRec() {
+    if (this.mr?.state !== "inactive") this.mr?.stop();
+    const blob = await this.taping; this.closeMic(); return blob;
+  }
+  closeMic() {
+    this.mic?.getTracks().forEach((t) => t.stop());
+    if (this.rec) { this.rec.src.disconnect(); this.rec.voice.disconnect(); try { this.g.out.disconnect(this.rec.beat); } catch {} this.rec.beat.disconnect(); this.rec.late.disconnect(); }
+    this.mic = this.rec = this.mr = null;
+  }
+}
+
+/* ---------- graph ---------- */
+function buildGraph(ctx, stem = false) {
+  const G = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
+  const F = (type, f, q = 0.7, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = gain; return n; };
+  const g = { track: {}, send: {}, duckers: [] }, out = G(stem ? 0.8 : 1), sum = G();
+  // tape: tone filter, saturation, then a wobbling delay line
+  const tapeIn = G(), tone = F("lowpass", 9000, 0.5), sat = ctx.createWaveShaper(), satIn = G(1), satOut = G(1), wow = ctx.createDelay(0.1);
+  sat.curve = tanh(1.6); sat.oversample = "2x"; wow.delayTime.value = 0.012;
+  const l1 = ctx.createOscillator(), l2 = ctx.createOscillator(), d1 = G(0), d2 = G(0); l1.frequency.value = 0.55; l2.frequency.value = 5.3;
+  l1.connect(d1).connect(wow.delayTime); l2.connect(d2).connect(wow.delayTime); l1.start(); l2.start();
+  tapeIn.connect(satIn).connect(sat).connect(satOut).connect(tone).connect(wow).connect(sum);
+  // room
+  const verb = ctx.createConvolver(), verbIn = F("highpass", 260), verbOut = G(0.2); verb.buffer = room(ctx); verbIn.connect(verb).connect(verbOut).connect(sum);
+  for (const t of TRACKS) {
+    const bus = G(), duck = G(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : G(), send = G(SEND[t]);
+    if (pan.pan) pan.pan.value = PAN[t];
+    const eq = { drums: F("peaking", 380, 0.9, -2), bass: F("lowpass", 3200, 0.5), keys: F("highpass", 150), lead: F("highpass", 170), pad: F("highpass", 260) }[t];
+    bus.connect(eq).connect(duck).connect(pan);
+    if (t === "drums") { const p = ctx.createDynamicsCompressor(); set(p, -16, 8, 3, 0.012, 0.12); pan.connect(p).connect(sum); } else { pan.connect(tapeIn); g.duckers.push(duck); }
+    pan.connect(send).connect(verbIn); g.track[t] = bus; g.send[t] = send;
+    if (t !== "drums") bus.duck = duck;
+  }
+  // crackle
+  const vin = ctx.createBufferSource(), vinyl = G(0), vinylOn = G(0); vin.buffer = crackle(ctx); vin.loop = true; vin.connect(F("highpass", 90)).connect(vinyl).connect(vinylOn).connect(sum); vin.start();
+  // master
+  const hp = F("highpass", 28), air = F("highshelf", 7500, 0.7, 1.5);
+  if (stem) sum.connect(hp).connect(out);
+  else { const glue = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor(), push = G(1.0); set(glue, -14, 10, 2, 0.02, 0.18); set(lim, -3, 0, 20, 0.001, 0.09); const clip = ctx.createWaveShaper(); clip.curve = soft(); sum.connect(hp).connect(air).connect(glue).connect(push).connect(lim).connect(clip).connect(out); g.push = push; }
+  return Object.assign(g, { out, tone, satIn, satOut, d1, d2, verbOut, vinyl, vinylOn });
+}
+const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
+function applyMix(ctx, g, song, t, tau) {
+  const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = TRACKS.some((k) => song.tracks[k].solo);
+  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) : 0); }
+  to(g.tone.frequency, 700 * 2 ** ((x.tone / 100) * 4.6)); const drive = 0.7 + (x.warmth / 100) * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 0.62 / drive ** 0.8);
+  to(g.d1.gain, (x.wobble / 100) * 0.0024); to(g.d2.gain, (x.wobble / 100) * 0.00009); to(g.verbOut.gain, (x.space / 100) * 0.95); to(g.vinyl.gain, (x.vinyl / 100) ** 1.5 * 0.16);
+}
+const tanh = (k) => Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i / 1024) - 1) * k));
+const soft = () => Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 2048 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.17 * Math.tanh((a - 0.7) / 0.17)); });
+function noise(seed) { let a = seed; return () => { a = (Math.imul(a, 1664525) + 1013904223) | 0; return a / 2147483648; }; }
+function room(ctx) {
+  const n = Math.floor(ctx.sampleRate * 1.7), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), r = noise(11 + c * 97); let lp = 0; for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, k = 0.55 - 0.42 * Math.min(1, t / 1.1); lp += (r() - lp) * k; d[i] = t < 0.012 ? 0 : lp * Math.exp(-t / 0.42) * 0.9; } }
+  return b;
+}
+function crackle(ctx) {
+  const sr = ctx.sampleRate, n = sr * 6, b = ctx.createBuffer(2, n, sr), r = noise(5), l = b.getChannelData(0), q = b.getChannelData(1); let h = 0;
+  for (let i = 0; i < n; i++) { h += (r() - h) * 0.25; l[i] = h * 0.05; q[i] = h * 0.05; }
+  for (let p = 0; p < 210; p++) { const at = Math.floor(((r() + 1) / 2) * (n - 400)), amp = (((r() + 1) / 2) ** 4) * 0.9 + 0.06, pan = r(), len = 12 + Math.floor((r() + 1) * 30); for (let i = 0; i < len * 4; i++) { const s = r() * amp * Math.exp(-i / len); l[at + i] += s * (1 - pan * 0.4); q[at + i] += s * (1 + pan * 0.4); } }
+  return b;
+}
+function findClick(buf) { const d = buf.getChannelData(0), n = Math.min(d.length, Math.floor(buf.sampleRate * 0.2)); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) if (Math.abs(d[i]) > m * 0.5) return i / buf.sampleRate; return 0; }
+function click(ctx, out, t, strong) { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = strong ? 1760 : 1175; a.gain.setValueAtTime(0.25, t); a.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(a).connect(out); o.start(t); o.stop(t + 0.06); }
+
+/* ---------- one note ---------- */
+function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
+  const inst = song.tracks[e.t].inst, bus = g.track[e.t];
+  if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.7; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
+  if (silent) return null;
+  const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd;
+  let nodes = [], end;
+  if (mono && voices[e.t]) voices[e.t].kill(t, 0.012);
+  if (inst === "sub" || inst === "eight") {
+    const f = 440 * 2 ** ((e.n - 69) / 12), o = ctx.createOscillator(), o2 = ctx.createOscillator(), h = ctx.createGain(), long = inst === "eight", sh = ctx.createWaveShaper();
+    o.frequency.setValueAtTime(long ? f * 2.2 : f * 1.15, t); o.frequency.exponentialRampToValueAtTime(f, t + (long ? 0.045 : 0.02)); o2.type = "triangle"; o2.frequency.value = f * 2; h.gain.value = long ? 0.16 : 0.1; sh.curve = tanh(long ? 2.2 : 1.3);
+    o.connect(sh); o2.connect(h).connect(sh); sh.connect(amp); nodes = [o, o2]; end = t + len + 0.12;
+    amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(e.v * 0.6, t + 0.006); amp.gain.setTargetAtTime(e.v * (long ? 0.32 : 0.45), t + 0.02, long ? 0.5 : 0.25); amp.gain.setTargetAtTime(0, t + len, 0.03);
+    nodes.forEach((n) => { n.start(t); n.stop(end); }); amp.connect(bus);
+  } else {
+    const b = bank[inst]; if (!b) return null;
+    let z, rate = 1, vol;
+    if (e.k) { const zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.4; }
+    else { z = b.zones.reduce((a, x) => (Math.abs(x.n - e.n) < Math.abs(a.n - e.n) ? x : a)); rate = 2 ** ((e.n - z.n) / 12); vol = e.v ** 1.3; }
+    const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
+    const wind = e.t === "lead" && /sax|trumpet|flute/.test(inst), full = z.d / rate, hold = e.k ? full : Math.min(full, len), rel = e.k ? 0.02 : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
+    end = Math.min(t + full, t + hold + rel * 5);
+    const atk = e.t === "pad" ? 0.09 : wind ? 0.012 : 0.001; amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(vol, t + atk);
+    if (!e.k && hold < full) amp.gain.setTargetAtTime(0, t + Math.max(hold, atk), rel);
+    let tail = src;
+    if (!e.k) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.3; lp.frequency.value = Math.min(16000, 900 + 9000 * e.v ** 2); src.connect(lp); tail = lp; }
+    tail.connect(amp).connect(bus); src.start(t, b.base + z.o, z.d); src.stop(end + 0.02); nodes = [src];
+  }
+  const v = { kill(at, tc) { if (at >= end) return; const p = amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, tc); nodes.forEach((n) => { try { n.stop(at + tc * 6); } catch {} }); } };
+  nodes[0].onended = () => { amp.disconnect(); v.onend?.(); };
+  if (mono) voices[e.t] = v;
+  if (e.k === "hat" || e.k === "open") { voices.hat?.kill(t, 0.015); voices.hat = e.k === "open" ? v : null; }
+  return v;
+}
+
+/* ---------- files ---------- */
+export function toWav(buf) {
+  const n = buf.length, L = buf.getChannelData(0), R = buf.getChannelData(1), a = new ArrayBuffer(44 + n * 4), v = new DataView(a), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  s(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, n * 4, true);
+  const o = new Int16Array(a, 44); for (let i = 0; i < n; i++) { o[i * 2] = pcm(L[i]); o[i * 2 + 1] = pcm(R[i]); } return new Uint8Array(a);
+}
+const pcm = (x) => Math.max(-1, Math.min(1, x)) * 32767;
+export async function toMp3(buf, onProgress) {
+  if (!window.lamejs) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lame.min.js"; s.onload = ok; s.onerror = () => no(Error("The MP3 encoder did not load.")); document.head.append(s); });
+  const enc = new window.lamejs.Mp3Encoder(2, buf.sampleRate, 192), n = buf.length, L = Int16Array.from(buf.getChannelData(0), pcm), R = Int16Array.from(buf.getChannelData(1), pcm), out = []; let last = performance.now();
+  for (let i = 0; i < n; i += 1152) { const d = enc.encodeBuffer(L.subarray(i, i + 1152), R.subarray(i, i + 1152)); if (d.length) out.push(d); if (performance.now() - last > 14) { onProgress?.(i / n); await new Promise((r) => setTimeout(r)); last = performance.now(); } }
+  const e = enc.flush(); if (e.length) out.push(e); return new Blob(out, { type: "audio/mpeg" });
+}
+let crcT; const crc = (d) => { crcT ??= Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; }); let c = ~0; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+export function toZip(files) { // stored, not compressed: audio barely shrinks and this is instant
+  const parts = [], dir = []; let at = 0;
+  for (const [name, data] of files) {
+    const n = new TextEncoder().encode(name), h = (sig, extra) => { const b = new DataView(new ArrayBuffer(extra ? 46 : 30)); let o = 0; const w2 = (x) => { b.setUint16(o, x, true); o += 2; }, w4 = (x) => { b.setUint32(o, x, true); o += 4; }; w4(sig); if (extra) w2(20); w2(20); w2(0x800); w2(0); w2(0); w2(0x5a21); w4(crc(data)); w4(data.length); w4(data.length); w2(n.length); w2(0); if (extra) { w2(0); w2(0); w2(0); w4(0); w4(at); } return b.buffer; };
+    dir.push(h(0x02014b50, true), n); parts.push(h(0x04034b50, false), n, data); at += 30 + n.length + data.length;
+  }
+  const size = dir.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, at, true);
+  return new Blob([...parts, ...dir, e.buffer], { type: "application/zip" });
+}
