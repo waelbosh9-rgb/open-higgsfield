@@ -43,16 +43,13 @@ function fresh(opts = {}) { commit(M.newSong(opts, song), { hush: true }); say(t
 /* ---------- drawing ---------- */
 const press = (id, v) => $(id).setAttribute("aria-pressed", !!v);
 function build() {
-  $("styles").innerHTML = [...new Set(Object.values(M.STYLES).map((s) => s.group))].map((g) => `<div role="group" aria-label="${g}"><h2>${g}</h2>${Object.entries(M.STYLES).filter(([, s]) => s.group === g).map(([k, s]) => `<button data-style="${k}">${s.name}</button>`).join("")}</div>`).join("");
+  $("styles").innerHTML = [...new Set(Object.values(M.STYLES).map((s) => s.group))].map((g) => `<div role="group" aria-label="${g}"><h2>${g}</h2>${Object.entries(M.STYLES).filter(([, s]) => s.group === g && !s.retired).map(([k, s]) => `<button data-style="${k}">${s.name}</button>`).join("")}</div>`).join("");
   $("key").innerHTML = M.KEYS.map((k, i) => `<option value="${i}">${k.replace("b", "♭")}</option>`).join("");
   $("mode").innerHTML = Object.entries(M.MODES).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
   $("form").innerHTML = Object.entries(M.FORMS).map(([k, f]) => `<option value="${k}">${f.name}</option>`).join("");
-  const opts = (t) => { const all = Object.entries(M.INSTRUMENTS[t]), o = (l) => l.map(([k, v]) => `<option value="${k}">${v}</option>`).join(""); let i = 0; return M.SHELVES[t] ? Object.entries(M.SHELVES[t]).map(([n, c]) => `<optgroup label="${n}">${o(all.slice(i, (i += c)))}</optgroup>`).join("") : o(all); };
-  $("players").innerHTML = M.TRACKS.map((t) => `<div data-t="${t}"><button data-a="on"><b>${M.TRACK_NAMES[t]}</b><span></span></button><select data-a="inst" aria-label="${M.TRACK_NAMES[t]} sound">${opts(t)}</select></div>`).join("");
-  $("beat").innerHTML = `<option value="">My step pattern</option>` + [...new Set(M.GROOVES.map((g) => g.g))].map((g) => `<optgroup label="${g}, real drummers">${M.GROOVES.map((x, i) => (x.g === g ? `<option value="${i}">${M.grooveName(i)}</option>` : "")).join("")}</optgroup>`).join("");
-  const named = (o) => Object.entries(o).map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); $("line").innerHTML = named(M.LINE_NAMES); $("comp").innerHTML = named(M.COMP_NAMES);
-  $("parts2").innerHTML = Object.entries(M.PARTS).map(([p, x]) => `<label>${x.n}<select data-p="${p}"><option value="">Same as the kit</option>${opts("drums")}</select></label>`).join("");
-  $("mixer").innerHTML = M.TRACKS.map((t) => { const n = M.TRACK_NAMES[t]; return `<div data-t="${t}"><h3>${n}</h3><select id="inst-${t}" data-a="inst" aria-label="${n} instrument">${opts(t)}</select><input id="vol-${t}" data-a="vol" type="range" min="0" max="100" aria-label="${n} volume"><div class="row"><button data-a="on">Mute</button><button data-a="solo">Solo</button>${t === "pad" ? "" : `<button data-a="roll">New part</button><button data-a="lock">Keep</button>`}${t === "lead" ? `<select id="dens" aria-label="How much the soloist plays"><option value="0">Plays a little</option><option value="1">Plays some</option><option value="2">Plays a lot</option></select>` : ""}</div></div>`; }).join("");
+  $("players").innerHTML = M.TRACKS.map((t) => `<div data-t="${t}"><button data-a="on"><b>${M.TRACK_NAMES[t]}</b><span></span></button><select data-a="inst" aria-label="${M.TRACK_NAMES[t]} sound"></select></div>`).join("");
+  $("parts2").innerHTML = Object.entries(M.PARTS).map(([p, x]) => `<label>${x.n}<select data-p="${p}"></select></label>`).join("");
+  $("mixer").innerHTML = M.TRACKS.map((t) => { const n = M.TRACK_NAMES[t]; return `<div data-t="${t}"><h3>${n}</h3><select id="inst-${t}" data-a="inst" aria-label="${n} instrument"></select><input id="vol-${t}" data-a="vol" type="range" min="0" max="100" aria-label="${n} volume"><div class="row"><button data-a="on">Mute</button><button data-a="solo">Solo</button>${t === "pad" ? "" : `<button data-a="roll">New part</button><button data-a="lock">Keep</button>`}${t === "lead" ? `<select id="dens" aria-label="How much the soloist plays"><option value="0">Plays a little</option><option value="1">Plays some</option><option value="2">Plays a lot</option></select>` : ""}</div></div>`; }).join("");
   const sl = (host, defs, get) => { $(host).innerHTML = defs.map(([k, n, a, b]) => `<label for="s-${k}">${n}<output id="o-${k}"></output><input id="s-${k}" data-k="${k}" type="range" min="${a}" max="${b}"></label>`).join(""); };
   sl("feel", [["swing", "Swing", 50, 70], ["loose", "Looseness", 0, 100]]);
   sl("fx", [["tone", "Brightness", 0, 100], ["warmth", "Tape warmth", 0, 100], ["wobble", "Tape wobble", 0, 100], ["vinyl", "Vinyl crackle", 0, 100], ["space", "Room", 0, 100], ["echo", "Dub echo", 0, 100], ["duck", "Kick pump", 0, 100]]);
@@ -60,6 +57,19 @@ function build() {
   cells = [...$("grid").querySelectorAll("button:not(.lane)")];
 }
 let cells = [];
+// Only sounds that suit the style are offered. One already in the beat stays in its list, so old beats still open right.
+const filled = {};
+function fill(el, key, html) { if (filled[key[0]] !== key.join()) { filled[key[0]] = key.join(); el.innerHTML = html(); } }
+function pickers() {
+  const reg = M.isReggae(song.style), ok = (kind, now) => (k) => k === now || M.fits(song.style, kind, k);
+  const o = (l) => l.map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  const opts = (t, now) => { const all = Object.entries(M.INSTRUMENTS[t]), f = ok(t, now); let i = 0; const own = ([k]) => f(k); return M.SHELVES[t] ? Object.entries(M.SHELVES[t]).map(([n, c]) => [n, all.slice(i, (i += c)).filter(own)]).filter(([, l]) => l.length).map(([n, l]) => `<optgroup label="${n}">${o(l)}</optgroup>`).join("") : o(all.filter(own)); };
+  const odd = (kind, k) => (k == null || M.fits(song.style, kind, k) ? "" : k);
+  for (const t of M.TRACKS) { const now = song.tracks[t].inst; for (const [id, el] of [["p-" + t, $("players").querySelector(`[data-t=${t}] select`)], ["m-" + t, $("inst-" + t)]]) fill(el, [id, reg, odd(t, now)], () => opts(t, now)); }
+  for (const el of $("parts2").querySelectorAll("select")) { const now = song.parts?.[el.dataset.p]; fill(el, ["k-" + el.dataset.p, reg, odd("drums", now)], () => `<option value="">Same as the kit</option>${opts("drums", now)}`); }
+  for (const [id, names] of [["line", M.LINE_NAMES], ["comp", M.COMP_NAMES]]) fill($(id), [id, reg, odd(id, song[id])], () => o(Object.entries(names).filter(([k]) => ok(id, song[id])(k))));
+  const g = M.GROOVES[song.groove]?.g; fill($("beat"), ["beat", reg, odd("groove", g)], () => `<option value="">My step pattern</option>` + [...new Set(M.GROOVES.map((x) => x.g))].filter(ok("groove", g)).map((n) => `<optgroup label="${n}, real drummers">${o(M.GROOVES.map((x, i) => [i, x.g]).filter((x) => x[1] === n).map(([i]) => [i, M.grooveName(i)]))}</optgroup>`).join(""));
+}
 function draw() {
   $("undo").disabled = at <= 0; $("redo").disabled = at >= hist.length - 1;
   for (const b of $("styles").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.style === song.style);
@@ -68,9 +78,11 @@ function draw() {
   $("key").value = song.key; $("mode").value = song.mode; $("jazz").value = song.jazz; $("rate").value = song.rate; $("addchord").disabled = song.chords.length >= 8;
   if (document.activeElement !== $("bpm")) $("bpm").value = song.bpm;
   press("lockkey", song.lock.key); press("lockbpm", song.lock.bpm); press("evolve", song.evolve); press("drops", song.drops);
+  pickers();
   for (const d of $("mixer").children) { const t = d.dataset.t, tr = song.tracks[t]; $("inst-" + t).value = tr.inst; $("vol-" + t).value = tr.vol; for (const b of d.querySelectorAll("button")) { const a = b.dataset.a; if (a === "on") { b.setAttribute("aria-pressed", !tr.on); b.textContent = tr.on ? "Mute" : "Muted"; } if (a === "solo") b.setAttribute("aria-pressed", tr.solo); if (a === "lock") b.setAttribute("aria-pressed", !!song.lock[t]); } d.querySelector("h3").className = tr.on ? "" : "off"; }
   for (const d of $("players").children) { const tr = song.tracks[d.dataset.t], b = d.firstChild; b.setAttribute("aria-pressed", tr.on); b.lastChild.textContent = tr.on ? "Playing" : "Stopped"; d.lastChild.value = tr.inst; }
   $("beat").value = song.groove ?? ""; $("line").value = song.line; $("comp").value = song.comp; for (const x of $("parts2").querySelectorAll("select")) x.value = song.parts?.[x.dataset.p] ?? "";
+  $("grid").classList.toggle("noconga", !M.isReggae(song.style) && !song.drums.perc.some(Boolean));
   for (const b of $("grid").querySelectorAll(".lane")) b.setAttribute("aria-pressed", !song.mute?.[b.dataset.lane]);
   $("dens").value = song.dens;
   for (const i of document.querySelectorAll("[data-k]")) { const v = song.fx[i.dataset.k] ?? song[i.dataset.k]; i.value = v; $("o-" + i.dataset.k).value = v + "%"; }
@@ -232,7 +244,7 @@ function wire() {
   on("players", "change", (e) => { const t = e.target.closest("[data-t]").dataset.t; edit((s) => { s.tracks[t].inst = e.target.value; s.tracks[t].on = true; }); });
   const beat = (i) => { edit((s) => { M.useGroove(s, i); s.tracks.drums.on = true; }); if (i !== null) say(M.grooveName(i)); };
   on("beat", "change", (e) => beat(e.target.value === "" ? null : +e.target.value));
-  const step = (d) => { const g = song.groove === null ? null : M.GROOVES[song.groove].g, l = M.GROOVES.map((x, i) => i).filter((i) => !g || M.GROOVES[i].g === g); beat(l[(l.indexOf(song.groove) + d + l.length) % l.length]); }; flip("beatprev", () => step(-1)); flip("beatnext", () => step(1));
+  const step = (d) => { const g = song.groove === null ? null : M.GROOVES[song.groove].g, l = M.GROOVES.map((x, i) => i).filter((i) => (g ? M.GROOVES[i].g === g : M.fits(song.style, "groove", M.GROOVES[i].g))); beat(l[(l.indexOf(song.groove) + d + l.length) % l.length]); }; flip("beatprev", () => step(-1)); flip("beatnext", () => step(1));
   on("line", "change", (e) => edit((s) => { s.line = e.target.value; })); on("comp", "change", (e) => edit((s) => { s.comp = e.target.value; }));
   on("parts2", "change", (e) => edit((s) => { s.parts ??= {}; if (e.target.value) s.parts[e.target.dataset.p] = e.target.value; else delete s.parts[e.target.dataset.p]; }));
   on("grid", "click", (e) => { const l = e.target.dataset.lane; if (l) edit((s) => { s.mute = { ...s.mute, [l]: !s.mute?.[l] }; }); });
