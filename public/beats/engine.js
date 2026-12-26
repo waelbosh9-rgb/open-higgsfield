@@ -1,10 +1,11 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { renderBar, TRACKS } from "./music.js";
+import { renderBar, STYLES, TRACKS } from "./music.js";
 
-const LEVEL = { drums: 0.42, bass: 0.86, keys: 0.62, lead: 0.8, pad: 0.36 };
-const INST_GAIN = { "kit-jazz": 1.45, sub: 0.6, eight: 0.62, organ: 0.6, vibes: 1, strings: 0.9 };
-const SEND = { drums: 0.1, bass: 0, keys: 0.45, lead: 0.7, pad: 0.8 };
+const LEVEL = { drums: 0.42, bass: 0.6, keys: 0.85, lead: 0.95, pad: 0.62 };
+const INST_GAIN = { sub: 0.6, eight: 0.58, skank: 2, flatbass: 0.72 };
+const SEND = { drums: 0.09, bass: 0, keys: 0.4, lead: 0.6, pad: 0.6 };
+const ECHO = { keys: 0.3, lead: 0.55, pad: 0.12 }; // how much of each player reaches the dub echo
 const PAN = { drums: 0, bass: 0, keys: -0.14, lead: 0.16, pad: 0 };
 const curve = (v) => (v / 100) ** 1.6 * 1.45; // fader: 80 is about unity
 
@@ -106,7 +107,7 @@ export class Engine {
   /* ---------- export ---------- */
   async render(song, bars, { only = null, onProgress } = {}) {
     await this.loadSong(song);
-    const sd = 15 / song.bpm, secs = bars * 16 * sd + 2.5, ctx = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100), g = buildGraph(ctx, !!only);
+    const sd = 15 / song.bpm, secs = bars * 16 * sd + 2.5 + (song.fx.echo > 20 ? 2 : 0), ctx = new OfflineAudioContext(2, Math.ceil(secs * 44100), 44100), g = buildGraph(ctx, !!only);
     g.out.connect(ctx.destination); applyMix(ctx, g, song, 0, 0);
     g.vinylOn.gain.value = only ? 0 : 1; if (!only) g.vinylOn.gain.setTargetAtTime(0, bars * 16 * sd, 0.4);
     const voices = {};
@@ -151,49 +152,61 @@ function buildGraph(ctx, stem = false) {
   const G = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
   const F = (type, f, q = 0.7, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = gain; return n; };
   const g = { track: {}, send: {}, duckers: [] }, out = G(stem ? 0.8 : 1), sum = G();
-  // tape: tone filter, saturation, then a wobbling delay line
-  const tapeIn = G(), tone = F("lowpass", 9000, 0.5), sat = ctx.createWaveShaper(), satIn = G(1), satOut = G(1), wow = ctx.createDelay(0.1);
-  sat.curve = tanh(1.6); sat.oversample = "2x"; wow.delayTime.value = 0.012;
+  // Chords, soloist and layer share a tape stage. Drums and bass go around it, so the low end stays clean.
+  const tapeIn = G(), tone = F("lowpass", 16000, 0.5), sat = ctx.createWaveShaper(), satIn = G(1), satOut = G(1), wow = ctx.createDelay(0.1);
+  sat.curve = tanh(1); sat.oversample = "4x"; wow.delayTime.value = 0.004;
   const l1 = ctx.createOscillator(), l2 = ctx.createOscillator(), d1 = G(0), d2 = G(0); l1.frequency.value = 0.55; l2.frequency.value = 5.3;
   l1.connect(d1).connect(wow.delayTime); l2.connect(d2).connect(wow.delayTime); l1.start(); l2.start();
   tapeIn.connect(satIn).connect(sat).connect(satOut).connect(tone).connect(wow).connect(sum);
   // room
-  const verb = ctx.createConvolver(), verbIn = F("highpass", 260), verbOut = G(0.2); verb.buffer = room(ctx); verbIn.connect(verb).connect(verbOut).connect(sum);
+  const verb = ctx.createConvolver(), verbIn = F("highpass", 320), verbOut = G(0.2); verb.buffer = room(ctx); verbIn.connect(verb).connect(verbOut).connect(sum);
+  // dub echo: dotted eighths that bounce left and right, thinner every time round
+  const echoIn = F("highpass", 380), eL = ctx.createDelay(2), eR = ctx.createDelay(2), dark = F("lowpass", 3400, 0.4), fb = G(0.46), merge = ctx.createChannelMerger(2), echoOut = G(0), throwIn = G(0.9);
+  echoIn.channelCount = 1; echoIn.channelCountMode = "explicit";
+  echoIn.connect(eL).connect(dark).connect(eR).connect(fb).connect(eL); dark.connect(merge, 0, 0); eR.connect(merge, 0, 1); merge.connect(echoOut).connect(sum); throwIn.connect(echoIn); echoOut.connect(G(0.25)).connect(verbIn);
   for (const t of TRACKS) {
     const bus = G(), duck = G(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : G(), send = G(SEND[t]);
     if (pan.pan) pan.pan.value = PAN[t];
-    const eq = { drums: F("peaking", 380, 0.9, -2), bass: F("lowpass", 3200, 0.5), keys: F("highpass", 150), lead: F("highpass", 170), pad: F("highpass", 260) }[t];
-    bus.connect(eq).connect(duck).connect(pan);
-    if (t === "drums") { const p = ctx.createDynamicsCompressor(); set(p, -16, 8, 3, 0.012, 0.12); pan.connect(p).connect(sum); } else { pan.connect(tapeIn); g.duckers.push(duck); }
-    pan.connect(send).connect(verbIn); g.track[t] = bus; g.send[t] = send;
-    if (t !== "drums") bus.duck = duck;
+    const eq = { drums: F("highpass", 30), bass: F("lowpass", 6000, 0.5), keys: F("highpass", 130), lead: F("highpass", 170), pad: F("highpass", 220) }[t];
+    bus.connect(eq).connect(duck);
+    if (t === "bass") { // steady level, a little weight at 80 Hz, a dip where it would cloud the chords
+      const c = ctx.createDynamicsCompressor(), low = F("lowshelf", 95, 0.7, 2), mud = F("peaking", 260, 0.9, -2.5); set(c, -20, 10, 3.5, 0.018, 0.14); duck.connect(c).connect(low).connect(mud).connect(pan);
+    } else duck.connect(pan);
+    if (t === "drums") { const p = ctx.createDynamicsCompressor(); set(p, -12, 10, 2, 0.022, 0.12); pan.connect(p).connect(sum); } else { pan.connect(t === "bass" ? sum : tapeIn); g.duckers.push(duck); }
+    pan.connect(send).connect(verbIn); if (ECHO[t]) { const e = G(ECHO[t]); pan.connect(e).connect(echoIn); }
+    g.track[t] = bus;
   }
   // crackle
   const vin = ctx.createBufferSource(), vinyl = G(0), vinylOn = G(0); vin.buffer = crackle(ctx); vin.loop = true; vin.connect(F("highpass", 90)).connect(vinyl).connect(vinylOn).connect(sum); vin.start();
-  // master
-  const hp = F("highpass", 28), air = F("highshelf", 7500, 0.7, 1.5);
+  // master: gentle glue, a touch of air, then a limiter that only catches stray peaks
+  const hp = F("highpass", 26), air = F("highshelf", 8500, 0.7, 2.5);
   if (stem) sum.connect(hp).connect(out);
-  else { const glue = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor(), push = G(1.0); set(glue, -14, 10, 2, 0.02, 0.18); set(lim, -3, 0, 20, 0.001, 0.09); const clip = ctx.createWaveShaper(); clip.curve = soft(); sum.connect(hp).connect(air).connect(glue).connect(push).connect(lim).connect(clip).connect(out); g.push = push; }
-  return Object.assign(g, { out, tone, satIn, satOut, d1, d2, verbOut, vinyl, vinylOn });
+  else { const glue = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor(), trim = G(0.68), clip = ctx.createWaveShaper(); set(glue, -12, 12, 1.6, 0.03, 0.2); set(lim, -2.5, 0, 20, 0.002, 0.08); clip.curve = soft(); sum.connect(hp).connect(air).connect(glue).connect(trim).connect(lim).connect(clip).connect(out); }
+  return Object.assign(g, { out, tone, satIn, satOut, d1, d2, verbOut, vinyl, vinylOn, eL, eR, echoOut, throwIn });
 }
 const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
 function applyMix(ctx, g, song, t, tau) {
-  const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = TRACKS.some((k) => song.tracks[k].solo);
-  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) : 0); }
-  to(g.tone.frequency, 700 * 2 ** ((x.tone / 100) * 4.6)); const drive = 0.7 + (x.warmth / 100) * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 0.62 / drive ** 0.8);
-  to(g.d1.gain, (x.wobble / 100) * 0.0024); to(g.d2.gain, (x.wobble / 100) * 0.00009); to(g.verbOut.gain, (x.space / 100) * 0.95); to(g.vinyl.gain, (x.vinyl / 100) ** 1.5 * 0.16);
+  const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = TRACKS.some((k) => song.tracks[k].solo), mix = STYLES[song.style].mix ?? {};
+  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) : 0); }
+  to(g.tone.frequency, 900 * 2 ** ((x.tone / 100) * 4.4)); const drive = 0.25 + (x.warmth / 100) ** 1.3 * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 1 / drive ** 0.9);
+  to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); to(g.verbOut.gain, (x.space / 100) * 0.9); to(g.vinyl.gain, (x.vinyl / 100) ** 1.5 * 0.14);
+  const beat = Math.min(1.9, 45 / song.bpm); to(g.eL.delayTime, beat); to(g.eR.delayTime, beat); to(g.echoOut.gain, (x.echo / 100) * 1.1);
 }
 const tanh = (k) => Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i / 1024) - 1) * k));
-const soft = () => Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 2048 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.17 * Math.tanh((a - 0.7) / 0.17)); });
+const soft = () => Float32Array.from({ length: 8193 }, (_, i) => { const x = i / 4096 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.86 ? a : 0.86 + 0.07 * Math.tanh((a - 0.86) / 0.07)); });
 function noise(seed) { let a = seed; return () => { a = (Math.imul(a, 1664525) + 1013904223) | 0; return a / 2147483648; }; }
-function room(ctx) {
-  const n = Math.floor(ctx.sampleRate * 1.7), b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), r = noise(11 + c * 97); let lp = 0; for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, k = 0.55 - 0.42 * Math.min(1, t / 1.1); lp += (r() - lp) * k; d[i] = t < 0.012 ? 0 : lp * Math.exp(-t / 0.42) * 0.9; } }
+function room(ctx) { // a smooth plate: early taps, then a wide tail whose top end fades first
+  const sr = ctx.sampleRate, n = Math.floor(sr * 2.2), b = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c), r = noise(11 + c * 97); let hi = 0;
+    for (let i = Math.floor(sr * 0.022); i < n; i++) { const t = i / sr, x = r(); hi += (x - hi) * 0.32; d[i] = (hi * 0.8 * Math.exp(-t / 0.5) + (x - hi) * 0.28 * Math.exp(-t / 0.22)) * Math.min(1, (t - 0.022) / 0.02) * 0.62; }
+    [0.013, 0.019, 0.027, 0.036].forEach((t, i) => { d[Math.floor((t + c * 0.0023) * sr)] += [0.5, -0.4, 0.32, -0.25][i]; });
+  }
   return b;
 }
 function crackle(ctx) {
   const sr = ctx.sampleRate, n = sr * 6, b = ctx.createBuffer(2, n, sr), r = noise(5), l = b.getChannelData(0), q = b.getChannelData(1); let h = 0;
-  for (let i = 0; i < n; i++) { h += (r() - h) * 0.25; l[i] = h * 0.05; q[i] = h * 0.05; }
+  for (let i = 0; i < n; i++) { h += (r() - h) * 0.25; l[i] = h * 0.012; q[i] = h * 0.012; }
   for (let p = 0; p < 210; p++) { const at = Math.floor(((r() + 1) / 2) * (n - 400)), amp = (((r() + 1) / 2) ** 4) * 0.9 + 0.06, pan = r(), len = 12 + Math.floor((r() + 1) * 30); for (let i = 0; i < len * 4; i++) { const s = r() * amp * Math.exp(-i / len); l[at + i] += s * (1 - pan * 0.4); q[at + i] += s * (1 + pan * 0.4); } }
   return b;
 }
@@ -203,7 +216,7 @@ function click(ctx, out, t, strong) { const o = ctx.createOscillator(), a = ctx.
 /* ---------- one note ---------- */
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   const inst = song.tracks[e.t].inst, bus = g.track[e.t];
-  if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.7; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
+  if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.6; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
   if (silent) return null;
   const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd;
   let nodes = [], end;
@@ -220,13 +233,13 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
     if (e.k) { const zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.4; }
     else { z = b.zones.reduce((a, x) => (Math.abs(x.n - e.n) < Math.abs(a.n - e.n) ? x : a)); rate = 2 ** ((e.n - z.n) / 12); vol = e.v ** 1.3; }
     const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
-    const wind = e.t === "lead" && /sax|trumpet|flute/.test(inst), full = z.d / rate, hold = e.k ? full : Math.min(full, len), rel = e.k ? 0.02 : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
+    const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, hold = e.k ? full : Math.min(full, len), rel = e.k ? 0.02 : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
     end = Math.min(t + full, t + hold + rel * 5);
     const atk = e.t === "pad" ? 0.09 : wind ? 0.012 : 0.001; amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(vol, t + atk);
     if (!e.k && hold < full) amp.gain.setTargetAtTime(0, t + Math.max(hold, atk), rel);
     let tail = src;
-    if (!e.k) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.3; lp.frequency.value = Math.min(16000, 900 + 9000 * e.v ** 2); src.connect(lp); tail = lp; }
-    tail.connect(amp).connect(bus); src.start(t, b.base + z.o, z.d); src.stop(end + 0.02); nodes = [src];
+    if (!e.k) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.3; lp.frequency.value = Math.min(18000, 2600 + 15000 * e.v ** 2); src.connect(lp); tail = lp; }
+    tail.connect(amp).connect(bus); if (e.x && song.fx.echo) amp.connect(g.throwIn); src.start(t, b.base + z.o, z.d); src.stop(end + 0.02); nodes = [src];
   }
   const v = { kill(at, tc) { if (at >= end) return; const p = amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, tc); nodes.forEach((n) => { try { n.stop(at + tc * 6); } catch {} }); } };
   nodes[0].onended = () => { amp.disconnect(); v.onend?.(); };

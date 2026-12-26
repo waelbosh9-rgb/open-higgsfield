@@ -6,17 +6,23 @@ The app in this folder has no build step: `index.html`, `style.css`, `app.js` (i
 | Used for | Source | Licence |
 | --- | --- | --- |
 | Drum kits, conga, shaker | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), Versilian Studios, played by Austin McMahon | CC0 1.0 |
-| Steinway piano, vibraphone, tenor sax | [VCSL](https://github.com/sgossner/VCSL), Versilian Studios | CC0 1.0 |
+| Vibraphone, tenor sax | [VCSL](https://github.com/sgossner/VCSL), Versilian Studios | CC0 1.0 |
+| Trumpet, muted trumpet, trombone, flute, string sections | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), Versilian Studios | CC0 1.0 |
+| Jazz Bass | [Growlybass](https://github.com/sfzinstruments/karoryfer.growlybass), Karoryfer | CC0 1.0 |
+| Flatwound bass | [Pastabass](https://github.com/sfzinstruments/karoryfer.pastabass), Karoryfer, recorded by spacecoyote | CC0 1.0 |
 | Upright bass | [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass), Karoryfer | CC0 1.0 |
+| Clean guitar | [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar), Karoryfer | CC0 1.0 |
+| Reggae guitar chop | [Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars), Karoryfer, recorded by Brian Wood | CC0 1.0 |
+| Steinway piano | [Splendid Grand Piano](https://github.com/sfzinstruments/SplendidGrandPiano), Akai | Public domain |
 | Rhodes | [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d), Jeff Learman | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Guitars, trumpets, flute, organ, strings, electric bass | FluidR3 GM, Frank Wen, via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Nylon guitar | FluidR3 GM, Frank Wen, via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Pronunciations | [CMUdict](https://github.com/cmusphinx/cmudict), Carnegie Mellon University | BSD, text below |
 | Word frequency order | [SymSpell](https://github.com/wolfgarbe/SymSpell) dictionary, Wolf Garbe | MIT, text below |
 | MP3 export | [lamejs 1.2.1](https://github.com/zhuker/lamejs) (LAME), unmodified in `lame.min.js` | LGPL |
 
-Changes: samples were cut, tuned, levelled, mixed to mono and encoded to MP3. The dusty, lo-fi and modern
-kits are also saturated, repitched, filtered or layered with synthesised sound. The sub bass, 808, vinyl
-crackle and room are synthesised in the browser. Rebuild with `scripts/beats/`.
+Changes: samples were cut, tuned, levelled, equalised and encoded to MP3. The horn section and string section
+are layers of several of the instruments above. Every drum kit except the jazz club kit is also tuned, saturated or layered
+with synthesised sound. The rotary organ, sub bass, 808, trap hats, echo, vinyl crackle and room are synthesised. Rebuild with `scripts/beats/`.
 
 ## CMUdict
 

@@ -1,42 +1,62 @@
 """Builds public/beats/audio/*.mp3 + pack.json from free sample libraries.
 
-Sample files that the maps below call A#1 may sound an octave up (VCSL writes middle C as C3).
-
-Usage: python3 scripts/beats/build-audio.py <dir holding the cloned libraries>
+Usage: python3 scripts/beats/build-audio.py <dir holding the cloned libraries> [instrument ...]
 Needs numpy, scipy, ffmpeg. Sources and licences: public/beats/CREDITS.md
 
 Each instrument becomes ONE mp3 "sprite". It starts with a click so the player
 can find sample zero exactly, whatever padding the mp3 decoder leaves in.
+Everything stays full bandwidth: no bit crushing, and saturation is oversampled.
+Octave names differ between libraries; `shift` corrects them (checked by measuring pitch).
 """
 import json, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
-from scipy.signal import butter, sosfilt
+from scipy.signal import butter, resample_poly, sosfilt, tf2sos
 
 SRC, OUT, SR = Path(sys.argv[1]), Path(__file__).parents[2] / "public/beats/audio", 44100
 PCS = {"c":0,"c#":1,"db":1,"d":2,"d#":3,"eb":3,"e":4,"f":5,"f#":6,"gb":6,"g":7,"g#":8,"ab":8,"a":9,"a#":10,"bb":10,"b":11}
 GAP, HEAD = 0.06, 0.25
 
-def load(p):
-    raw = subprocess.run(["ffmpeg","-v","error","-i",str(p),"-ac","1","-ar",str(SR),"-f","f32le","-"],capture_output=True,check=True).stdout
-    return np.frombuffer(raw, np.float32).copy()
+def load(p, ch=2):
+    raw = subprocess.run(["ffmpeg","-v","error","-i",str(p),"-ac",str(ch),"-ar",str(SR),"-f","f32le","-"],capture_output=True,check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(float).reshape(-1, ch).copy()
 
-def filt(x, kind, f, order=2): return sosfilt(butter(order, f, kind, fs=SR, output="sos"), x)
+def filt(x, kind, f, order=2): return sosfilt(butter(order, f, kind, fs=SR, output="sos"), x, axis=0)
+def bell(x, f, gain, q=1.0):
+    A = 10 ** (gain / 40); w = 2*np.pi*f/SR; al = np.sin(w) / (2*q); c = np.cos(w)
+    b, a = [1+al*A, -2*c, 1-al*A], [1+al/A, -2*c, 1-al/A]
+    return sosfilt(tf2sos(np.array(b)/a[0], np.array(a)/a[0]), x, axis=0)
+def drive(x, k):
+    """Warmth without aliasing: saturate at four times the sample rate."""
+    m = np.abs(x).max(); return resample_poly(np.tanh(resample_poly(x / m, 4, 1, axis=0) * k), 1, 4, axis=0) / np.tanh(k) * m
+def repitch(x, semis):
+    if not semis: return x
+    r = 2 ** (semis / 12); up = resample_poly(x, 4, 1, axis=0); at = np.arange(0, len(up) - 4, r * 4)
+    return np.stack([np.interp(at, np.arange(len(up)), up[:, c]) for c in range(x.shape[1])], 1)
+def peak(x): return np.abs(x).max()
+def shelf(x, f, gain):
+    """Lift everything above f."""
+    return x + (10 ** (gain / 20) - 1) * filt(x, "highpass", f, 1)
+def narrow(x, w):
+    """Keep it wide on headphones, but nothing disappears when a phone plays it in mono."""
+    m, d = x.mean(1), (x[:, 0] - x[:, 1]) / 2; return np.stack([m + d*w, m - d*w], 1)
+def norm(x, p=.9): return x / peak(x) * p
+def add(*xs):
+    n = max(map(len, xs)); return sum(np.pad(x if x.ndim > 1 else np.stack([x, x], 1), ((0, n - len(x)), (0, 0))) for x in xs)
 
 def onset(x, rel=0.03):
-    i = int(np.argmax(np.abs(x) > rel * np.abs(x).max()))
-    return max(0, i - int(.001 * SR))
-
-def shape(x, dur, fade):
-    x = x[onset(x):][: int(dur * SR)].copy()
-    n = min(len(x), int(fade * SR)); x[-n:] *= np.linspace(1, 0, n) ** 1.5
-    k = int(.0008 * SR); x[:k] *= np.linspace(0, 1, k)
+    m = np.abs(x).max(1); return max(0, int(np.argmax(m > rel * m.max())) - int(.001 * SR))
+def shape(x, dur, fade, rel=.03):
+    x = x[onset(x, rel):][: int(dur * SR)].copy()
+    n = min(len(x), int(fade * SR)); x[-n:] *= np.linspace(1, 0, n)[:, None] ** 1.5
+    k = int(.0008 * SR); x[:k] *= np.linspace(0, 1, k)[:, None]
     return x
 
 def pitch(x, note):
     """Exact pitch (midi, fractional) of a take known to be `note`: finds how far out of tune it is."""
-    s = x[onset(x) + int(.12*SR):][: int(.4*SR)]; s = s - s.mean()
+    s = x.mean(1)[onset(x) + int(.12*SR):][: int(.4*SR)]; s = s - s.mean()
+    if len(s) < 4000: return note
     n = 1 << int(np.ceil(np.log2(len(s) * 2)))
     ac = np.fft.irfft(np.abs(np.fft.rfft(s, n)) ** 2)[: len(s)]; ac /= ac[0]
     c = SR / (440 * 2 ** ((note - 69) / 12)); k = max(1, int(1200 // c))   # k periods: finer
@@ -46,122 +66,193 @@ def pitch(x, note):
     m = 69 + 12 * np.log2(SR / lag / 440)
     return m if b > .3 and abs(m - note) < .45 else note
 
-def sprite(name, items, rate="96k"):
-    click = np.zeros(int(HEAD * SR), np.float32); click[: 40] = .9
+def sprite(name, items, stereo):
+    ch = 2 if stereo else 1; click = np.zeros((int(HEAD * SR), ch)); click[: 40] = .9
     parts, zones, t = [click], [], HEAD
     for meta, x in items:
+        x = x if stereo else x.mean(1, keepdims=True)
         zones.append({**meta, "o": round(t, 5), "d": round(len(x) / SR, 4)})
-        pad = np.zeros(int(GAP * SR)); parts += [x, pad]; t += (len(x) + len(pad)) / SR
+        pad = np.zeros((int(GAP * SR), ch)); parts += [x, pad]; t += (len(x) + len(pad)) / SR
     y = np.concatenate(parts).astype(np.float32)
-    subprocess.run(["ffmpeg","-v","error","-y","-f","f32le","-ar",str(SR),"-ac","1","-i","-","-c:a","libmp3lame","-b:a",rate,str(OUT/f"{name}.mp3")],input=y.tobytes(),check=True)
+    subprocess.run(["ffmpeg","-v","error","-y","-f","f32le","-ar",str(SR),"-ac",str(ch),"-i","-","-c:a","libmp3lame","-b:a","160k" if stereo else "128k","-compression_level","0",str(OUT/f"{name}.mp3")],input=y.tobytes(),check=True)
     return name, zones
 
-def tonal(name, files, dur, fade=.4, level=.5, shift=0):
+def finish(name, takes, dur, fade, level, stereo, rel=.03):
+    """takes: (midi note, audio). Evens out loudness from note to note."""
     items = []
+    for m, x in sorted(takes, key=lambda t: t[0]):
+        x = shape(x, dur, fade, rel); r = np.sqrt(np.mean(x[: int(.5*SR)] ** 2)); x = x * (level * .32 / r); x = x * min(1, .89 / peak(x))
+        items.append(({"n": round(float(m), 3)}, x))
+    print(name, [i[0]["n"] for i in items], flush=True)
+    return sprite(name, items, stereo)
+
+def notes(files, shift=0):
     for f, note, octv in files:
-        g = PCS[note.lower()] + 12 * (int(octv) + 1) + shift
-        x = load(f); m = pitch(x, g)
-        x = shape(x, dur, fade); r = np.sqrt(np.mean(x[: int(.5*SR)] ** 2)); x = x * (level * .32 / r)
-        p = np.abs(x).max(); x = x * min(1, .89 / p)
-        items.append(({"n": round(float(m), 3), "f": f"{note}{octv}"}, x))
-    items.sort(key=lambda z: z[0]["n"])
-    print(name, [(i[0]["f"], i[0]["n"]) for i in items], flush=True)
-    return sprite(name, items)
+        g = PCS[note.lower()] + 12 * (int(octv) + 1) + shift; x = load(f); yield pitch(x, g), x
+def tonal(name, files, dur, fade=.4, level=.5, shift=0, stereo=False, fx=lambda x, m: x, rel=.03):
+    return finish(name, [(m, fx(x, m)) for m, x in notes(files, shift)], dur, fade, level, stereo, rel)
+
+def bass_fx(top, body):
+    """Even, solid lows: bring each note's fundamental up to its second harmonic, clear rumble below it."""
+    def fx(x, m):
+        f = 440 * 2 ** ((m - 69) / 12); s = x[onset(x):][: int(.7*SR), 0]; F = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 17)); hz = np.arange(len(F)) * SR / (1 << 17)
+        amp = lambda h: F[(hz > h*.94) & (hz < h*1.06)].max()
+        lift = np.clip(20*np.log10(amp(2*f) / amp(f)) + 2, 0, 10)
+        y = norm(bell(filt(x, "highpass", f*.7), f, lift, 1.4), 1)
+        return filt(bell(drive(y, 1.3), 800, body, .7), "lowpass", top)   # the drive adds overtones, so small speakers still hear the line
+    return fx
 
 def rx(folder, pat):
     return [(p, *m.groups()) for p in sorted((SRC / folder).rglob("*")) if (m := re.search(pat, str(p)))]
 
-# ---------- drums: blend the close, overhead and room-ish mics of the same hit ----------
+# ---------- horns: trumpet, trombone and tenor sax playing the same note together ----------
+def horns():
+    def bank(files, shift): return [(p, PCS[n.lower()] + 12*(int(o)+1) + shift) for p, n, o in files]
+    tp = bank(rx("vsco2/Brass/Trumpet/sus", r"/sus/.*_([A-G]#?)(\d)_v[23]_rr1"), 12)
+    tb = bank(rx("vsco2/Brass/Tenor Trombone/sus", r"_([A-G]#?)(\d)_v[34]_"), 12)
+    sx = bank(rx("vcsl", r"BrettTenor_Vib_Main_([A-G]#?)(\d)_"), 12)
+    out = []
+    for n in range(53, 81, 3):
+        layers = []
+        for b, g, pan, off in ((tp, .75, .35, 0), (tb, .8, -.35, 0 if n < 66 else -12), (sx, .6, .05, 0 if n < 75 else -12)):
+            p, m = min(b, key=lambda t: abs(t[1] - n - off)); x = load(p); x = repitch(x, n + off - pitch(x, m)); x = shape(x, 1.9, .3, .12)
+            layers.append(x / np.sqrt(np.mean(x[: SR//2] ** 2)) * .1 * g * np.array([1 - pan, 1 + pan]))
+        out.append((n, narrow(shelf(filt(add(*layers), "highpass", 110), 3500, 4), .75)))
+    return finish("horns", out, 1.9, .25, .45, True, .05)
+
+def strings():
+    secs = {"cello": rx("vsco2/Strings/Cello Section/susvib", r"_([A-G]#?)(\d)_v3"), "viola": rx("vsco2/Strings/Viola Section/susvib", r"_([A-G]#?)(\d)_v2"), "violin": rx("vsco2/Strings/Violin Section/susVib", r"_([A-G]#?)(\d)_v2")}
+    out = []
+    for lab in "E1 G1 B1 D2 F2 G2 B2 D3 F3 A3 C4 E4 G4 B4".split():
+        ls = []
+        for sec, files in secs.items():
+            for p, n, o in files:
+                if n + o == lab and not (sec == "cello" and lab in ("B2", "D3", "G2")):
+                    m = PCS[n.lower()] + 12*(int(o)+2); x = load(p); x = shape(repitch(x, m - pitch(x, m)), 4.6, 1.2, .2); ls.append(x / np.sqrt(np.mean(x[SR//2: 2*SR] ** 2)) * .1)
+        out.append((m, narrow(shelf(filt(add(*ls), "highpass", 70), 3000, 4), .65)))
+    return finish("strings", out, 4.6, 1.2, .42, True, .01)
+
+# ---------- organ: nine tonewheel drawbars and a rotating speaker, calculated from scratch ----------
+def organ():
+    t = np.arange(int(3.2*SR)) / SR; out = []; rng = np.random.default_rng(3)
+    for n in range(40, 89, 4):
+        f = 440 * 2 ** ((n - 69) / 12); ch = []
+        for side in (0, np.pi * .55):
+            y = np.zeros(len(t))
+            for mult, g in ((.5,.75),(1.5,.55),(1,.95),(2,.5),(3,.28),(4,.2),(6,.06),(8,.07)):
+                if f*mult < 9000: y += g * np.sin(2*np.pi*f*mult*t + rng.random()*6.28 + f*mult*2*np.pi*.00005*np.sin(2*np.pi*5.9*t + side))
+            ch.append(y * (1 + .13*np.sin(2*np.pi*5.9*t + side + 1)))
+        y = narrow(np.stack(ch, 1), .6); y = drive(y, .9); k = filt(rng.standard_normal((len(t), 2)), "highpass", 2500) * np.exp(-t/.004)[:, None] * .1 * peak(y)
+        e = np.minimum(1, t/.004)[:, None]; out.append((n, filt((y + k) * e, "lowpass", 8000)))
+    return finish("organ", out, 3.2, .2, .42, True)
+
+# ---------- drums: blend the close and stereo overhead mics of the same hit ----------
 VD = SRC / "virtuosity_drums/Samples"
 def hit(rel, mics):
     xs = []
     for mic, g in mics.items():
-        d, f = rel.split("/"); p = VD / mic / d / f"{mic}_{f}.flac"
-        xs.append(load(p) * g)
-    n = max(map(len, xs)); return sum(np.pad(x, (0, n - len(x))) for x in xs)
-def norm(x, p=.9): return x / np.abs(x).max() * p
-def crunch(x, drive=2.5, bits=12, sr=26040):
-    x = np.tanh(norm(x, 1) * drive) / np.tanh(drive)
-    idx = (np.floor(np.arange(len(x)) * sr / SR) * SR / sr).astype(int)
-    return np.round(x[np.minimum(idx, len(x)-1)] * 2**(bits-1)) / 2**(bits-1)
-def repitch(x, semis):
-    r = 2 ** (semis / 12); return np.interp(np.arange(0, len(x) - 1, r), np.arange(len(x)), x)
+        d, f = rel.split("/"); xs.append(load(VD / mic / d / f"{mic}_{f}.flac") * g)
+    return add(*xs)
 def sine_kick(dur=.42, f0=125, f1=48, sweep=.035, decay=.16):
     t = np.arange(int(dur*SR)) / SR; f = f1 + (f0 - f1) * np.exp(-t / sweep)
-    return np.sin(2*np.pi*np.cumsum(f)/SR) * np.exp(-t / decay)
-def add(a, b):
-    n = max(len(a), len(b)); return np.pad(a, (0, n-len(a))) + np.pad(b, (0, n-len(b)))
+    return np.sin(2*np.pi*np.cumsum(f)/SR) * np.exp(-t / decay) * np.minimum(1, t/.0006)
 
-KM, SM, HM = {"kickmic":1,"mid":.5,"oh":.25}, {"snaremic":1,"mid":.6,"oh":.5}, {"mid":.7,"oh":1}
+KM, SM, HM = {"kickmic":1,"mid":.35,"oh":.2}, {"snaremic":1,"mid":.35,"oh":.7}, {"mid":.35,"oh":1}
 def take(rel, mics, dur, fade): return shape(hit(rel, mics), dur, fade)
 
 def raw_kit():
     k = {"kick":[take(f"kick/kick_snoff_vl{v}_rr{r}", KM, .5, .25) for v, r in ((3,1),(3,2),(4,1))],
-         "snare":[take(f"snare/snare_center_vl{v}", SM, .55, .3) for v in (28,29,30)],
+         "snare":[take(f"snare/snare_center_vl{v}", SM, .6, .35) for v in (28,29,30)],
          "ghost":[take(f"snare/snare_center_vl{v}", SM, .25, .15) for v in (3,4,6)],
-         "rim":[take(f"snare/snare_crossstick_vl{v}", SM, .3, .2) for v in (10,14)],
-         "hat":[take(f"hh/hh_closed_vl{v}_rr{r}", HM, .22, .12) for v, r in ((2,1),(2,2),(3,1),(3,2))],
-         "open":[take(f"hh/hh_half_vl3_rr{r}", HM, .7, .4) for r in (1,2)],
-         "ride":[take(f"ride/ride_ride_vl2_rr{r}", HM, 1.8, 1.2) for r in (1,2,3)],
-         "crash":[take("crash/crash_crash_vl2_rr1", HM, 3.0, 2.2)]}
+         "rim":[take(f"snare/snare_crossstick_vl{v}", SM, .35, .25) for v in (12,14,16)],
+         "hat":[filt(take(f"hh/hh_closed_vl{v}_rr{r}", HM, .22, .12), "highpass", 350) for v, r in ((2,1),(2,2),(3,1),(3,2))],
+         "open":[filt(take(f"hh/hh_half_vl3_rr{r}", HM, .7, .4), "highpass", 350) for r in (1,2)],
+         "ride":[filt(take(f"ride/ride_ride_vl2_rr{r}", HM, 1.8, 1.2), "highpass", 250) for r in (1,2,3)],
+         "crash":[filt(take("crash/crash_crash_vl2_rr1", HM, 3.0, 2.2), "highpass", 250)],
+         "tomh":[take(f"htom/htom_center_vl{v}", {"mid":1,"oh":.8}, .6, .4) for v in (9,12)],
+         "toml":[take(f"ltom/ltom_center_vl{v}", {"mid":1,"oh":.8}, .8, .5) for v in (9,12)]}
     P = VD / "perc/mid"
     k["shaker"] = [shape(filt(load(P/f"shaker/LShaker_Shake1{d}_rr{r}_Mid.wav"),"highpass",900), .22, .1) for d, r in (("D",1),("U",1),("D",2))]
     k["perc"] = [shape(load(P/f"conga/{f}_Mid.wav"), .45, .25) for f in ("Conga_22_HitN_51_100_rr1","Conga_17_HitHM1_71_127_rr1","Conga_22_HitN_51_100_rr2")]
     return k
 
-LV = {"kick":.95,"snare":.85,"ghost":.6,"rim":.7,"hat":.55,"open":.55,"ride":.55,"crash":.6,"shaker":.5,"perc":.7}
+LV = {"kick":.95,"snare":.85,"ghost":.5,"rim":.8,"hat":.85,"open":.8,"ride":.7,"crash":.75,"shaker":.6,"perc":.7,"tomh":.8,"toml":.85}
 def kits():
-    base = raw_kit()
-    jazz = {k: [x.copy() for x in v] for k, v in base.items()}
-    jazz["kick"] = [add(norm(filt(x,"lowpass",5000)), .35 * sine_kick(.3, 95, 55, .03, .1)) for x in base["kick"]]
-    dusty = {k: [crunch(repitch(x, {"snare":-1.5,"ghost":-1.5,"hat":-1,"open":-1}.get(k, 0)), 1.7 if k in ("hat","open","ride","crash","shaker") else 2.6) for x in v] for k, v in base.items()}
-    dusty["kick"] = [crunch(add(norm(filt(x,"lowpass",3500)), .9 * sine_kick(.34, 120, 52, .03, .13)), 2.4) for x in base["kick"]]
-    dusty["snare"] = [filt(add(x, .35 * crunch(base["rim"][0], 3)), "highpass", 110) for x in dusty["snare"]]
-    lofi = {k: [filt(crunch(repitch(x, -2), 1.6, 10, 18000), "lowpass", 5200 if k not in ("kick",) else 2200, 2) for x in v] for k, v in base.items()}
-    lofi["kick"] = [filt(add(norm(filt(x,"lowpass",900)), 1.1 * sine_kick(.36, 90, 47, .04, .16)), "lowpass", 2500) for x in base["kick"]]
-    lofi["snare"] = [filt(add(.7*norm(a), .8*norm(crunch(repitch(b,-2),1.5,10,18000))), "lowpass", 4800) for a, b in zip(lofi["snare"], base["rim"]*2)]
-    # modern: synthesised body, real cymbals. No third-party samples in the synth part.
-    rng = np.random.default_rng(7); t = np.arange(int(.32*SR))/SR
-    def clap():
-        n = filt(filt(rng.standard_normal(len(t)),"highpass",900),"lowpass",7500); e = np.exp(-t/.075)
-        for d in (0,.011,.022): e = np.maximum(e*.75, np.where(t>=d, np.exp(-(t-d)/.006), 0)) if d else e
-        return norm(n*e)
-    mod = {k: [x.copy() for x in v] for k, v in base.items()}
-    mod["kick"] = [np.tanh(1.8*sine_kick(.5, 210, 46, .022, .2))]
-    mod["snare"] = [shape(add(.9*clap(), .55*norm(b)), .4, .2) for b in base["snare"][:2]]
+    base = raw_kit(); rng = np.random.default_rng(7); t = np.arange(int(.32*SR))/SR
+    rs = [take(f"snare/snare_rimshot_vl{v}", SM, .6, .35) for v in (9,10,11)]
+    dry = [take(f"snareoff/snareoff_center_vl{v}", SM, .4, .25) for v in (10,11,12)]
+    copy = lambda: {k: [x.copy() for x in v] for k, v in base.items()}
+    def clap(tail=.075):
+        def one():
+            n = filt(filt(rng.standard_normal(int(.6*SR)),"highpass",900),"lowpass",9000); u = np.arange(len(n))/SR; e = np.exp(-u/tail)
+            for d in (.011,.022): e = np.maximum(e*.8, np.where(u>=d, np.exp(-(u-d)/.006), 0))
+            return n*e
+        l, r = one(), one(); return norm(np.stack([l*.8+r*.4, r*.8+l*.4], 1))
+    def room(x, secs, g):   # a short plate, wide and dark
+        u = np.arange(int(secs*3*SR))/SR; ir = filt(filt(rng.standard_normal((len(u),2)),"lowpass",6500),"highpass",300) * np.exp(-u/secs)[:,None]; n = len(x)+len(ir); N = 1 << int(np.ceil(np.log2(n)))
+        w = np.fft.irfft(np.fft.rfft(x, N, axis=0) * np.fft.rfft(ir, N, axis=0), N, axis=0)[:n]; return add(x, w/peak(w)*peak(x)*g)
+    kick = lambda x, top, *sine: add(norm(filt(x, "lowpass", top)), sine[0] * sine_kick(*sine[1:]))
+
+    jazz = copy(); jazz["kick"] = [kick(x, 6000, .4, .3, 95, 55, .03, .1) for x in base["kick"]]
+    # boom bap: warm and thick, tuned down a touch
+    dusty = {k: [drive(repitch(x, {"snare":-1,"ghost":-1}.get(k, 0)), 1.1 if k in ("hat","open","ride","crash","shaker") else 1.7) for x in v] for k, v in base.items()}
+    dusty["kick"] = [drive(kick(x, 5000, .9, .36, 125, 52, .03, .14), 1.5) for x in base["kick"]]
+    dusty["snare"] = [bell(drive(add(norm(repitch(a,-1)), .5*norm(b)), 1.5), 210, 3) for a, b in zip(base["snare"], rs)]
+    # lo-fi: soft edges, no hiss
+    lofi = {k: [filt(drive(repitch(x, -2), 1.3), "lowpass", 8500 if k != "kick" else 3000) for x in v] for k, v in base.items()}
+    lofi["kick"] = [filt(kick(x, 1500, 1.1, .36, 90, 48, .04, .16), "lowpass", 3500) for x in base["kick"]]
+    lofi["snare"] = [filt(add(.7*norm(repitch(a,-2)), .7*norm(b)), "lowpass", 7500) for a, b in zip(base["snare"], base["rim"])]
+    # New York: hard knock up front, tight hats
+    ny = copy(); ny["kick"] = [drive(add(kick(x, 9000, 1.15, .4, 170, 54, .02, .15), .25*norm(filt(x,"highpass",2500))), 1.7) for x in base["kick"]]
+    ny["snare"] = [shape(room(drive(bell(bell(add(norm(a), .75*norm(repitch(b,-1)), .22*clap(.05)), 195, 4, 1.2), 5200, 2.5, .8), 1.9), .11, .12), .6, .3) for a, b in zip(rs, base["snare"])]
+    ny["hat"] = [bell(shape(x, .13, .08), 9000, 3, .7) for x in base["hat"]]
+    # slow motion: low, long and wide
+    slow = copy(); slow["kick"] = [drive(add(kick(repitch(x,-3), 6000, 1.3, .75, 140, 44, .035, .3), .15*norm(filt(x,"highpass",2500))), 1.5) for x in base["kick"]]
+    slow["snare"] = [shape(room(drive(bell(add(norm(repitch(a,-3)), .6*norm(repitch(b,-3)), .45*clap(.09)), 165, 4, 1.1), 1.5), .3, .3), 1.25, .8) for a, b in zip(rs, base["snare"])]
+    slow["hat"] = [repitch(x, -1) for x in base["hat"]]
+    # reggae: dead kick, high dry snare, loud side-stick, crisp hats
+    reg = copy(); reg["kick"] = [drive(kick(x, 3800, 1.0, .3, 105, 58, .025, .1), 1.4) for x in base["kick"]]
+    reg["snare"] = [bell(drive(add(norm(repitch(a, 3)), .7*norm(repitch(b, 2))), 1.4), 420, 2.5) for a, b in zip(dry, rs)]
+    reg["rim"] = [shape(room(bell(repitch(x, 1), 1700, 3, 1), .08, .1), .4, .2) for x in base["rim"]]
+    reg["hat"] = [bell(x, 8500, 2.5, .7) for x in base["hat"]]; reg["tomh"] = [repitch(x, 5) for x in base["tomh"]]; reg["toml"] = [repitch(x, 4) for x in base["toml"]]
+    # dancehall: electronic weight under the live kit
+    dance = copy(); dance["kick"] = [drive(add(norm(sine_kick(.5, 190, 50, .022, .2)), .35*norm(filt(x,"highpass",900))), 1.6) for x in base["kick"]]
+    dance["snare"] = [shape(drive(bell(add(.9*norm(repitch(a, 2)), .7*norm(repitch(b, 3)), .35*clap(.05)), 240, 3), 1.6), .45, .25) for a, b in zip(rs, dry)]
+    dance["rim"] = reg["rim"]; dance["tomh"] = reg["tomh"]; dance["toml"] = reg["toml"]; dance["hat"] = ny["hat"]
+    # trap: synthesised body and hats, band-limited so nothing folds back
+    mod = copy(); mod["kick"] = [np.stack([drive(sine_kick(.5, 210, 46, .022, .2)[:,None], 1.7)[:,0]]*2, 1)]
+    mod["snare"] = [shape(add(.9*clap(), .55*norm(b)), .45, .2) for b in base["snare"][:2]]
     def tick(d, dur):
-        u = np.arange(int(dur*SR))/SR; m = sum(np.sign(np.sin(2*np.pi*f*u)) for f in (3520.,4186.,5274.,6271.,7902.,8870.))
-        return norm(filt(m + 1.5*rng.standard_normal(len(u)),"highpass",7200,4)*np.exp(-u/d))
+        u = np.arange(int(dur*SR))/SR; m = sum(np.sin(2*np.pi*f*h*u)/h for f in (3520.,4186.,5274.,6271.,7902.,8870.) for h in (1,3,5) if f*h < 19000)
+        return norm(filt(m[:,None] + 1.2*rng.standard_normal((len(u),2)),"highpass",7200,4)*np.exp(-u/d)[:,None])
     mod["hat"] = [tick(.022,.12), tick(.026,.12)]; mod["open"] = [tick(.14,.5)]
     out = []
-    for name, kit in (("kit-jazz",jazz),("kit-dusty",dusty),("kit-lofi",lofi),("kit-modern",mod)):
-        items = [({"k": k}, shape(norm(x, LV[k]), 9, .05)) for k, v in kit.items() for x in v]
-        out.append(sprite(name, items, "128k"))
+    for name, kit in (("kit-jazz",jazz),("kit-dusty",dusty),("kit-lofi",lofi),("kit-modern",mod),("kit-ny",ny),("kit-slow",slow),("kit-reggae",reg),("kit-dance",dance)):
+        out.append(sprite(name, [({"k": k}, shape(norm(x if x.ndim > 1 else np.stack([x,x],1), LV[k]), 9, .05)) for k, v in kit.items() for x in v], True))
     return out
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     G = lambda n: rx("midi-js-soundfonts/FluidR3_GM/" + n + "-mp3", r"/(C|Eb|Gb|A)(\d)\.mp3$")
-    rng = lambda fs, lo, hi: [f for f in fs if lo <= PCS[f[1].lower()] + 12*(int(f[2])+1) <= hi]
-    jobs = [
-      lambda: tonal("rhodes", rng(rx("jlearman.jrhodes3d", r"A_\d+__([A-G])(\d)_4\."), 34, 90), 4.0, 1.2),
-      lambda: tonal("piano", rx("vcsl", r"Steinway B/Sus/.*Close_(C|E|G#)(\d)_vl3"), 4.0, 1.2),
-      lambda: tonal("vibes", rx("vcsl", r"Vibes_soft_([A-G])(\d)_v2"), 3.2, 1.2, shift=12),
-      lambda: tonal("sax", rx("vcsl", r"BrettTenor_Vib_Main_([A-G]#?)(\d)_"), 2.6, .3, shift=12),
-      lambda: tonal("upright", rx("karoryfer.meatbass", r"pizz/(a|c|eb|gb)([1-3])_vl3_rr1"), 1.9, .5, .6),
-      lambda: tonal("ebass", rng(G("electric_bass_finger"), 24, 58), 2.2, .5, .6),
-      lambda: tonal("guitar", rng(G("electric_guitar_jazz"), 40, 86), 2.6, .8),
-      lambda: tonal("nylon", rng(G("acoustic_guitar_nylon"), 40, 86), 2.4, .8),
-      lambda: tonal("mutetrumpet", rng(G("muted_trumpet"), 52, 86), 2.2, .3),
-      lambda: tonal("trumpet", rng(G("trumpet"), 52, 86), 2.2, .3),
-      lambda: tonal("flute", rng(G("flute"), 58, 93), 2.2, .3),
-      lambda: tonal("organ", rng(G("drawbar_organ"), 40, 86), 2.8, .2),
-      lambda: tonal("strings", rng(G("string_ensemble_1"), 40, 86), 2.9, .3),
-      kits]
-    pack = {}
+    rng = lambda fs, lo, hi, shift=0: [f for f in fs if lo <= PCS[f[1].lower()] + 12*(int(f[2])+1) + shift <= hi]
+    clear = lambda f: (lambda x, m: filt(x, "highpass", f))
+    jobs = {
+      "rhodes": lambda: tonal("rhodes", rng(rx("jlearman.jrhodes3d", r"A_\d+__([A-G])(\d)_4\."), 34, 90), 4.5, 1.4, stereo=True, fx=clear(45)),
+      "piano": lambda: tonal("piano", rng(rx("splendid/Samples", r"M[Ff] (C|D|F|A)(\d)\."), 33, 92, 12), 4.2, 1.4, shift=12, stereo=True, fx=lambda x, m: narrow(shelf(bell(filt(x, "highpass", 35), 300, -2, .8), 2500, 5), .55)),
+      "vibes": lambda: tonal("vibes", rx("vcsl", r"Vibes_soft_([A-G])(\d)_v2"), 3.2, 1.2, shift=12, stereo=True, fx=clear(120)),
+      "sax": lambda: tonal("sax", rx("vcsl", r"BrettTenor_Vib_Main_([A-G]#?)(\d)_"), 2.6, .3, shift=12, fx=clear(90)),
+      "upright": lambda: tonal("upright", rx("karoryfer.meatbass", r"pizz/(a|c|eb|gb)([1-3])_vl3_rr1"), 2.4, .7, .6, fx=bass_fx(6500, 1.5)),
+      "ebass": lambda: tonal("ebass", rng(rx("k.growlybass/sustain", r"([a-g]b?)(\d)_f_rr1"), 24, 58, -12), 3.6, .8, .6, shift=-12, fx=bass_fx(5200, 1)),
+      "flatbass": lambda: tonal("flatbass", rng(rx("k.pastabass/samples/fetuccine", r"([a-g]b?)(\d)_vl3_rr1"), 24, 58, -12), 3.6, .8, .6, shift=-12, fx=bass_fx(4200, 5)),
+      "guitar": lambda: tonal("guitar", rx("k.shinyguitar/Samples/electric", r"/([a-g]b?)(\d)_vl3"), 3.0, .9, fx=clear(75)),
+      "skank": lambda: tonal("skank", rng(rx("k.black-and-green-guitars/Samples/green/stac", r"_(c|eb|gb|a)(\d)_rr1"), 44, 84, -12), .5, .25, shift=-12, fx=lambda x, m: bell(filt(x, "highpass", 220), 2600, 4, .8)),
+      "nylon": lambda: tonal("nylon", rng(G("acoustic_guitar_nylon"), 40, 86), 2.4, .8),
+      "mutetrumpet": lambda: tonal("mutetrumpet", rx("vsco2/Brass/Trumpet/harmonM-sus", r"_([A-G]#?)(\d)_v3"), 2.6, .3, shift=12, stereo=True, fx=clear(170), rel=.12),
+      "trumpet": lambda: tonal("trumpet", rx("vsco2/Brass/Trumpet/susvib", r"_([A-G]#?)(\d)_v[23]_"), 2.6, .3, shift=12, stereo=True, fx=clear(150), rel=.12),
+      "flute": lambda: tonal("flute", rx("vsco2/Woodwinds/Flute/susvib", r"_([A-G]#?)(\d)_v1_1"), 2.6, .3, shift=12, stereo=True, fx=clear(230), rel=.15),
+      "horns": horns, "organ": organ, "strings": strings, "kits": kits}
+    pick = sys.argv[2:] or list(jobs); old = OUT / "pack.json"; pack = json.loads(old.read_text()) if sys.argv[2:] else {}
     with ThreadPoolExecutor(4) as ex:
-        for r in ex.map(lambda j: j(), jobs):
+        for r in ex.map(lambda j: jobs[j](), pick):
             for name, z in (r if isinstance(r, list) else [r]): pack[name] = z
-    for z in pack.values():
-        for i in z: i.pop("f", None)
-    (OUT / "pack.json").write_text(json.dumps(pack, separators=(",", ":")))
+    old.write_text(json.dumps(pack, separators=(",", ":")))
