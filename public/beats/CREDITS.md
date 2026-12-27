@@ -28,6 +28,7 @@ The app in this folder has no build step: `index.html`, `style.css`, `app.js` (i
 | Song splitter, Quick (`split/quick-*.bin`) | [Spleeter](https://github.com/deezer/spleeter) 4 stems, copyright (c) 2019-present Deezer SA, from the [ONNX conversion](https://huggingface.co/Best-Practice/spleeter-4stems-onnx) (Apache-2.0); weights stored here as 8 bit | MIT |
 | Song splitter, Best (`split/best-*.bin`) | [HTDemucs](https://github.com/facebookresearch/demucs), copyright (c) Meta Platforms, Inc. and affiliates, from the [ONNX conversion](https://huggingface.co/ModernMube/HTDemucs_onnx) (MIT); graph slimmed and weights stored here as 8 bit | MIT |
 | Running the splitter (`split/ort.js`, `split/ort.wasm`) | [ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime), copyright (c) Microsoft Corporation | MIT |
+| Lettering (`fonts/`) | Limelight, Copyright 2011 The Limelight Project Authors; Archivo, Copyright The Archivo Project Authors | SIL Open Font License 1.1 |
 
 Changes: samples were cut, tuned, levelled, equalised and encoded to MP3. The horn section and string section
 are layers of several of the instruments above. Most drum kits are also tuned, saturated or layered
@@ -113,3 +114,20 @@ with synthesised sound. The rotary organ, sub bass, 808 bass, 808 kit, trap hats
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
+
+## Photographs
+
+All from Wikimedia Commons, scaled down and shown cropped with dark edges. Files under a ShareAlike licence stay under that licence. Nobody shown endorses this app.
+
+| File | Subject | Photographer | Licence |
+| --- | --- | --- | --- |
+| `photos/beat.webp` | [Grandmaster Flash, Meltdown Festival, 2014](https://commons.wikimedia.org/wiki/File:Grandmaster_Flash_-_James_Lavelle%27s_Meltdown_Festival_2014.jpg) | Victor Frankowski / Southbank Centre | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
+| `photos/time.webp` | [DJ Gruff on the decks](https://commons.wikimedia.org/wiki/File:DJ_Gruff.jpg) | Cecily bang | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| `photos/drums.webp` | [J Dilla's Akai MPC3000, Smithsonian](https://commons.wikimedia.org/wiki/File:MPC_3000_Limited_Edition.jpg) | Smithsonian Institution | [CC0](http://creativecommons.org/publicdomain/zero/1.0/) |
+| `photos/bass.webp` | [Damian Marley, Boardmasters, 2022](https://commons.wikimedia.org/wiki/File:Boardmasters2022_(10_of_246)_(52301480419).jpg) | Raph_PH | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
+| `photos/chords.webp` | [Grandmaster Flash, Positivus Festival, 2017](https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-292_(35873074531).jpg) | Krists Luhaers | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
+| `photos/melody.webp` | [Wu-Tang Clan, Glastonbury, 2019](https://commons.wikimedia.org/wiki/File:Wu_Tang_Clan_West_Holts_Stage_Glastonbury_2019_012.jpg) | Simoncromptonreid | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| `photos/write.webp` | [Nas, 80/35 festival, 2016](https://commons.wikimedia.org/wiki/File:Nas_80-35_Fest_2016_-_27943853600.jpg) | Max Goldberg | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
+| `photos/split.webp` | [Radio studio, Overpelt, 1985](https://commons.wikimedia.org/wiki/File:Live_studio.jpg) | Xpeditionevents | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| `photos/mix.webp` | [Grandmaster Flash, Positivus Festival, 2017](https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-281_(35873093461).jpg) | Krists Luhaers | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
+| `photos/save.webp` | [RZA, Øyafestivalen, 2013](https://commons.wikimedia.org/wiki/File:RZA_from_the_Wu-Tang_Clan_at_%C3%98yafestivalen_2013.jpg) | Jørund Føreland Pedersen | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |

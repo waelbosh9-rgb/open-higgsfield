@@ -75,7 +75,7 @@ function tab(k) {
   for (const p of document.querySelectorAll("[data-page]")) p.hidden = p.dataset.page !== k;
   for (const b of $("tabs").children) { if (b.dataset.tab === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   for (const l of document.querySelectorAll(`[data-page="${k}"] .list>div`)) reveal(l);
-  if (k === "write") drawPad(); if (k === "split") drawSheet(); if (moved) { scrollTo(0, 0); persist(); }
+  $("club").style.setProperty("--art", `url(photos/${k}.webp)`); $("club").style.setProperty("--ty", SHOT[k][1].split(" ")[1]); $("shot").textContent = SHOT[k][0]; if (k === "write") drawPad(); if (k === "split") drawSheet(); if (moved) { scrollTo(0, 0); persist(); }
 }
 // What the listener is hearing, in words: this chord, its notes, the next one.
 function showChord(i) {
@@ -146,6 +146,7 @@ async function saveSound(k) {
   try { const buf = await eng.render(s, n, { only: isDrum(k) ? "drums" : k, onProgress: (p) => msg(`Making ${name.toLowerCase()}, ${Math.round(p * 100)}%`) }); await saveFile(`${fileName()}-${name.toLowerCase().replace(/\W+/g, "-")}.wav`, new Blob([toWav(buf)], { type: "audio/wav" })); msg(`${name} saved, ${n} ${n === 1 ? "bar" : "bars"}.`); }
   catch (e) { msg(e?.code === "declined" ? "Not saved." : e?.message ? `${name} was not saved. ${e.message}` : `${name} was not saved. Try again.`); } finally { saving = false; drawSheet(); }
 }
+const SHOT = {"beat": ["Grandmaster Flash, Meltdown Festival, 2014. Photo: Victor Frankowski / Southbank Centre, CC BY 2.0", "50% 24%"], "time": ["DJ Gruff on the decks. Photo: Cecily bang, CC BY-SA 4.0", "50% 50%"], "drums": ["J Dilla's Akai MPC3000, Smithsonian. Photo: Smithsonian Institution, CC0", "50% 42%"], "bass": ["Damian Marley, Boardmasters, 2022. Photo: Raph_PH, CC BY 2.0", "50% 16%"], "chords": ["Grandmaster Flash, Positivus Festival, 2017. Photo: Krists Luhaers, CC BY 2.0", "50% 60%"], "melody": ["Wu-Tang Clan, Glastonbury, 2019. Photo: Simoncromptonreid, CC BY-SA 4.0", "50% 22%"], "write": ["Nas, 80/35 festival, 2016. Photo: Max Goldberg, CC BY 2.0", "50% 30%"], "split": ["Radio studio, Overpelt, 1985. Photo: Xpeditionevents, CC BY-SA 4.0", "50% 40%"], "mix": ["Grandmaster Flash, Positivus Festival, 2017. Photo: Krists Luhaers, CC BY 2.0", "50% 24%"], "save": ["RZA, Øyafestivalen, 2013. Photo: Jørund Føreland Pedersen, CC BY-SA 3.0", "50% 22%"]};
 /* splitting a finished song into its parts */
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, spell = (s) => (s < 50 ? `about ${Math.max(5, Math.ceil(s / 5) * 5)} seconds` : `about ${Math.ceil(s / 60)} ${Math.ceil(s / 60) === 1 ? "minute" : "minutes"}`);
 const small = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) || (navigator.deviceMemory ?? 8) < 8;
@@ -297,6 +298,15 @@ function tap() { const t = performance.now(); if (t - taps.at(-1) > 2000) taps =
 const inClaude = !!window.claude?.use, dl = inClaude ? window.claude.use("downloads").catch(() => null) : null;
 async function saveFile(filename, blob) {
   if (inClaude) { const d = await dl; if (!d) throw Error("Saving files is not available in this view."); await d.save({ filename, data: blob }); return; }
+  const ios = window.webkit?.messageHandlers?.sixteensSave;
+  if (ios) { // the iPhone app takes the file a piece at a time, then opens the share sheet
+    const b = new Uint8Array(await blob.arrayBuffer()), step = 393216; if (!b.length) throw new Error("There was nothing to save.");
+    for (let i = 0; i < b.length; i += step) { let s = ""; const part = b.subarray(i, i + step); for (let k = 0; k < part.length; k += 32768) s += String.fromCharCode(...part.subarray(k, k + 32768)); await ios.postMessage({ name: filename, first: i === 0, last: i + step >= b.length, data: btoa(s) }); }
+    return; }
+  if (window.SixteensAndroid) { // the Android app writes the file itself, a piece at a time
+    const id = window.SixteensAndroid.begin(filename, blob.type || "application/octet-stream"); if (!id) throw new Error("There is no room to save on this phone.");
+    const b = new Uint8Array(await blob.arrayBuffer()); for (let i = 0; i < b.length; i += 393216) { let s = ""; const part = b.subarray(i, i + 393216); for (let k = 0; k < part.length; k += 32768) s += String.fromCharCode(...part.subarray(k, k + 32768)); if (!window.SixteensAndroid.write(id, btoa(s))) throw new Error("There is no room to save on this phone."); }
+    window.SixteensAndroid.end(id); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 const fileName = () => `sixteens-${song.style}-${M.KEYS[song.key]}-${song.mode}-${song.bpm}bpm`.toLowerCase();
@@ -459,3 +469,11 @@ function start(d) {
 window.studio = { eng, tab, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+// Opened inside Claude, the studio can be installed as an app with its own window and icon.
+if (inClaude) window.claude.use("desktop").then(async (d) => {
+  if ((await d?.install?.state?.()) !== "available") return; const b = $("install"); b.hidden = false;
+  b.onclick = async () => { try { await d.install.request(); if ((await d.install.state()) === "installed") b.hidden = true; } catch { say("Not installed."); } };
+}).catch(() => {});
+// On its own web address the studio keeps itself on the phone, so it opens from the home screen with no internet.
+if (!inClaude && !window.SixteensAndroid && location.protocol === "https:" && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

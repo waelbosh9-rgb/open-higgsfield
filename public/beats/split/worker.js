@@ -81,7 +81,7 @@ async function best(L, R) {
 
 onmessage = async ({ data: { L, R, how } }) => {
   try {
-    ort.env.wasm.numThreads = 1; ort.env.logLevel = "error";
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(6, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) : 1; // the installed app may use several cores ort.env.logLevel = "error";
     const out = await (how === "best" ? best : quick)(L, R); postMessage({ type: "done", parts: Object.fromEntries(PARTS.map((p, i) => [p, out[i]])) }, out.flat().map((x) => x.buffer));
   } catch (e) { say("fail", { message: /memory|alloc|Aborted|unreachable|RangeError/i.test(String(e)) ? "This device ran out of memory. Choose Quick, or a shorter part of the song." : String(e?.message ?? e) }); }
 };

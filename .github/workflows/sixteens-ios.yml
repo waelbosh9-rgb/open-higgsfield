@@ -1,0 +1,30 @@
+# Builds the iPhone app and opens it in Apple's simulator. The .ipa has no signature: Apple requires each owner to sign it.
+name: Sixteens iPhone app
+on:
+  workflow_dispatch:
+  push:
+    paths: ["apps/ios/**", ".github/workflows/sixteens-ios.yml"]
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && cd apps/ios && xcodegen
+      - name: Open it in the simulator
+        run: |
+          cd apps/ios
+          xcodebuild -project Sixteens.xcodeproj -scheme Sixteens -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO -quiet build
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/Sixteens.app
+          xcrun simctl launch "$ID" app.sixteens.studio && sleep 25 && xcrun simctl io "$ID" screenshot iphone.png
+      - name: Build for iPhone
+        run: |
+          cd apps/ios
+          xcodebuild -project Sixteens.xcodeproj -scheme Sixteens -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dev CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir Payload && cp -r dev/Build/Products/Release-iphoneos/Sixteens.app Payload/ && zip -qry Sixteens-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Sixteens-iPhone, path: "apps/ios/*.ipa\napps/ios/*.png" }

@@ -3,20 +3,23 @@
 <head>
 <meta charset="utf-8">
 <title>Sixteens beat studio</title>
-<meta name="claude:search" content="A beat generator and writing pad for rappers and singers: boom bap, New York street rap, raggamuffin, roots reggae, dub and jazz hip hop, played by real recorded instruments. Separate pages for beat, tempo and loop, drums, bass, chords, melody, writing, mix and saving, while a strip shows the bar, beat, chord and notes playing now. Write bars with a rhyme finder, repeat any bars to practise, split a song into voice, drums, bass and music, record takes, export MP3, stems and MIDI. Cobalt blue record-sleeve look. Also: riddim maker, lo-fi generator, drum machine.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<meta name="claude:search" content="A beat generator and writing pad for rappers and singers: boom bap, New York street rap, raggamuffin, roots reggae, dub and jazz hip hop, played by real recorded instruments. Separate pages for beat, tempo and loop, drums, bass, chords, melody, writing, mix and saving, while a strip shows the bar, beat, chord and notes playing now. Write bars with a rhyme finder, repeat any bars to practise, split a song into voice, drums, bass and music, record takes, export MP3, stems and MIDI. Night club look with real hip hop photos. Also: riddim maker, lo-fi generator, drum machine.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/180.png">
+<meta name="theme-color" content="#070f15"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sixteens"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="band">
+<header class="band" id="club">
   <div class="top">
     <h1>Sixteens</h1>
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
-    <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button></div>
+    <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button><button id="install" class="hot" hidden>Install the app</button></div>
   </div>
   <nav id="tabs" aria-label="Pages"><button data-tab="beat">Beat</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="split">Split a song</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
+  <p id="shot"></p>
 </header>
 <div id="now" class="band" role="region" aria-label="Playing now"><div>
   <div class="cell"><span>Bar</span><strong><b id="barno">1</b> <small id="secname">of 16</small></strong></div>
@@ -171,6 +174,7 @@
 <footer class="band">
   <p>Played by free libraries: Virtuosity Drums, VCSL, VSCO 2, FreePats pianos and Karoryfer drums, basses and guitars (all CC0); Splendid Grand Piano by Akai (public domain); DrumGizmo DRSKit (CC BY 4.0); jRhodes3d by Jeff Learman (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); FluidR3 GM by Frank Wen (CC BY 3.0) for the nylon guitar. Drummers’ takes from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Rhymes from CMUdict (BSD) and SymSpell word lists (MIT). Song splitting by Spleeter (Deezer, MIT) and HTDemucs (Meta, MIT), run by ONNX Runtime (Microsoft, MIT). MP3 by LAME via lamejs (LGPL). Samples were trimmed, levelled and in some kits processed. Beats you make are yours to use, credits appreciated.</p>
   <p>Shortcuts: Space plays or stops, N makes a new beat, T taps the tempo, M toggles the metronome. While writing, use Ctrl or Cmd with Enter to play or stop.</p>
+<p>Photographs from Wikimedia Commons, cropped, darkened at the edges, and free under the licence named: <a href="https://commons.wikimedia.org/wiki/File:Grandmaster_Flash_-_James_Lavelle%27s_Meltdown_Festival_2014.jpg">Grandmaster Flash, Meltdown Festival, 2014</a>, Victor Frankowski / Southbank Centre, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:DJ_Gruff.jpg">DJ Gruff on the decks</a>, Cecily bang, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:MPC_3000_Limited_Edition.jpg">J Dilla&#x27;s Akai MPC3000, Smithsonian</a>, Smithsonian Institution, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. <a href="https://commons.wikimedia.org/wiki/File:Boardmasters2022_(10_of_246)_(52301480419).jpg">Damian Marley, Boardmasters, 2022</a>, Raph_PH, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-292_(35873074531).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Wu_Tang_Clan_West_Holts_Stage_Glastonbury_2019_012.jpg">Wu-Tang Clan, Glastonbury, 2019</a>, Simoncromptonreid, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Nas_80-35_Fest_2016_-_27943853600.jpg">Nas, 80/35 festival, 2016</a>, Max Goldberg, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Live_studio.jpg">Radio studio, Overpelt, 1985</a>, Xpeditionevents, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-281_(35873093461).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:RZA_from_the_Wu-Tang_Clan_at_%C3%98yafestivalen_2013.jpg">RZA, Øyafestivalen, 2013</a>, Jørund Føreland Pedersen, <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a>. The artists and photographers do not endorse this app.</p>
 </footer>
 
 <div id="bar" role="region" aria-label="Transport">
