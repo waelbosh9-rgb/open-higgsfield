@@ -142,7 +142,7 @@
 </section>
 
 <section data-page="mix" class="band" aria-labelledby="h-mix" hidden>
-<div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is. To mute one drum or any single sound, press Tracks at the bottom of the screen.</p></div><div class="row"></div></div>
+<div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is. To mute any sound, tap its name at the bottom of the screen. Every beat is mastered by itself: tone and loudness are set for you, live and in the files you save.</p></div><div class="row"></div></div>
   <div id="mixer"></div>
   <h2>Effects</h2>
   <div class="sliders" id="fx"></div>
@@ -173,7 +173,7 @@
 
 <footer class="band">
   <p>Played by free libraries: Virtuosity Drums, VCSL, VSCO 2, FreePats pianos and Karoryfer drums, basses and guitars (all CC0); Splendid Grand Piano by Akai (public domain); DrumGizmo DRSKit (CC BY 4.0); jRhodes3d by Jeff Learman (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); FluidR3 GM by Frank Wen (CC BY 3.0) for the nylon guitar. Drummers’ takes from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Rhymes from CMUdict (BSD) and SymSpell word lists (MIT). Song splitting by Spleeter (Deezer, MIT) and HTDemucs (Meta, MIT), run by ONNX Runtime (Microsoft, MIT). MP3 by LAME via lamejs (LGPL). Samples were trimmed, levelled and in some kits processed. Beats you make are yours to use, credits appreciated.</p>
-  <p>Shortcuts: Space plays or stops, N makes a new beat, T taps the tempo, M toggles the metronome. While writing, use Ctrl or Cmd with Enter to play or stop.</p>
+  <p>Shortcuts: Space plays or stops, N makes a new beat, T taps the tempo, M toggles the metronome. Keys 1 to 9 mute the sounds at the bottom, in order. While writing, use Ctrl or Cmd with Enter to play or stop.</p>
 <p>Photographs from Wikimedia Commons, cropped, darkened at the edges, and free under the licence named: <a href="https://commons.wikimedia.org/wiki/File:Grandmaster_Flash_-_James_Lavelle%27s_Meltdown_Festival_2014.jpg">Grandmaster Flash, Meltdown Festival, 2014</a>, Victor Frankowski / Southbank Centre, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:DJ_Gruff.jpg">DJ Gruff on the decks</a>, Cecily bang, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:MPC_3000_Limited_Edition.jpg">J Dilla&#x27;s Akai MPC3000, Smithsonian</a>, Smithsonian Institution, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. <a href="https://commons.wikimedia.org/wiki/File:Boardmasters2022_(10_of_246)_(52301480419).jpg">Damian Marley, Boardmasters, 2022</a>, Raph_PH, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-292_(35873074531).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Wu_Tang_Clan_West_Holts_Stage_Glastonbury_2019_012.jpg">Wu-Tang Clan, Glastonbury, 2019</a>, Simoncromptonreid, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Nas_80-35_Fest_2016_-_27943853600.jpg">Nas, 80/35 festival, 2016</a>, Max Goldberg, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Live_studio.jpg">Radio studio, Overpelt, 1985</a>, Xpeditionevents, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-281_(35873093461).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:RZA_from_the_Wu-Tang_Clan_at_%C3%98yafestivalen_2013.jpg">RZA, Øyafestivalen, 2013</a>, Jørund Føreland Pedersen, <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a>. The artists and photographers do not endorse this app.</p>
 </footer>
 
@@ -183,6 +183,7 @@
     <p id="sheetmsg" role="status"></p>
     <div id="rows" class="rows"></div>
   </div>
+  <div id="quick" role="group" aria-label="Mute a sound: tap it once to stop it, tap again to bring it back"></div>
   <button id="play" class="hot">Play</button>
   <button id="new">New beat</button>
   <button id="sounds" aria-expanded="false" aria-controls="sheet">Tracks</button>

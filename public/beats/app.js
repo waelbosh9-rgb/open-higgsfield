@@ -124,11 +124,26 @@ const ctlText = (c, v) => (c === "pan" ? (v ? `${v < 0 ? "Left" : "Right"} ${Mat
 const ctlHtml = (k, c) => { const [n, lo, hi] = M.CONTROLS[c], v = getCtl(k, c); return `<label class="ctl ${c}">${n}<output>${ctlText(c, v)}</output><input type="range" data-a="c-${c}" data-c="${c}" min="${lo}" max="${hi}" value="${v}" aria-label="${n}, ${soundName(k)}"></label>`; };
 const changed = (k) => Object.keys(M.CONTROLS).some((c) => (c !== "vol" || isDrum(k) || k in M.SONG_PARTS) && M.control(song, k, c) !== M.CONTROLS[c][3]);
 let openRow = null, dragging = false;
+// One tap mutes, on every page. Only the sounds this beat really uses are shown; keys 1 to 9 do the same.
+let quick = [];
+const SHORT = { drums: "Drums", pad: "Layer", loop: "Your loop", vinyl: "Vinyl" };
+function drawQuick(used) {
+  const s = song.tracks, keys = ["drums", "bass", "keys", "lead", ...(s.pad.on || padWas ? ["pad"] : []), ...songKeys(), ...Object.keys(M.DRUM_PARTS).filter((k) => used.has(k)), ...(song.fx.vinyl ? ["vinyl"] : [])];
+  if (keys.join() !== quick.join()) { quick = keys; $("quick").innerHTML = keys.map((k, i) => `<button data-q="${k}"${i < 9 ? ` title="Key ${i + 1}"` : ""}>${SHORT[k] ?? soundName(k)}</button>`).join(""); }
+  for (const b of $("quick").children) { const k = b.dataset.q, off = !audible(song, k); b.setAttribute("aria-pressed", !off); b.setAttribute("aria-label", `${soundName(k)}, ${muted(song, k) ? "muted" : off ? "silent" : "on"}`); b.classList.toggle("off", off); }
+}
+// A tap always changes what you hear: a drum brought back also brings back the drummer.
+function tapQuick(k) {
+  if (M.anySolo(song)) { edit((s) => { s.solo = {}; for (const t of M.TRACKS) s.tracks[t].solo = false; if (isTrack(k)) s.tracks[k].on = true; else s.mute = { ...s.mute, [k]: false }; if (isDrum(k)) s.tracks.drums.on = true; }); say("Solo off"); return; }
+  if (isDrum(k) && !song.tracks.drums.on) { edit((s) => { s.tracks.drums.on = true; s.mute = { ...s.mute }; for (const p in M.DRUM_PARTS) s.mute[p] = p !== k; }); say(`Only ${soundName(k).toLowerCase()} from the drums`); return; }
+  setMute(k);
+}
 function drawSheet() {
   const keys = soundKeys(), off = keys.filter((k) => muted(song, k) && !(k === "pad" && !padWas)).length, some = M.anySolo(song);
   $("sounds").textContent = some ? "Solo on" : off ? `${off} muted` : "Tracks"; $("sounds").classList.toggle("some", some || off > 0);
-  if (dragging || ($("sheet").hidden && !(ui.tab === "split" && eng.loop?.parts))) return;
   const s = plain(), used = new Set(); for (let b = 0; b < 16; b++) for (const e of M.renderBar(s, b)) if (e.k) used.add(M.partOf(e.k));
+  drawQuick(used);
+  if (dragging || ($("sheet").hidden && !(ui.tab === "split" && eng.loop?.parts))) return;
   const focus = document.activeElement?.closest?.("[data-k] button,[data-k] select,[data-k] input"), box = focus?.closest("#splitrows") ? "splitrows" : "rows", key = focus && focus.closest("#rows,#splitrows") && [focus.closest("[data-k]").dataset.k, focus.dataset.a];
   const row = (k) => { const n = soundName(k), quiet = isDrum(k) ? !used.has(k) : k === "vinyl" && !song.fx.vinyl, note = quiet ? "Not used in this beat" : isTrack(k) ? M.INSTRUMENTS[k][song.tracks[k].inst] : isSong(k) ? eng.loop.name : "";
     return `<div data-k="${k}" class="${audible(song, k) ? "" : "off"}${isDrum(k) ? " part" : ""}"><span><b>${n}</b>${note ? `<small>${esc(note)}</small>` : ""}</span>${ctlHtml(k, "vol")}<div class="acts"><button data-a="mute" aria-pressed="${muted(song, k)}" aria-label="Mute ${n}">${muted(song, k) ? "Muted" : "Mute"}</button>${k === "vinyl" ? "" : `<button data-a="solo" aria-pressed="${soloed(song, k)}" aria-label="Solo ${n}">Solo</button>${isSong(k) ? "" : `<select data-a="loop" aria-label="Loop ${n}" class="${trackLoop(song, k) ? "in" : ""}">${[0, 1, 2, 4, 8].map((x) => `<option value="${x}" ${x === trackLoop(song, k) ? "selected" : ""}>${x ? `${x} ${x === 1 ? "bar" : "bars"}` : "Loop"}</option>`).join("")}</select>`}<button data-a="save" aria-label="Save ${n} as WAV" ${quiet || saving ? "disabled" : ""}>Save</button><button data-a="adjust" aria-expanded="${openRow === k}" class="${changed(k) ? "in" : ""}" aria-label="Adjust ${n}">Adjust</button>`}</div>${openRow === k ? `<div class="more">${["pan", "tone", "room", "echo", ...(isDrum(k) ? ["tune"] : [])].map((c) => ctlHtml(k, c)).join("")}<button data-a="reset">Reset this sound</button></div>` : ""}</div>`; };
@@ -414,6 +429,7 @@ function wire() {
   both("input", (e) => { const c = e.target.dataset.c; if (!c) return; dragging = true; const v = +e.target.value; e.target.previousElementSibling.value = ctlText(c, v); setCtl(e.target.closest("[data-k]").dataset.k, c, v); });
   on("mixer", "click", (e) => { const a = e.target.dataset.a, t = e.target.closest("[data-t]")?.dataset.t; if (a === "on") edit((s) => { s.tracks[t].on = !s.tracks[t].on; }); if (a === "solo") setSolo(t); if (a === "lock") edit((s) => { s.lock[t] = !s.lock[t]; }); if (a === "roll") commit(M.reroll(song, t)); });
   on("mixer", "change", (e) => { const t = e.target.closest("[data-t]").dataset.t; if (e.target.id === "dens") edit((s) => { s.dens = +e.target.value; }); else if (e.target.dataset.a === "inst") edit((s) => { s.tracks[t].inst = e.target.value; s.tracks[t].on = true; }); else edit(() => {}); });
+  on("quick", "click", (e) => { const k = e.target.dataset.q; if (k) tapQuick(k); });
   on("mixer", "input", (e) => { if (e.target.dataset.a === "vol") edit((s) => { s.tracks[e.target.closest("[data-t]").dataset.t].vol = +e.target.value; }, { history: false }); });
   for (const h of ["fx", "feel"]) { on(h, "input", (e) => edit((s) => { const k = e.target.dataset.k; (h === "fx" ? s.fx : s)[k] = +e.target.value; }, { history: false })); on(h, "change", () => edit(() => {})); }
   flip("evolve", () => edit((s) => { s.evolve = !s.evolve; })); flip("drops", () => edit((s) => { s.drops = !s.drops; }));
@@ -452,7 +468,7 @@ function wire() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); return go(at + (e.shiftKey ? 1 : -1)); }
     if (e.key === "Escape" && !$("sheet").hidden) return sheet(false);
     if (typing || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const k = e.key.toLowerCase();
-    if (k === " ") { if (e.target.tagName === "AUDIO") return; e.preventDefault(); toggle(); } if (k === "n") $("new").click(); if (k === "t") tap(); if (k === "m") $("metro").click();
+    if (k === " ") { if (e.target.tagName === "AUDIO") return; e.preventDefault(); toggle(); } if (k === "n") $("new").click(); if (k === "t") tap(); if (k === "m") $("metro").click(); if (/^[1-9]$/.test(k) && quick[k - 1]) tapQuick(quick[k - 1]);
   });
   addEventListener("keyup", (e) => { if (e.key === " " && e.target.tagName === "BUTTON" && !e.target.closest("#grid")) e.preventDefault(); });
 }
