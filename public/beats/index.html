@@ -24,7 +24,7 @@
   <div class="cell"><span>Chord</span><strong id="nowchord"></strong></div>
   <div class="cell wideonly"><span>Notes in it</span><strong id="nownotes"></strong></div>
   <div class="cell wideonly"><span>Next chord</span><strong id="nextchord"></strong></div>
-  <div class="cell"><span>Loop</span><strong id="nowloop">Off</strong></div>
+  <div class="cell"><label for="qloop">Loop <span id="nowloop"></span></label><select id="qloop"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></div>
 </div></div>
 <div hidden><select id="beat"></select><select id="line"></select><select id="comp"></select></div>
 
@@ -55,7 +55,7 @@
   <div id="parts"></div>
   <h2>Your own loop</h2>
   <div class="row gap"><button id="loadloop">Load a loop or beat</button><input id="loopfile" type="file" accept="audio/*" hidden></div>
-  <div id="loopset" hidden><strong id="loopname"></strong><label class="inline">Length <select id="loopbars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="0">Full track</option></select></label><label class="inline">Volume <input id="loopvol" type="range" min="0" max="100"></label><button id="loopalone">Stop or start the band</button><button id="loopoff">Remove</button></div>
+  <div id="loopset" hidden><strong id="loopname"></strong><label class="inline">Length <select id="loopbars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="0">Whole song, then again</option></select></label><label class="inline">Volume <input id="loopvol" type="range" min="0" max="100"></label><button id="loopalone">Stop or start the band</button><button id="loopoff">Remove</button></div>
   <p id="loopmsg" aria-live="polite">Play any audio file you have the right to use, in time with the band. It stays on your device and is gone when you close the page.</p>
   <h2>Words to know</h2>
   <dl><dt>Beat</dt><dd>One count. You nod your head to it.</dd><dt>Bar, or measure</dt><dd>Four beats: 1, 2, 3, 4. Usually one line of your lyrics.</dd><dt>Step</dt><dd>A quarter of a beat. One bar has 16 steps, counted 1 e &amp; a.</dd><dt>Verse</dt><dd>Usually 16 bars. That is why it is called a sixteen.</dd><dt>Hook</dt><dd>The part people sing back. Usually 8 bars.</dd><dt>Key</dt><dd>The family of notes that sound right together.</dd><dt>Chord</dt><dd>Three or more notes played together.</dd></dl>
@@ -124,7 +124,7 @@
 </section>
 
 <section data-page="mix" class="band" aria-labelledby="h-mix" hidden>
-<div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is. To mute one drum or any single sound, press Mute at the bottom of the screen.</p></div><div class="row"></div></div>
+<div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is. To mute one drum or any single sound, press Tracks at the bottom of the screen.</p></div><div class="row"></div></div>
   <div id="mixer"></div>
   <h2>Effects</h2>
   <div class="sliders" id="fx"></div>
@@ -160,13 +160,13 @@
 
 <div id="bar" role="region" aria-label="Transport">
   <div id="sheet" role="region" aria-labelledby="h-sheet" hidden>
-    <div class="head"><div><h2 id="h-sheet">Every sound</h2><p>Mute takes a sound out. Solo plays only that sound. Save gives you that sound as its own WAV file.</p></div><div class="row"><button id="allon">Turn all on</button><button id="sheetx">Close</button></div></div>
+    <div class="head"><div><h2 id="h-sheet">Tracks</h2><p>Mute takes a sound out. Solo plays only that one. Loop repeats the bars you hear now on that track, while the others go on. Save makes a WAV file of it. Adjust changes how that one sound is: left or right, dark or bright, room, echo and pitch.</p></div><div class="row"><button id="allon">Turn all on</button><button id="sheetx">Close</button></div></div>
     <p id="sheetmsg" role="status"></p>
     <div id="rows"></div>
   </div>
   <button id="play" class="hot">Play</button>
   <button id="new">New beat</button>
-  <button id="sounds" aria-expanded="false" aria-controls="sheet">Mute</button>
+  <button id="sounds" aria-expanded="false" aria-controls="sheet">Tracks</button>
   <div id="tempo"><button id="slower" aria-label="Slower">−</button><label><input id="bpm" type="number" min="50" max="190" inputmode="numeric" aria-label="Tempo in BPM"><span>BPM</span></label><button id="faster" aria-label="Faster">+</button></div>
   <label id="master"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="85"></label>
 </div>

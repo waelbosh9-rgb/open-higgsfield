@@ -1,6 +1,6 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { anySolo, kitFor, needs, renderBar, STYLES, TRACKS } from "./music.js";
+import { anySolo, control, DRUM_PARTS, kitFor, needs, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
 const INST_GAIN = { sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.65, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
@@ -42,7 +42,7 @@ export class Engine {
   }
   loadSong(song) { return Promise.all(needs(song).map((i) => this.load(i))); }
 
-  setSong(song) { if (this.song && this.song.bpm !== song.bpm) this.stale = true; this.song = song; this.#cache.clear(); if (this.ctx) this.apply(); }
+  setSong(song) { if (this.song && this.song.bpm !== song.bpm && this.loop?.bars) this.stale = true; this.song = song; this.#cache.clear(); if (this.ctx) this.apply(); }
   apply() { applyMix(this.ctx, this.g, this.song, this.ctx.currentTime, 0.03); }
   /* ---------- a loop or a whole beat the artist brings ---------- */
   // bars 0 means a full track that plays straight through; otherwise it is fitted to that many bars.
@@ -53,8 +53,8 @@ export class Engine {
     const l = this.loop; if (!l || this.bar < this.first) return;
     if (this.loopVoice && !this.stale) return; // the audio thread repeats it by itself, so a busy page cannot make it stumble
     this.loopVoice?.kill(t); this.stale = false;
-    const v = playLoop(this.ctx, this.g, l, this.bar + this.step / 16, t, this.song.bpm, !this.loopVoice); if (!v) { this.loopVoice = null; return; }
-    this.loopVoice = v; this.live.add(v); v.onend = () => { this.live.delete(v); if (this.loopVoice === v && l.bars) this.loopVoice = null; };
+    const v = playLoop(this.ctx, this.g, l, this.bar + this.step / 16, t, this.song.bpm, !this.loopVoice);
+    this.loopVoice = v; this.live.add(v); v.onend = () => { this.live.delete(v); if (this.loopVoice === v) this.loopVoice = null; };
   }
   #events(bar) {
     if (!this.#cache.has(bar)) { if (this.#cache.size > 12) this.#cache.clear(); this.#cache.set(bar, renderBar(this.song, bar)); }
@@ -188,6 +188,9 @@ function buildGraph(ctx, stem = false) {
   const echoIn = F("highpass", 380), eL = ctx.createDelay(2), eR = ctx.createDelay(2), dark = F("lowpass", 3400, 0.4), fb = G(0.46), merge = ctx.createChannelMerger(2), echoOut = G(0), throwIn = G(0.9);
   echoIn.channelCount = 1; echoIn.channelCountMode = "explicit";
   echoIn.connect(eL).connect(dark).connect(eR).connect(fb).connect(eL); dark.connect(merge, 0, 0); eR.connect(merge, 0, 1); merge.connect(echoOut).connect(sum); throwIn.connect(echoIn); echoOut.connect(G(0.25)).connect(verbIn);
+  // one strip for each sound: level, dark or bright, left or right, and its own send to the room and the echo
+  const roomBase = G(), echoBase = G(), strip = {}; roomBase.connect(verbIn); echoBase.connect(echoIn); throwIn.disconnect(); throwIn.connect(echoBase);
+  const mk = (k, dest, after) => { const s = strip[k] = { in: G(), dark: F("lowshelf", 260, 0.7), bright: F("highshelf", 2800, 0.7), pan: ctx.createStereoPanner ? ctx.createStereoPanner() : G(), room: G(0), echo: G(0) }; s.in.connect(s.dark).connect(s.bright).connect(s.pan).connect(dest); (after ?? s.pan).connect(s.room).connect(verbIn); (after ?? s.pan).connect(s.echo).connect(echoIn); return s; };
   for (const t of TRACKS) {
     const bus = G(), duck = G(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : G(), send = G(SEND[t]);
     if (pan.pan) pan.pan.value = PAN[t];
@@ -197,25 +200,35 @@ function buildGraph(ctx, stem = false) {
       const c = ctx.createDynamicsCompressor(), low = F("lowshelf", 95, 0.7, 2), mud = F("peaking", 260, 0.9, -2.5); set(c, -20, 10, 3.5, 0.018, 0.14); duck.connect(c).connect(low).connect(mud).connect(pan);
     } else duck.connect(pan);
     if (t === "drums") { const p = ctx.createDynamicsCompressor(); set(p, -12, 10, 2, 0.022, 0.12); pan.connect(F("peaking", 380, 0.9, -2.5)).connect(F("highshelf", 5200, 0.7, 2.5)).connect(p).connect(sum); } else { pan.connect(t === "bass" ? sum : tapeIn); g.duckers.push(duck); }
-    pan.connect(send).connect(verbIn); if (ECHO[t]) { const e = G(ECHO[t]); pan.connect(e).connect(echoIn); }
-    g.track[t] = bus;
+    pan.connect(send).connect(roomBase); if (ECHO[t]) { const e = G(ECHO[t]); pan.connect(e).connect(echoBase); }
+    g.track[t] = bus; mk(t, bus, pan);
   }
-  const loopIn = G(0.62); loopIn.connect(sum);
+  for (const p in DRUM_PARTS) mk(p, strip.drums.in);
+  const loopIn = G(0.62); loopIn.connect(mk("loop", sum).in);
   // crackle
   const vin = ctx.createBufferSource(), vinyl = G(0), vinylOn = G(0); vin.buffer = crackle(ctx); vin.loop = true; vin.connect(F("highpass", 90)).connect(vinyl).connect(vinylOn).connect(sum); vin.start();
   // master: gentle glue, a touch of air, then a limiter that only catches stray peaks
   const hp = F("highpass", 26), air = F("highshelf", 8500, 0.7, 1.5);
   if (stem) sum.connect(hp).connect(out);
   else { const glue = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor(), trim = G(0.68), clip = ctx.createWaveShaper(); set(glue, -12, 12, 1.6, 0.03, 0.2); set(lim, -2.5, 0, 20, 0.002, 0.08); clip.curve = soft(); sum.connect(hp).connect(air).connect(glue).connect(trim).connect(lim).connect(clip).connect(out); }
-  return Object.assign(g, { out, tone, satIn, satOut, d1, d2, verbOut, vinyl, vinylOn, eL, eR, echoOut, throwIn, loopIn });
+  return Object.assign(g, { out, tone, satIn, satOut, d1, d2, verbOut, vinyl, vinylOn, eL, eR, echoOut, throwIn, loopIn, strip, roomBase, echoBase });
 }
 const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
 function applyMix(ctx, g, song, t, tau) {
   const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = anySolo(song), mix = STYLES[song.style].mix ?? {};
   for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
   to(g.tone.frequency, 900 * 2 ** ((x.tone / 100) * 4.4)); const drive = 0.25 + (x.warmth / 100) ** 1.3 * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 1 / drive ** 0.9);
-  to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); to(g.verbOut.gain, (x.space / 100) * 0.9); to(g.loopIn.gain, song.mute?.loop || (solo && !song.solo?.loop) ? 0 : 0.62); to(g.vinyl.gain, solo || song.mute?.vinyl ? 0 : (x.vinyl / 100) ** 1.5 * 0.14);
-  const beat = Math.min(1.9, 45 / song.bpm); to(g.eL.delayTime, beat); to(g.eR.delayTime, beat); to(g.echoOut.gain, (x.echo / 100) * 1.1);
+  to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); 
+  // Sounds with their own room or echo must be heard even when the shared effect is low, so the return opens and the shared sends shrink to match.
+  const any = (c) => Object.keys(g.strip).some((k) => control(song, k, c) > 0), space = (x.space / 100) * 0.9, dub = (x.echo / 100) * 1.1, roomOut = any("room") ? Math.max(0.6, space) : space, dubOut = any("echo") ? Math.max(0.8, dub) : dub;
+  to(g.verbOut.gain, roomOut); to(g.roomBase.gain, roomOut ? space / roomOut : 1); to(g.echoOut.gain, dubOut); to(g.echoBase.gain, dubOut ? dub / dubOut : 1);
+  for (const k in g.strip) {
+    const s = g.strip[k], c = (n) => control(song, k, n), part = k in DRUM_PARTS, post = part ? LEVEL.drums * curve(song.tracks.drums.vol) * (INST_GAIN[song.tracks.drums.inst] ?? 1) : 1;
+    to(s.in.gain, part ? curve(c("vol")) / curve(80) : 1); to(s.dark.gain, -c("tone") * 0.09); to(s.bright.gain, c("tone") * 0.11); if (s.pan.pan) to(s.pan.pan, c("pan") / 100);
+    to(s.room.gain, (c("room") / 100) ** 1.5 * 0.9 * post); to(s.echo.gain, (c("echo") / 100) ** 1.5 * 0.9 * post);
+  }
+  to(g.loopIn.gain, song.mute?.loop || (solo && !song.solo?.loop) ? 0 : 0.62); to(g.vinyl.gain, solo || song.mute?.vinyl ? 0 : (x.vinyl / 100) ** 1.5 * 0.14);
+  const beat = Math.min(1.9, 45 / song.bpm); to(g.eL.delayTime, beat); to(g.eR.delayTime, beat);
 }
 const tanh = (k) => Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i / 1024) - 1) * k));
 const soft = () => Float32Array.from({ length: 8193 }, (_, i) => { const x = i / 4096 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.86 ? a : 0.86 + 0.07 * Math.tanh((a - 0.86) / 0.07)); });
@@ -250,10 +263,9 @@ function tidyLoop(ctx, b) {
   return { buf: out, dur: n / sr };
 }
 function playLoop(ctx, g, l, pos, t, bpm, first, stopAt = Infinity) {
-  const src = ctx.createBufferSource(), amp = ctx.createGain(), env = ctx.createGain(), part = l.bars ? (pos % l.bars) / l.bars : 0, len = l.bars ? (l.bars * 240) / bpm : l.dur, at = l.bars ? part * l.dur : (pos * 240) / bpm;
-  if (at >= l.dur) return null;
-  src.buffer = l.buf; src.playbackRate.value = l.bars ? l.dur / len : 1; amp.gain.value = curve(l.vol); if (l.bars) { src.loop = true; src.loopStart = 0; src.loopEnd = l.dur; } src.connect(env).connect(amp).connect(g.loopIn);
-  const end = Math.min(l.bars ? Infinity : t + l.dur - at, stopAt), v = { set: (x) => amp.gain.setTargetAtTime(curve(x), ctx.currentTime, 0.02), kill(a, f = FADE) {
+  const src = ctx.createBufferSource(), amp = ctx.createGain(), env = ctx.createGain(), part = l.bars ? (pos % l.bars) / l.bars : 0, len = l.bars ? (l.bars * 240) / bpm : l.dur, at = l.bars ? part * l.dur : ((pos * 240) / bpm) % l.dur;
+  src.buffer = l.buf; src.playbackRate.value = l.bars ? l.dur / len : 1; amp.gain.value = curve(l.vol); src.loop = true; src.loopStart = 0; src.loopEnd = l.dur; src.connect(env).connect(amp).connect(g.loopIn);
+  const end = stopAt, v = { set: (x) => amp.gain.setTargetAtTime(curve(x), ctx.currentTime, 0.02), kill(a, f = FADE) {
     a = Math.max(a, ctx.currentTime); if (a >= end) return; const p = env.gain; p.cancelScheduledValues(a); p.setValueAtTime(Math.min(1, Math.max(0, (a - t) / FADE)), a); p.linearRampToValueAtTime(0, a + f); try { src.stop(a + f + 0.002); } catch {} } };
   env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + (first ? 0.001 : FADE)); if (end < Infinity) { env.gain.setValueAtTime(1, end); env.gain.linearRampToValueAtTime(0, end + FADE); }
   src.start(t, at); if (end < Infinity) src.stop(end + FADE + 0.002); src.onended = () => { env.disconnect(); amp.disconnect(); v.onend?.(); }; return v;
@@ -263,7 +275,7 @@ function playLoop(ctx, g, l, pos, t, bpm, first, stopAt = Infinity) {
 // Real players sound different when they hit harder, not just louder: take the recording that matches.
 function strength(zs, v) { const n = zs.at(-1).l; if (!n) return zs; const l = Math.min(n, Math.floor(Math.max(0, (v - 0.3) / 0.7) * (n + 1))); return zs.filter((z) => z.l === l); }
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
-  const inst = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, bus = g.track[e.t];
+  const inst = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, bus = g.strip[e.k ? partOf(e.k) : e.t].in;
   if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.6; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
   if (silent) return null;
   const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd;
@@ -278,7 +290,7 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   } else {
     const b = bank[inst]; if (!b) return null;
     let z, rate = 1, vol;
-    if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25; }
+    if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25; rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
     else { z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - e.n) < Math.abs(a.n - e.n) ? x : a)); rate = 2 ** ((e.n - z.n) / 12); vol = e.v ** 1.3; }
     const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
     const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, hold = e.k ? full : Math.min(full, len), rel = e.k ? 0.02 : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;

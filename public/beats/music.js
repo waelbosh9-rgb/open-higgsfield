@@ -362,7 +362,7 @@ export function newSong(opts = {}, prev = null) {
   const style = opts.style ?? prev?.style ?? "nystreet", S = STYLES[style], keep = prev && prev.style === style;
   const range = ([a, b]) => r.int(a, b);
   const song = {
-    v: 4, style, groove: null, parts: keep ? { ...prev.parts } : {}, mute: { ...prev?.mute }, solo: lock.drums ? { ...prev?.solo } : {}, seeds: { drums: hash(seed, 1), chords: hash(seed, 2), bass: hash(seed, 3), keys: hash(seed, 4), lead: hash(seed, 5) },
+    v: 4, style, groove: null, parts: keep ? { ...prev.parts } : {}, mute: { ...prev?.mute }, ctl: structuredClone(prev?.ctl ?? {}), solo: lock.drums ? { ...prev?.solo } : {}, seeds: { drums: hash(seed, 1), chords: hash(seed, 2), bass: hash(seed, 3), keys: hash(seed, 4), lead: hash(seed, 5) },
     key: opts.key ?? (lock.key && prev ? prev.key : r.int(0, 11)),
     mode: opts.mode ?? (lock.key && prev ? prev.mode : r.pick(S.modes)),
     bpm: opts.bpm ?? (lock.bpm && prev ? prev.bpm : range(S.bpm)),
@@ -450,7 +450,19 @@ export function chordIndex(song, bar) { return Math.floor(bar / song.rate) % son
 const near = (note, pc) => note + ((mod12(pc - note) + 6) % 12) - 6;
 
 // {t: track, s: step 0-15, o: offset in steps, ms: offset in ms, n: midi | k: drum lane, v: 0-1, d: length in steps}
+// The controls every single sound has. [name, lowest, highest, start, left word, right word]
+export const CONTROLS = { vol: ["Volume", 0, 100, 80], pan: ["Left or right", -100, 100, 0], tone: ["Dark or bright", -100, 100, 0], room: ["Room", 0, 100, 0], echo: ["Echo", 0, 100, 0], tune: ["Pitch", -12, 12, 0] };
+export const control = (song, k, c) => { const v = song.ctl?.[k]?.[c], [, lo, hi, d] = CONTROLS[c]; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+// A looped track keeps repeating its own few bars while the rest of the band moves on.
 export function renderBar(song, bar) {
+  const loops = song.loops ?? {}, keys = Object.keys(loops).filter((k) => loops[k] && [1, 2, 4, 8].includes(loops[k].len) && loops[k].from >= 0); if (!keys.length) return playBar(song, bar); const of = (k) => (keys.includes(k) ? loops[k] : null);
+  const seen = new Map(), at = (b) => { if (!seen.has(b)) seen.set(b, playBar(song, b)); return seen.get(b); };
+  const pick = (own, l) => { if (!l) return at(bar).filter(own); const step = (((bar - l.from) % l.len) + l.len) % l.len; return at(l.from + step).filter(own).map((e) => (e.d > (l.len - step) * 16 - e.s ? { ...e, d: Math.max(0.5, (l.len - step) * 16 - e.s) } : e)); };
+  const out = TRACKS.slice(1).flatMap((t) => pick((e) => e.t === t, of(t)));
+  for (const p in DRUM_PARTS) out.push(...pick((e) => e.t === "drums" && partOf(e.k) === p, loops[p] === undefined ? of("drums") : of(p)));
+  return out;
+}
+function playBar(song, bar) {
   const ev = [], sec = sectionAt(song, bar), mix = sec.mix, solo = anySolo(song), heard = drumHeard(song);
   const plays = (t) => song.tracks[t].on && (!solo || song.tracks[t].solo) && (!mix || mix[t] > 0);
   const swing = (s) => (s % 2 ? (2 * song.swing) / 100 - 1 : 0), L = song.loose / 100;
