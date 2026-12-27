@@ -20,10 +20,12 @@ jobs:
           SDK=$ANDROID_HOME KEY=$PWD/k.jks PASS=throwaway bash apps/android/build.sh app.apk
       - name: Drive it
         run: |
-          sudo chmod 666 /dev/kvm; export PATH=$ANDROID_HOME/platform-tools:$PATH
+          sudo chmod 666 /dev/kvm; export PATH=$ANDROID_HOME/platform-tools:$PATH ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; df -h / | tail -1
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n p -k "system-images;android-34;google_apis;x86_64" -d pixel_5
+          echo "disk.dataPartition.size=3G" >> $ANDROID_AVD_HOME/p.avd/config.ini
           $ANDROID_HOME/emulator/emulator -avd p -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
+          E=$!; B=0; for i in $(seq 100); do kill -0 $E 2>/dev/null || break; [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && { B=1; break; }; sleep 3; done
+          [ $B = 1 ] || { tail -40 emu.log; exit 1; }; sleep 15
           adb install app.apk; R=0; node apps/android/test.mjs || R=$?; adb exec-out screencap -p > screen.png; [ $R = 0 ] || adb logcat -d | grep -iE 'chromium|FATAL|sixteens' | tail -60; exit $R
       - uses: actions/upload-artifact@v4
         if: always()
