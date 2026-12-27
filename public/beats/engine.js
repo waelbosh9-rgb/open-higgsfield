@@ -45,7 +45,7 @@ export class Engine {
   setSong(song) { if (this.song && this.song.bpm !== song.bpm && this.loop?.bars) this.stale = true; this.song = song; this.#cache.clear(); if (this.ctx) this.apply(); this.#remaster(song); }
   apply() { applyMix(this.ctx, this.g, this.song, this.ctx.currentTime, 0.03); }
   /* ---------- mastering ---------- */
-  // Listens to two bars of the beat with every player at its normal level, then sets tone and loudness for it.
+  // Listens to two chords of the beat with every player at its normal level, then sets tone and loudness for it.
   // Your own mutes, faders and effects are left out on purpose: the master must not fight what you choose.
   #masters = new Map(); #latest = null;
   master(song) {
@@ -56,7 +56,7 @@ export class Engine {
     return this.#masters.get(key);
   }
   async #measure(s) {
-    const raw = await this.render(s, 2, { raw: true }), { bands } = listen(raw), off = bands.map((b, i) => BALANCE[i] - b), mid = [...off].sort((a, b) => a - b)[3];
+    const raw = await this.render(s, s.rate === 2 ? 4 : 2, { raw: true }), { bands } = listen(raw), off = bands.map((b, i) => BALANCE[i] - b), mid = [...off].sort((a, b) => a - b)[3];
     const m = { eq: off.map((d) => clamp((d - mid) * 0.5, -3, 4)), gain: PLAIN.gain };
     // The limiter pushes back, so turn it up, listen again, and correct.
     for (let i = 0; i < 2; i++) { const ctx = new OfflineAudioContext(2, raw.length, raw.sampleRate), src = ctx.createBufferSource(), c = masterChain(ctx, m), out = ctx.createGain(); out.gain.value = 0.86; src.buffer = raw; src.connect(c.in); c.out.connect(out).connect(ctx.destination); src.start(); m.gain = clamp(m.gain + LOUD - listen(await ctx.startRendering()).loud, -6, 8); }
