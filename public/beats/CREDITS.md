@@ -25,6 +25,9 @@ The app in this folder has no build step: `index.html`, `style.css`, `app.js` (i
 | Pronunciations | [CMUdict](https://github.com/cmusphinx/cmudict), Carnegie Mellon University | BSD, text below |
 | Word frequency order | [SymSpell](https://github.com/wolfgarbe/SymSpell) dictionary, Wolf Garbe | MIT, text below |
 | MP3 export | [lamejs 1.2.1](https://github.com/zhuker/lamejs) (LAME), unmodified in `lame.min.js` | LGPL |
+| Song splitter, Quick (`split/quick-*.bin`) | [Spleeter](https://github.com/deezer/spleeter) 4 stems, copyright (c) 2019-present Deezer SA, from the [ONNX conversion](https://huggingface.co/Best-Practice/spleeter-4stems-onnx) (Apache-2.0); weights stored here as 8 bit | MIT |
+| Song splitter, Best (`split/best-*.bin`) | [HTDemucs](https://github.com/facebookresearch/demucs), copyright (c) Meta Platforms, Inc. and affiliates, from the [ONNX conversion](https://huggingface.co/ModernMube/HTDemucs_onnx) (MIT); graph slimmed and weights stored here as 8 bit | MIT |
+| Running the splitter (`split/ort.js`, `split/ort.wasm`) | [ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime), copyright (c) Microsoft Corporation | MIT |
 
 Changes: samples were cut, tuned, levelled, equalised and encoded to MP3. The horn section and string section
 are layers of several of the instruments above. Most drum kits are also tuned, saturated or layered
@@ -83,6 +86,26 @@ with synthesised sound. The rotary organ, sub bass, 808 bass, 808 kit, trap hats
     The above copyright notice and this permission notice shall be included in all
     copies or substantial portions of the Software.
     
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+## MIT licence, for Spleeter, HTDemucs and ONNX Runtime Web
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

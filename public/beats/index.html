@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sixteens beat studio</title>
-<meta name="claude:search" content="A beat generator and writing pad for rappers and singers: boom bap, New York street rap, raggamuffin, roots reggae, dub and jazz hip hop, played by real recorded instruments. Separate pages for beat, tempo and loop, drums, bass, chords, melody, writing, mix and saving, while a strip shows the bar, beat, chord and notes playing now. Write bars with a rhyme finder, repeat any bars to practise, record takes, export MP3, stems and MIDI. Cobalt blue record-sleeve look. Also: riddim maker, lo-fi generator, drum machine.">
+<meta name="claude:search" content="A beat generator and writing pad for rappers and singers: boom bap, New York street rap, raggamuffin, roots reggae, dub and jazz hip hop, played by real recorded instruments. Separate pages for beat, tempo and loop, drums, bass, chords, melody, writing, mix and saving, while a strip shows the bar, beat, chord and notes playing now. Write bars with a rhyme finder, repeat any bars to practise, split a song into voice, drums, bass and music, record takes, export MP3, stems and MIDI. Cobalt blue record-sleeve look. Also: riddim maker, lo-fi generator, drum machine.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
@@ -16,7 +16,7 @@
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
     <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button></div>
   </div>
-  <nav id="tabs" aria-label="Pages"><button data-tab="beat">Beat</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
+  <nav id="tabs" aria-label="Pages"><button data-tab="beat">Beat</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="split">Split a song</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
 </header>
 <div id="now" class="band" role="region" aria-label="Playing now"><div>
   <div class="cell"><span>Bar</span><strong><b id="barno">1</b> <small id="secname">of 16</small></strong></div>
@@ -123,6 +123,21 @@
   </div>
 </section>
 
+<section data-page="split" class="band" aria-labelledby="h-split" hidden>
+<div class="head"><div><h2 id="h-split">Split a song</h2><p class="intro">Load a finished song and take it apart into voice, drums, bass and music. It all happens on your device. Your song is never uploaded.</p></div></div>
+  <div class="row gap"><button id="splitload" class="hot">Load a song</button><strong id="splitname"></strong></div>
+  <div id="splitset" hidden>
+    <div class="cols"><div class="list"><h3>Quality</h3><div id="how"><button data-how="quick">Quick<small>Good. Works on phones</small></button><button data-how="best">Best<small>Cleaner. Needs a computer</small></button></div></div>
+      <div class="list"><h3>How much of the song</h3><div id="much"><button data-secs="0">Whole song</button><button data-secs="30">30 seconds</button><button data-secs="60">1 minute</button><button data-secs="120">2 minutes</button></div></div></div>
+    <div class="sliders" id="fromrow"><label for="splitfrom">Start at<output id="splitat">0:00</output><input id="splitfrom" type="range" min="0" max="0" value="0"></label></div>
+    <div class="row gap"><button id="splitgo" class="hot">Split it</button><button id="splitstop" hidden>Stop</button></div>
+  </div>
+  <progress id="splitbar" max="1" value="0" hidden aria-label="Splitting"></progress>
+  <p id="splitmsg" role="status"></p>
+  <div id="splitdone" hidden><h2>The four parts</h2><p class="intro">Mute, solo, save or change each one. They are also in Tracks, at the bottom of every page.</p><div id="splitrows" class="rows"></div><div class="row gap"><button id="splitband">Stop or start the band</button><button id="splitall">Save all four</button></div></div>
+  <p class="hint">Only split songs you have the right to use.</p>
+</section>
+
 <section data-page="mix" class="band" aria-labelledby="h-mix" hidden>
 <div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is. To mute one drum or any single sound, press Tracks at the bottom of the screen.</p></div><div class="row"></div></div>
   <div id="mixer"></div>
@@ -154,7 +169,7 @@
 </main>
 
 <footer class="band">
-  <p>Played by free libraries: Virtuosity Drums, VCSL, VSCO 2, FreePats pianos and Karoryfer drums, basses and guitars (all CC0); Splendid Grand Piano by Akai (public domain); DrumGizmo DRSKit (CC BY 4.0); jRhodes3d by Jeff Learman (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); FluidR3 GM by Frank Wen (CC BY 3.0) for the nylon guitar. Drummers’ takes from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Rhymes from CMUdict (BSD) and SymSpell word lists (MIT). MP3 by LAME via lamejs (LGPL). Samples were trimmed, levelled and in some kits processed. Beats you make are yours to use, credits appreciated.</p>
+  <p>Played by free libraries: Virtuosity Drums, VCSL, VSCO 2, FreePats pianos and Karoryfer drums, basses and guitars (all CC0); Splendid Grand Piano by Akai (public domain); DrumGizmo DRSKit (CC BY 4.0); jRhodes3d by Jeff Learman (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); FluidR3 GM by Frank Wen (CC BY 3.0) for the nylon guitar. Drummers’ takes from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Rhymes from CMUdict (BSD) and SymSpell word lists (MIT). Song splitting by Spleeter (Deezer, MIT) and HTDemucs (Meta, MIT), run by ONNX Runtime (Microsoft, MIT). MP3 by LAME via lamejs (LGPL). Samples were trimmed, levelled and in some kits processed. Beats you make are yours to use, credits appreciated.</p>
   <p>Shortcuts: Space plays or stops, N makes a new beat, T taps the tempo, M toggles the metronome. While writing, use Ctrl or Cmd with Enter to play or stop.</p>
 </footer>
 
@@ -162,7 +177,7 @@
   <div id="sheet" role="region" aria-labelledby="h-sheet" hidden>
     <div class="head"><div><h2 id="h-sheet">Tracks</h2><p>Mute takes a sound out. Solo plays only that one. Loop repeats the bars you hear now on that track, while the others go on. Save makes a WAV file of it. Adjust changes how that one sound is: left or right, dark or bright, room, echo and pitch.</p></div><div class="row"><button id="allon">Turn all on</button><button id="sheetx">Close</button></div></div>
     <p id="sheetmsg" role="status"></p>
-    <div id="rows"></div>
+    <div id="rows" class="rows"></div>
   </div>
   <button id="play" class="hot">Play</button>
   <button id="new">New beat</button>

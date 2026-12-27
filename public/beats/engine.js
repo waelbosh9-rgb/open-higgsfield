@@ -1,6 +1,6 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { anySolo, control, DRUM_PARTS, kitFor, needs, partOf, renderBar, STYLES, TRACKS } from "./music.js";
+import { anySolo, control, DRUM_PARTS, kitFor, LOADED, needs, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
 const INST_GAIN = { sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.65, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
@@ -47,6 +47,22 @@ export class Engine {
   /* ---------- a loop or a whole beat the artist brings ---------- */
   // bars 0 means a full track that plays straight through; otherwise it is fitted to that many bars.
   async setLoop(file) { await this.wake(); this.dropLoop(); this.loop = { ...tidyLoop(this.ctx, await this.ctx.decodeAudioData(await file.arrayBuffer())), bars: 0, vol: 80, name: file.name }; return this.loop; }
+  // Hands the song, or a piece of it, to the splitter in its own thread. Nothing leaves the device.
+  split({ how, from = 0, secs = Infinity, onProgress }) {
+    const l = this.loop, sr = 44100; let worker, stop;
+    const run = (async () => {
+      const a = Math.min(from, Math.max(0, l.dur - 1)), len = Math.min(secs, l.dur - a), off = new OfflineAudioContext(2, Math.ceil(len * sr), sr), src = off.createBufferSource(); src.buffer = l.buf; src.connect(off.destination); src.start(0, a, len);
+      const b = await off.startRendering(), L = b.getChannelData(0).slice(), R = b.getChannelData(1).slice();
+      const parts = await new Promise((ok, no) => {
+        stop = () => no(Object.assign(new Error("Stopped."), { code: "stopped" })); worker = new Worker(new URL("./split/worker.js", import.meta.url), { type: "module" });
+        worker.onerror = () => no(new Error("The splitter could not start in this browser. Try Chrome or Edge on a computer.")); worker.onmessage = ({ data }) => (data.type === "done" ? ok(data.parts) : data.type === "fail" ? no(new Error(data.message)) : onProgress?.(data.type, data.p)); worker.postMessage({ L, R, how }, [L.buffer, R.buffer]);
+      });
+      if (this.loop !== l) throw Object.assign(new Error("Stopped."), { code: "stopped" });
+      const list = ["vocals", "drums", "bass", "other"].map((k) => { const x = this.ctx.createBuffer(2, b.length, sr); parts[k].forEach((c, i) => x.copyToChannel(c, i)); return ["s-" + k, x]; }), whole = len === l.dur;
+      this.dropLoop(); this.loop = { ...l, buf: whole ? l.buf : b, dur: b.length / sr, bars: whole ? l.bars : 0, parts: list }; if (this.playing) this.queued = 0; return this.loop;
+    })().finally(() => worker?.terminate());
+    return { done: run, stop: () => stop?.() };
+  }
   dropLoop() { this.loopVoice?.kill(this.ctx.currentTime, 0.02); this.loopVoice = null; }
   // Runs on every beat, and acts only when something moved the beat: a short crossfade puts the loop back in the right place.
   #loopAt(t) {
@@ -204,7 +220,7 @@ function buildGraph(ctx, stem = false) {
     g.track[t] = bus; mk(t, bus, pan);
   }
   for (const p in DRUM_PARTS) mk(p, strip.drums.in);
-  const loopIn = G(0.62); loopIn.connect(mk("loop", sum).in);
+  const loopIn = G(0.62); loopIn.connect(sum); for (const k of LOADED) mk(k, loopIn);
   // crackle
   const vin = ctx.createBufferSource(), vinyl = G(0), vinylOn = G(0); vin.buffer = crackle(ctx); vin.loop = true; vin.connect(F("highpass", 90)).connect(vinyl).connect(vinylOn).connect(sum); vin.start();
   // master: gentle glue, a touch of air, then a limiter that only catches stray peaks
@@ -224,10 +240,10 @@ function applyMix(ctx, g, song, t, tau) {
   to(g.verbOut.gain, roomOut); to(g.roomBase.gain, roomOut ? space / roomOut : 1); to(g.echoOut.gain, dubOut); to(g.echoBase.gain, dubOut ? dub / dubOut : 1);
   for (const k in g.strip) {
     const s = g.strip[k], c = (n) => control(song, k, n), part = k in DRUM_PARTS, post = part ? LEVEL.drums * curve(song.tracks.drums.vol) * (INST_GAIN[song.tracks.drums.inst] ?? 1) : 1;
-    to(s.in.gain, part ? curve(c("vol")) / curve(80) : 1); to(s.dark.gain, -c("tone") * 0.09); to(s.bright.gain, c("tone") * 0.11); if (s.pan.pan) to(s.pan.pan, c("pan") / 100);
+    to(s.in.gain, LOADED.includes(k) && (song.mute?.[k] || (solo && !song.solo?.[k])) ? 0 : part || (k !== "loop" && LOADED.includes(k)) ? curve(c("vol")) / curve(80) : 1); to(s.dark.gain, -c("tone") * 0.09); to(s.bright.gain, c("tone") * 0.11); if (s.pan.pan) to(s.pan.pan, c("pan") / 100);
     to(s.room.gain, (c("room") / 100) ** 1.5 * 0.9 * post); to(s.echo.gain, (c("echo") / 100) ** 1.5 * 0.9 * post);
   }
-  to(g.loopIn.gain, song.mute?.loop || (solo && !song.solo?.loop) ? 0 : 0.62); to(g.vinyl.gain, solo || song.mute?.vinyl ? 0 : (x.vinyl / 100) ** 1.5 * 0.14);
+  to(g.vinyl.gain, solo || song.mute?.vinyl ? 0 : (x.vinyl / 100) ** 1.5 * 0.14);
   const beat = Math.min(1.9, 45 / song.bpm); to(g.eL.delayTime, beat); to(g.eR.delayTime, beat);
 }
 const tanh = (k) => Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i / 1024) - 1) * k));
@@ -263,12 +279,17 @@ function tidyLoop(ctx, b) {
   return { buf: out, dur: n / sr };
 }
 function playLoop(ctx, g, l, pos, t, bpm, first, stopAt = Infinity) {
-  const src = ctx.createBufferSource(), amp = ctx.createGain(), env = ctx.createGain(), part = l.bars ? (pos % l.bars) / l.bars : 0, len = l.bars ? (l.bars * 240) / bpm : l.dur, at = l.bars ? part * l.dur : ((pos * 240) / bpm) % l.dur;
-  src.buffer = l.buf; src.playbackRate.value = l.bars ? l.dur / len : 1; amp.gain.value = curve(l.vol); src.loop = true; src.loopStart = 0; src.loopEnd = l.dur; src.connect(env).connect(amp).connect(g.loopIn);
-  const end = stopAt, v = { set: (x) => amp.gain.setTargetAtTime(curve(x), ctx.currentTime, 0.02), kill(a, f = FADE) {
-    a = Math.max(a, ctx.currentTime); if (a >= end) return; const p = env.gain; p.cancelScheduledValues(a); p.setValueAtTime(Math.min(1, Math.max(0, (a - t) / FADE)), a); p.linearRampToValueAtTime(0, a + f); try { src.stop(a + f + 0.002); } catch {} } };
-  env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + (first ? 0.001 : FADE)); if (end < Infinity) { env.gain.setValueAtTime(1, end); env.gain.linearRampToValueAtTime(0, end + FADE); }
-  src.start(t, at); if (end < Infinity) src.stop(end + FADE + 0.002); src.onended = () => { env.disconnect(); amp.disconnect(); v.onend?.(); }; return v;
+  const part = l.bars ? (pos % l.bars) / l.bars : 0, len = (l.bars * 240) / bpm, at = l.bars ? part * l.dur : ((pos * 240) / bpm) % l.dur, end = stopAt;
+  // A split song is four recordings started on the same sample, so they stay locked together.
+  const list = (l.parts ?? [["loop", l.buf]]).map(([k, buf]) => {
+    const src = ctx.createBufferSource(), amp = ctx.createGain(), env = ctx.createGain(); src.buffer = buf; src.playbackRate.value = l.bars ? l.dur / len : 1; amp.gain.value = curve(l.vol); src.loop = true; src.loopStart = 0; src.loopEnd = l.dur; src.connect(env).connect(amp).connect(g.strip[k].in);
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + (first ? 0.001 : FADE)); if (end < Infinity) { env.gain.setValueAtTime(1, end); env.gain.linearRampToValueAtTime(0, end + FADE); }
+    src.start(t, at); if (end < Infinity) src.stop(end + FADE + 0.002); return { src, amp, env };
+  });
+  const v = { set: (x) => list.forEach(({ amp }) => amp.gain.setTargetAtTime(curve(x), ctx.currentTime, 0.02)), kill(a, f = FADE) {
+    a = Math.max(a, ctx.currentTime); if (a >= end) return;
+    for (const { env, src } of list) { const p = env.gain; p.cancelScheduledValues(a); p.setValueAtTime(Math.min(1, Math.max(0, (a - t) / FADE)), a); p.linearRampToValueAtTime(0, a + f); try { src.stop(a + f + 0.002); } catch {} } } };
+  list[0].src.onended = () => { list.forEach(({ env, amp }) => { env.disconnect(); amp.disconnect(); }); v.onend?.(); }; return v;
 }
 
 /* ---------- one note ---------- */

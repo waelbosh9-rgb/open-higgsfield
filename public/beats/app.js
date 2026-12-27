@@ -23,7 +23,7 @@ function validSong(s) {
 }
 // Show the change now; if a new instrument is still downloading, its old one covers until it lands.
 async function commit(next, { history = true, hush = false } = {}) {
-  const old = song; song = next;
+  const old = song; song = next = M.forgetLoaded(next, songKeys()); // settings for a loaded song mean nothing once it is gone
   if (history) { hist = hist.slice(0, at + 1); hist.push(JSON.stringify(song)); if (hist.length > 80) hist.shift(); at = hist.length - 1; }
   draw(); persist();
   if (hush && eng.playing) for (const v of eng.live) v.kill(eng.ctx.currentTime, 0.04);
@@ -75,7 +75,7 @@ function tab(k) {
   for (const p of document.querySelectorAll("[data-page]")) p.hidden = p.dataset.page !== k;
   for (const b of $("tabs").children) { if (b.dataset.tab === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   for (const l of document.querySelectorAll(`[data-page="${k}"] .list>div`)) reveal(l);
-  if (k === "write") drawPad(); if (moved) { scrollTo(0, 0); persist(); }
+  if (k === "write") drawPad(); if (k === "split") drawSheet(); if (moved) { scrollTo(0, 0); persist(); }
 }
 // What the listener is hearing, in words: this chord, its notes, the next one.
 function showChord(i) {
@@ -96,8 +96,9 @@ const isDrum = (k) => k in M.DRUM_PARTS, isTrack = (k) => M.TRACKS.includes(k);
 const muted = (s, k) => (isTrack(k) ? !s.tracks[k].on : !!s.mute?.[k]), soloed = (s, k) => (isTrack(k) ? s.tracks[k].solo && !(k === "drums" && Object.keys(M.DRUM_PARTS).some((p) => s.solo?.[p])) : !!s.solo?.[k]);
 const audible = (s, k) => { if (muted(s, k) || (isDrum(k) && !s.tracks.drums.on)) return false; if (!M.anySolo(s)) return true; if (isDrum(k)) return s.tracks.drums.solo && (soloed(s, k) || soloed(s, "drums")); return isTrack(k) ? s.tracks[k].solo : soloed(s, k); };
 const syncSolo = (s) => { s.tracks.drums.solo = Object.keys(M.DRUM_PARTS).some((p) => s.solo?.[p]); };
-const soundKeys = () => ["drums", ...Object.keys(M.DRUM_PARTS), "bass", "keys", "lead", "pad", ...(eng.loop ? ["loop"] : []), "vinyl"];
-const soundName = (k) => (k === "drums" ? "All drums" : isDrum(k) ? M.DRUM_PARTS[k] : isTrack(k) ? M.TRACK_NAMES[k] : k === "loop" ? "Your own loop" : "Vinyl crackle");
+const songKeys = () => (eng.loop?.parts ? eng.loop.parts.map(([k]) => k) : eng.loop ? ["loop"] : []), isSong = (k) => M.LOADED.includes(k);
+const soundKeys = () => ["drums", ...Object.keys(M.DRUM_PARTS), "bass", "keys", "lead", "pad", ...songKeys(), "vinyl"];
+const soundName = (k) => (k === "drums" ? "All drums" : isDrum(k) ? M.DRUM_PARTS[k] : isTrack(k) ? M.TRACK_NAMES[k] : k in M.SONG_PARTS ? M.SONG_PARTS[k] : k === "loop" ? "Your own loop" : "Vinyl crackle");
 function setMute(k) { edit((s) => { if (isTrack(k)) s.tracks[k].on = !s.tracks[k].on; else s.mute = { ...s.mute, [k]: !s.mute?.[k] }; }); say(`${soundName(k)} ${muted(song, k) ? "muted" : "on"}`); }
 function setTrackLoop(k, len) {
   const at = Math.max(0, eng.heard()?.bar ?? eng.region?.from ?? 0);
@@ -114,32 +115,57 @@ function setSolo(k) {
 }
 const plain = () => { const s = structuredClone(song); s.mute = {}; s.solo = {}; for (const t of M.TRACKS) Object.assign(s.tracks[t], { on: true, solo: false }); return s; };
 // Volume lives in a different place for a player, a drum, your own loop and the crackle.
-const getCtl = (k, c) => (c !== "vol" || isDrum(k) ? M.control(song, k, c) : isTrack(k) ? song.tracks[k].vol : k === "loop" ? eng.loop.vol : song.fx.vinyl);
+const getCtl = (k, c) => (c !== "vol" || isDrum(k) || k in M.SONG_PARTS ? M.control(song, k, c) : isTrack(k) ? song.tracks[k].vol : k === "loop" ? eng.loop.vol : song.fx.vinyl);
 function setCtl(k, c, v) {
   if (k === "loop" && c === "vol") { eng.loop.vol = v; eng.loopVoice?.set(v); $("loopvol").value = v; return; }
   edit((s) => { if (c === "vol" && isTrack(k)) s.tracks[k].vol = v; else if (k === "vinyl") s.fx.vinyl = v; else s.ctl = { ...s.ctl, [k]: { ...s.ctl?.[k], [c]: v } }; }, { history: false });
 }
 const ctlText = (c, v) => (c === "pan" ? (v ? `${v < 0 ? "Left" : "Right"} ${Math.abs(v)}` : "Middle") : c === "tone" ? (v ? `${v < 0 ? "Dark" : "Bright"} ${Math.abs(v)}` : "Normal") : c === "tune" ? (v > 0 ? "+" + v : String(v)) : v + "%");
 const ctlHtml = (k, c) => { const [n, lo, hi] = M.CONTROLS[c], v = getCtl(k, c); return `<label class="ctl ${c}">${n}<output>${ctlText(c, v)}</output><input type="range" data-a="c-${c}" data-c="${c}" min="${lo}" max="${hi}" value="${v}" aria-label="${n}, ${soundName(k)}"></label>`; };
-const changed = (k) => Object.keys(M.CONTROLS).some((c) => (c !== "vol" || isDrum(k)) && M.control(song, k, c) !== M.CONTROLS[c][3]);
+const changed = (k) => Object.keys(M.CONTROLS).some((c) => (c !== "vol" || isDrum(k) || k in M.SONG_PARTS) && M.control(song, k, c) !== M.CONTROLS[c][3]);
 let openRow = null, dragging = false;
 function drawSheet() {
   const keys = soundKeys(), off = keys.filter((k) => muted(song, k) && !(k === "pad" && !padWas)).length, some = M.anySolo(song);
   $("sounds").textContent = some ? "Solo on" : off ? `${off} muted` : "Tracks"; $("sounds").classList.toggle("some", some || off > 0);
-  if ($("sheet").hidden || dragging) return;
+  if (dragging || ($("sheet").hidden && !(ui.tab === "split" && eng.loop?.parts))) return;
   const s = plain(), used = new Set(); for (let b = 0; b < 16; b++) for (const e of M.renderBar(s, b)) if (e.k) used.add(M.partOf(e.k));
-  const focus = document.activeElement?.closest?.("#rows button,#rows select,#rows input"), key = focus && [focus.closest("[data-k]").dataset.k, focus.dataset.a];
-  $("rows").innerHTML = keys.map((k) => { const n = soundName(k), quiet = isDrum(k) ? !used.has(k) : k === "vinyl" && !song.fx.vinyl, note = quiet ? "Not used in this beat" : isTrack(k) ? M.INSTRUMENTS[k][song.tracks[k].inst] : k === "loop" ? eng.loop.name : "";
-    return `<div data-k="${k}" class="${audible(song, k) ? "" : "off"}${isDrum(k) ? " part" : ""}"><span><b>${n}</b>${note ? `<small>${esc(note)}</small>` : ""}</span>${ctlHtml(k, "vol")}<div class="acts"><button data-a="mute" aria-pressed="${muted(song, k)}" aria-label="Mute ${n}">${muted(song, k) ? "Muted" : "Mute"}</button>${k === "vinyl" ? "" : `<button data-a="solo" aria-pressed="${soloed(song, k)}" aria-label="Solo ${n}">Solo</button>${k === "loop" ? "" : `<select data-a="loop" aria-label="Loop ${n}" class="${trackLoop(song, k) ? "in" : ""}">${[0, 1, 2, 4, 8].map((x) => `<option value="${x}" ${x === trackLoop(song, k) ? "selected" : ""}>${x ? `${x} ${x === 1 ? "bar" : "bars"}` : "Loop"}</option>`).join("")}</select>`}<button data-a="save" aria-label="Save ${n} as WAV" ${quiet || saving ? "disabled" : ""}>Save</button><button data-a="adjust" aria-expanded="${openRow === k}" class="${changed(k) ? "in" : ""}" aria-label="Adjust ${n}">Adjust</button>`}</div>${openRow === k ? `<div class="more">${["pan", "tone", "room", "echo", ...(isDrum(k) ? ["tune"] : [])].map((c) => ctlHtml(k, c)).join("")}<button data-a="reset">Reset this sound</button></div>` : ""}</div>`; }).join("");
-  if (key) $("rows").querySelector(`[data-k=${key[0]}] [data-a=${key[1]}]`)?.focus();
+  const focus = document.activeElement?.closest?.("[data-k] button,[data-k] select,[data-k] input"), box = focus?.closest("#splitrows") ? "splitrows" : "rows", key = focus && focus.closest("#rows,#splitrows") && [focus.closest("[data-k]").dataset.k, focus.dataset.a];
+  const row = (k) => { const n = soundName(k), quiet = isDrum(k) ? !used.has(k) : k === "vinyl" && !song.fx.vinyl, note = quiet ? "Not used in this beat" : isTrack(k) ? M.INSTRUMENTS[k][song.tracks[k].inst] : isSong(k) ? eng.loop.name : "";
+    return `<div data-k="${k}" class="${audible(song, k) ? "" : "off"}${isDrum(k) ? " part" : ""}"><span><b>${n}</b>${note ? `<small>${esc(note)}</small>` : ""}</span>${ctlHtml(k, "vol")}<div class="acts"><button data-a="mute" aria-pressed="${muted(song, k)}" aria-label="Mute ${n}">${muted(song, k) ? "Muted" : "Mute"}</button>${k === "vinyl" ? "" : `<button data-a="solo" aria-pressed="${soloed(song, k)}" aria-label="Solo ${n}">Solo</button>${isSong(k) ? "" : `<select data-a="loop" aria-label="Loop ${n}" class="${trackLoop(song, k) ? "in" : ""}">${[0, 1, 2, 4, 8].map((x) => `<option value="${x}" ${x === trackLoop(song, k) ? "selected" : ""}>${x ? `${x} ${x === 1 ? "bar" : "bars"}` : "Loop"}</option>`).join("")}</select>`}<button data-a="save" aria-label="Save ${n} as WAV" ${quiet || saving ? "disabled" : ""}>Save</button><button data-a="adjust" aria-expanded="${openRow === k}" class="${changed(k) ? "in" : ""}" aria-label="Adjust ${n}">Adjust</button>`}</div>${openRow === k ? `<div class="more">${["pan", "tone", "room", "echo", ...(isDrum(k) ? ["tune"] : [])].map((c) => ctlHtml(k, c)).join("")}<button data-a="reset">Reset this sound</button></div>` : ""}</div>`; };
+  $("rows").innerHTML = keys.map(row).join(""); $("splitrows").innerHTML = eng.loop?.parts ? songKeys().map(row).join("") : "";
+  if (key) $(box).querySelector(`[data-k=${key[0]}] [data-a=${key[1]}]`)?.focus();
 }
 let saving = false, padWas = false;
 function sheet(open) { $("sheet").hidden = !open; $("sounds").setAttribute("aria-expanded", open); drawSheet(); if (!open) $("sounds").focus(); }
+const songFile = () => eng.loop.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 50) || "song";
 async function saveSound(k) {
-  const s = plain(), msg = (t) => { $("sheetmsg").textContent = t; }, n = eng.region?.len ?? 8, name = soundName(k); if (isDrum(k)) s.solo = { [k]: true }, s.tracks.drums.solo = true;
+  const s = plain(), msg = (t) => { $("sheetmsg").textContent = t; if (isSong(k)) $("splitmsg").textContent = t; }, n = eng.region?.len ?? 8, name = soundName(k); if (isDrum(k)) s.solo = { [k]: true }, s.tracks.drums.solo = true;
+  const own = eng.loop?.parts?.find(([p]) => p === k);
+  if (own) { try { await saveFile(`${songFile()}-${k.slice(2)}.wav`, new Blob([toWav(own[1])], { type: "audio/wav" })); msg(`${name} saved.`); } catch (e) { msg(e?.code === "declined" ? "Not saved." : `${name} was not saved. Try again.`); } return; }
   saving = true; drawSheet();
   try { const buf = await eng.render(s, n, { only: isDrum(k) ? "drums" : k, onProgress: (p) => msg(`Making ${name.toLowerCase()}, ${Math.round(p * 100)}%`) }); await saveFile(`${fileName()}-${name.toLowerCase().replace(/\W+/g, "-")}.wav`, new Blob([toWav(buf)], { type: "audio/wav" })); msg(`${name} saved, ${n} ${n === 1 ? "bar" : "bars"}.`); }
   catch (e) { msg(e?.code === "declined" ? "Not saved." : e?.message ? `${name} was not saved. ${e.message}` : `${name} was not saved. Try again.`); } finally { saving = false; drawSheet(); }
+}
+/* splitting a finished song into its parts */
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, spell = (s) => (s < 50 ? `about ${Math.max(5, Math.ceil(s / 5) * 5)} seconds` : `about ${Math.ceil(s / 60)} ${Math.ceil(s / 60) === 1 ? "minute" : "minutes"}`);
+const small = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) || (navigator.deviceMemory ?? 8) < 8;
+let how = "quick", much = 0, busy = null;
+function drawSplit() {
+  const l = eng.loop, d = l?.dur ?? 0, part = much && much < d; $("splitname").textContent = l ? `${l.name}, ${clock(d)}` : ""; $("splitload").textContent = l ? "Load another song" : "Load a song"; $("splitload").classList.toggle("hot", !l); $("splitload").disabled = !!busy;
+  $("splitset").hidden = !l || !!l.parts; $("splitdone").hidden = !l?.parts; $("splitgo").disabled = !!busy; $("splitstop").hidden = !busy; $("splitbar").hidden = !busy;
+  for (const b of $("how").children) { b.setAttribute("aria-pressed", b.dataset.how === how); b.disabled = !!busy || (b.dataset.how === "best" && small); } for (const b of $("much").children) { b.setAttribute("aria-pressed", +b.dataset.secs === much); b.disabled = !!busy; }
+  $("fromrow").hidden = !part; $("splitfrom").disabled = !!busy; $("splitfrom").max = Math.max(0, Math.floor(d - much)); $("splitat").value = clock(+$("splitfrom").value);
+}
+async function runSplit() {
+  const l = eng.loop, msg = (t) => { $("splitmsg").textContent = t; }, part = much && much < l.dur, secs = part ? much : l.dur; let start = 0;
+  const most = small ? 240 : how === "best" ? 360 : 600; if (secs > most) return msg(`That is a long song for ${small ? "this device" : how === "best" ? "Best quality" : "one go"}. Choose 2 minutes or less, or load a shorter file.`);
+  msg("Getting the splitter ready."); $("splitbar").value = 0;
+  busy = eng.split({ how, from: part ? +$("splitfrom").value : 0, secs: part ? much : Infinity, onProgress: (type, p) => {
+    if (type === "load") { start = performance.now() / 1000; $("splitbar").value = p; return msg(p < 1 ? `Getting the splitter, ${Math.round(p * 100)}%` : `Splitting ${spell(secs)} of music. ${how === "best" ? "This takes longer than the song itself." : ""}`.trim()); }
+    $("splitbar").value = p; const gone = performance.now() / 1000 - start; msg(`Splitting, ${Math.round(p * 100)}%. ${p < 1 ? spell((gone / p) * (1 - p)) + " left. You can keep using the other pages." : "Nearly done."}`.replace(". about", ". About")); } });
+  drawSplit();
+  try { await busy.done; busy = null; edit((s) => { for (const t of M.TRACKS) s.tracks[t].on = false; }); msg(`Done. The band is stopped so you hear only the song. ${eng.playing ? "" : "Press Play."}`.trim()); }
+  catch (e) { busy = null; msg(e?.code === "stopped" ? "Stopped. Your song is still loaded." : e?.message || "The song could not be split. Try Quick, or a shorter part."); }
 }
 function setLoop(from, len) { from = Math.max(0, Math.min(from, total() - len)); eng.setRegion(len ? { from, len } : null); drawBars(); }
 // Only sounds that suit the style are offered. One already in the beat stays in its list, so old beats still open right.
@@ -356,20 +382,26 @@ function wire() {
   on("parts2", "change", (e) => edit((s) => { s.parts ??= {}; if (e.target.value) s.parts[e.target.dataset.p] = e.target.value; else delete s.parts[e.target.dataset.p]; }));
   on("grid", "click", (e) => { const l = e.target.dataset.lane; if (l) edit((s) => { s.mute = { ...s.mute, [l]: !s.mute?.[l] }; }); });
   // the artist's own loop
-  const showLoop = () => { drawSheet(); const l = eng.loop; $("loopset").hidden = !l; $("loadloop").textContent = l ? "Load another" : "Load a loop or beat"; if (l) { $("loopname").textContent = l.name; $("loopbars").value = l.bars; $("loopvol").value = l.vol; } };
+  const showLoop = () => { drawSheet(); drawSplit(); const l = eng.loop; $("loopset").hidden = !l; $("loadloop").textContent = l ? "Load another" : "Load a loop or beat"; if (l) { $("loopname").textContent = l.name; $("loopbars").value = l.bars; $("loopvol").value = l.vol; } };
   flip("loadloop", () => $("loopfile").click());
   on("loopfile", "change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try {
-    const l = await eng.setLoop(f), d = l.dur;
+    busy?.stop(); const l = await eng.setLoop(f), d = l.dur; commit(M.forgetLoaded(song), { history: false }); $("splitmsg").textContent = "";
     if (d < 45) { const fit = [1, 2, 4, 8, 16].map((b) => [b, (b * 240) / d]).filter(([, t]) => t >= 58 && t <= 130).sort((a, b) => Math.abs(Math.log(a[1] / song.bpm)) - Math.abs(Math.log(b[1] / song.bpm)))[0]; if (fit) { l.bars = fit[0]; edit((s) => { s.bpm = Math.round(fit[1]); }); } else l.bars = 4; }
-    $("loopmsg").textContent = l.bars ? `Fitted as ${l.bars} ${l.bars === 1 ? "bar" : "bars"} at ${song.bpm} BPM. If it runs too fast or slow, change the bars.` : "Playing the whole song, then starting again. To repeat a part of it, choose a loop length at the top. Tap the tempo to line up the bar counter."; showLoop(); if (eng.playing) eng.jump(0); } catch { $("loopmsg").textContent = "That file could not be read as audio. Try MP3, WAV or M4A."; } });
+    $("loopmsg").textContent = l.bars ? `Fitted as ${l.bars} ${l.bars === 1 ? "bar" : "bars"} at ${song.bpm} BPM. If it runs too fast or slow, change the bars.` : "Playing the whole song, then starting again. To repeat a part of it, choose a loop length at the top. Tap the tempo to line up the bar counter."; showLoop(); if (eng.playing) eng.jump(0); } catch { $("splitmsg").textContent = $("loopmsg").textContent = "That file could not be read as audio. Try MP3, WAV or M4A."; } });
+  // splitting a song
+  flip("splitload", () => $("loopfile").click());
+  on("how", "click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) { how = b.dataset.how; drawSplit(); } }); on("much", "click", (e) => { const b = e.target.closest("button"); if (b) { much = +b.dataset.secs; drawSplit(); } });
+  on("splitfrom", "input", () => { $("splitat").value = clock(+$("splitfrom").value); }); flip("splitstop", () => busy?.stop()); flip("splitgo", async () => { await runSplit(); showLoop(); }); flip("splitband", () => $("loopalone").click());
+  flip("splitall", async () => { const p = $("splitmsg"); try { p.textContent = "Packing the four parts."; await new Promise((r) => setTimeout(r, 30)); const n = songFile(); await saveFile(`${n}-parts.zip`, toZip(eng.loop.parts.map(([k, b]) => [`${n}/${k.slice(2)}.wav`, toWav(b)]))); p.textContent = "Saved all four parts."; } catch (e) { p.textContent = e?.code === "declined" ? "Not saved." : "The parts were not saved. Try saving them one by one."; } });
   on("loopbars", "change", (e) => { eng.loop.bars = +e.target.value; eng.stale = true; }); on("loopvol", "input", (e) => { eng.loop.vol = +e.target.value; eng.loopVoice?.set(eng.loop.vol); });
-  flip("loopoff", () => { eng.dropLoop(); eng.loop = null; showLoop(); $("loopmsg").textContent = "Removed."; }); flip("loopalone", () => edit((s) => { const any = M.TRACKS.some((t) => s.tracks[t].on); for (const t of M.TRACKS) s.tracks[t].on = !any; }));
+  flip("loopoff", () => { eng.dropLoop(); eng.loop = null; commit(M.forgetLoaded(song), { history: false }); showLoop(); $("loopmsg").textContent = "Removed."; }); flip("loopalone", () => edit((s) => { const any = M.TRACKS.some((t) => s.tracks[t].on); for (const t of M.TRACKS) s.tracks[t].on = !any; }));
   // band
+  const both = (ev, fn) => { on("rows", ev, fn); on("splitrows", ev, fn); };
   flip("sounds", () => sheet($("sheet").hidden)); flip("sheetx", () => sheet(false));
   flip("allon", () => { edit((s) => { s.mute = {}; s.solo = {}; s.loops = {}; for (const t of M.TRACKS) { s.tracks[t].solo = false; if (t !== "pad" || padWas) s.tracks[t].on = true; } }); say("Every sound is on"); });
-  on("rows", "change", (e) => { if (e.target.dataset.c) { dragging = false; edit(() => {}); drawSheet(); return; } if (e.target.dataset.a === "loop") setTrackLoop(e.target.closest("[data-k]").dataset.k, +e.target.value); });
-  on("rows", "click", (e) => { const a = e.target.dataset.a, k = e.target.closest("[data-k]")?.dataset.k; if (a === "mute") setMute(k); if (a === "solo") setSolo(k); if (a === "save") saveSound(k); if (a === "adjust") { openRow = openRow === k ? null : k; drawSheet(); } if (a === "reset") edit((s) => { s.ctl = { ...s.ctl }; delete s.ctl[k]; }); });
-  on("rows", "input", (e) => { const c = e.target.dataset.c; if (!c) return; dragging = true; const v = +e.target.value; e.target.previousElementSibling.value = ctlText(c, v); setCtl(e.target.closest("[data-k]").dataset.k, c, v); });
+  both("change", (e) => { if (e.target.dataset.c) { dragging = false; edit(() => {}); drawSheet(); return; } if (e.target.dataset.a === "loop") setTrackLoop(e.target.closest("[data-k]").dataset.k, +e.target.value); });
+  both("click", (e) => { const a = e.target.dataset.a, k = e.target.closest("[data-k]")?.dataset.k; if (a === "mute") setMute(k); if (a === "solo") setSolo(k); if (a === "save") saveSound(k); if (a === "adjust") { openRow = openRow === k ? null : k; drawSheet(); } if (a === "reset") edit((s) => { s.ctl = { ...s.ctl }; delete s.ctl[k]; }); });
+  both("input", (e) => { const c = e.target.dataset.c; if (!c) return; dragging = true; const v = +e.target.value; e.target.previousElementSibling.value = ctlText(c, v); setCtl(e.target.closest("[data-k]").dataset.k, c, v); });
   on("mixer", "click", (e) => { const a = e.target.dataset.a, t = e.target.closest("[data-t]")?.dataset.t; if (a === "on") edit((s) => { s.tracks[t].on = !s.tracks[t].on; }); if (a === "solo") setSolo(t); if (a === "lock") edit((s) => { s.lock[t] = !s.lock[t]; }); if (a === "roll") commit(M.reroll(song, t)); });
   on("mixer", "change", (e) => { const t = e.target.closest("[data-t]").dataset.t; if (e.target.id === "dens") edit((s) => { s.dens = +e.target.value; }); else if (e.target.dataset.a === "inst") edit((s) => { s.tracks[t].inst = e.target.value; s.tracks[t].on = true; }); else edit(() => {}); });
   on("mixer", "input", (e) => { if (e.target.dataset.a === "vol") edit((s) => { s.tracks[e.target.closest("[data-t]").dataset.t].vol = +e.target.value; }, { history: false }); });
@@ -422,7 +454,7 @@ function editor() {
 function start(d) {
   const s = { ...store.get(), ...(d?.song ? d : {}) }; Object.assign(ui, s.ui); s.song = M.upgrade(s.song); ui.saved = ui.saved.map((b) => ({ ...b, song: M.upgrade(b.song) })); build(); wire();
   $("lyrics").value = ui.lyrics; $("perline").value = ui.perline; $("drill").value = ui.drill; $("vol").value = ui.vol; press("follow", ui.follow); press("colour", ui.colour); press("metro", ui.metro); press("countin", ui.countin); eng.metronome = ui.metro; eng.countIn = ui.countin;
-  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); eng.onState(); tab(ui.tab); requestAnimationFrame(frame);
+  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); tab(ui.tab); requestAnimationFrame(frame);
 }
 window.studio = { eng, tab, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));

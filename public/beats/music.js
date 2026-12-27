@@ -9,7 +9,11 @@ export { GROOVES };
 export const DRUM_PARTS = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", crash: "Crash", tom: "Toms", shaker: "Shaker", perc: "Conga" };
 export const partOf = (k) => (k.startsWith("tom") ? "tom" : k);
 const drumHeard = (song) => { const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]); return (k) => !song.mute?.[partOf(k)] && (!only.length || only.includes(partOf(k))); };
-export const anySolo = (song) => TRACKS.some((t) => song.tracks[t].solo) || !!song.solo?.loop;
+// The parts a loaded song splits into. They live only while the page is open.
+export const SONG_PARTS = { "s-vocals": "Song voice", "s-drums": "Song drums", "s-bass": "Song bass", "s-other": "Song music" };
+export const LOADED = ["loop", ...Object.keys(SONG_PARTS)];
+export const anySolo = (song) => TRACKS.some((t) => song.tracks[t].solo) || LOADED.some((k) => song.solo?.[k]);
+export const forgetLoaded = (song, keep = []) => { if (!LOADED.some((k) => !keep.includes(k) && (song.mute?.[k] || song.solo?.[k] || song.ctl?.[k]))) return song; const s = { ...song, mute: { ...song.mute }, solo: { ...song.solo }, ctl: { ...song.ctl } }; for (const k of LOADED) if (!keep.includes(k)) { delete s.mute[k]; delete s.solo[k]; delete s.ctl[k]; } return s; };
 export const LANES = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", shaker: "Shaker", perc: "Conga" };
 // "Build your own kit": which drums each picker swaps out.
 export const PARTS = { kick: { n: "Kick", l: ["kick"] }, snare: { n: "Snare", l: ["snare", "ghost", "rim"] }, cym: { n: "Hats and cymbals", l: ["hat", "open", "ride", "crash"] } };
