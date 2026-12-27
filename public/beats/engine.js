@@ -42,15 +42,19 @@ export class Engine {
   }
   loadSong(song) { return Promise.all(needs(song).map((i) => this.load(i))); }
 
-  setSong(song) { this.song = song; this.#cache.clear(); if (this.ctx) this.apply(); }
+  setSong(song) { if (this.song && this.song.bpm !== song.bpm) this.stale = true; this.song = song; this.#cache.clear(); if (this.ctx) this.apply(); }
   apply() { applyMix(this.ctx, this.g, this.song, this.ctx.currentTime, 0.03); }
   /* ---------- a loop or a whole beat the artist brings ---------- */
   // bars 0 means a full track that plays straight through; otherwise it is fitted to that many bars.
-  async setLoop(file) { await this.wake(); this.loop = { buf: await this.ctx.decodeAudioData(await file.arrayBuffer()), bars: 0, vol: 80, name: file.name }; return this.loop; }
+  async setLoop(file) { await this.wake(); this.dropLoop(); this.loop = { ...tidyLoop(this.ctx, await this.ctx.decodeAudioData(await file.arrayBuffer())), bars: 0, vol: 80, name: file.name }; return this.loop; }
   dropLoop() { this.loopVoice?.kill(this.ctx.currentTime, 0.02); this.loopVoice = null; }
-  #loopAt(bar, t) {
-    const l = this.loop; if (!l || (this.loopVoice && (!l.bars || bar % l.bars))) return;
-    this.dropLoop(); const v = (this.loopVoice = playLoop(this.ctx, this.g, l, bar, t, this.song.bpm)); if (v) { this.live.add(v); v.onend = () => this.live.delete(v); }
+  // Runs on every beat, and acts only when something moved the beat: a short crossfade puts the loop back in the right place.
+  #loopAt(t) {
+    const l = this.loop; if (!l || this.bar < this.first) return;
+    if (this.loopVoice && !this.stale) return; // the audio thread repeats it by itself, so a busy page cannot make it stumble
+    this.loopVoice?.kill(t); this.stale = false;
+    const v = playLoop(this.ctx, this.g, l, this.bar + this.step / 16, t, this.song.bpm, !this.loopVoice); if (!v) { this.loopVoice = null; return; }
+    this.loopVoice = v; this.live.add(v); v.onend = () => { this.live.delete(v); if (this.loopVoice === v && l.bars) this.loopVoice = null; };
   }
   #events(bar) {
     if (!this.#cache.has(bar)) { if (this.#cache.size > 12) this.#cache.clear(); this.#cache.set(bar, renderBar(this.song, bar)); }
@@ -60,7 +64,7 @@ export class Engine {
   async play(from = 0) {
     const run = (this.run = (this.run ?? 0) + 1);
     await this.wake(); if (run !== this.run) return;
-    this.bar = this.countIn ? from - 1 : from; this.first = from; this.step = 0; this.marks = [];
+    this.bar = this.countIn ? from - 1 : from; this.first = from; this.step = 0; this.queued = null; this.stale = false; this.marks = [];
     this.next = this.ctx.currentTime + 0.06; this.playing = true; this.g.duckers.forEach((d) => d.gain.setValueAtTime(1, this.ctx.currentTime));
     this.g.vinylOn.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
     this.#tick(); this.#startTimer(); this.onState();
@@ -73,7 +77,9 @@ export class Engine {
     this.live.clear(); this.voices = {}; this.marks = [];
     this.g.vinylOn.gain.setTargetAtTime(0, t, 0.1); this.onState();
   }
-  jump(bar) { if (this.loopVoice) this.dropLoop(); this.bar = bar; this.step = 0; this.first = bar; }
+  // Moves happen on the next bar line, so the groove never trips.
+  jump(bar) { this.queued = bar; }
+  setRegion(r) { this.region = r; }
   live = new Set();
   // A worker keeps ticking when the tab is in the background; page timers do not.
   #startTimer() {
@@ -87,16 +93,24 @@ export class Engine {
   }
   #tick() {
     if (!this.playing) return;
-    const now = this.ctx.currentTime, ahead = document.hidden ? 1.3 : 0.11;
-    if (this.next < now - 0.25) this.next = now + 0.03; // the machine slept: pick up on the spot
+    const now = this.ctx.currentTime, ahead = document.hidden ? 1.3 : 0.18;
+    if (this.next < now - 0.25) { this.next = now + 0.03; this.stale = true; } // the machine slept: pick up on the spot
     while (this.next < now + ahead) {
       const sd = 15 / this.song.bpm;
-      if (this.step === 0 && this.bar >= this.first) this.#loopAt(this.bar, this.next);
+      if (this.step % 4 === 0) this.#loopAt(this.next);
       if (this.step % 4 === 0) this.marks.push({ time: this.next, bar: this.bar, beat: this.step / 4, count: this.bar < this.first });
       if (this.step % 4 === 0 && (this.metronome || this.bar < this.first)) click(this.ctx, this.g.out, this.next, this.step === 0);
-      if (this.bar >= this.first) for (const e of this.#events(this.bar)) if (e.s === this.step) this.note(e, this.next + Math.max(-0.02, e.o * sd + e.ms / 1000), sd);
-      this.next += sd; if (++this.step === 16) { this.step = 0; this.bar++; }
+      if (this.bar >= this.first) for (const e of this.#events(this.bar)) if (e.s === this.step) this.note(this.#fit(e), this.next + Math.max(-0.02, e.o * sd + e.ms / 1000), sd);
+      this.next += sd; if (++this.step === 16) { this.step = 0; this.#nextBar(); }
     }
+  }
+  // Inside a repeated section, held notes stop at its end rather than pile up on the next pass.
+  #fit(e) { const r = this.region, left = r && e.d ? (r.from + r.len - this.bar) * 16 - e.s : Infinity; return e.d > left ? { ...e, d: Math.max(0.5, left) } : e; }
+  #nextBar() {
+    const was = this.bar++, r = this.region; if (was < this.first && this.queued === null) return;
+    if (this.queued !== null) { this.bar = this.queued; this.queued = null; }
+    if (r && (this.bar < r.from || this.bar >= r.from + r.len)) this.bar = r.from;
+    if (this.bar !== was + 1) { const n = this.loop?.bars; if (!n || (this.bar - was - 1) % n) this.stale = true; this.first = Math.min(this.first, this.bar); }
   }
   // Where the listener is right now, allowing for speaker latency.
   heard() {
@@ -120,7 +134,7 @@ export class Engine {
     g.out.connect(ctx.destination); applyMix(ctx, g, song, 0, 0);
     g.vinylOn.gain.value = only ? 0 : 1; if (!only) g.vinylOn.gain.setTargetAtTime(0, bars * 16 * sd, 0.4);
     const voices = {}, L = this.loop;
-    if (L && (!only || only === "loop")) for (let b = 0; b < bars; b += L.bars || bars) playLoop(ctx, g, L, b, 0.01 + b * 16 * sd, song.bpm, bars * 16 * sd);
+    if (L && (!only || only === "loop")) playLoop(ctx, g, L, 0, 0.01, song.bpm, true, 0.01 + bars * 16 * sd);
     for (let b = 0; b < bars; b++) {
       const evs = renderBar(song, b).sort((a, z) => a.s - z.s);
       for (const e of evs) if (!only || e.t === only || (e.t === "drums" && e.k === "kick")) playNote(ctx, g, this.bank, song, e, Math.max(0, 0.01 + (b * 16 + e.s + e.o) * sd + e.ms / 1000), sd, voices, only && e.t !== only);
@@ -224,12 +238,25 @@ function crackle(ctx) {
 function findClick(buf) { const d = buf.getChannelData(0), n = Math.min(d.length, Math.floor(buf.sampleRate * 0.2)); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) if (Math.abs(d[i]) > m * 0.5) return i / buf.sampleRate; return 0; }
 function click(ctx, out, t, strong) { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = strong ? 1760 : 1175; a.gain.setValueAtTime(0.25, t); a.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(a).connect(out); o.start(t); o.stop(t + 0.06); }
 
-function playLoop(ctx, g, l, bar, t, bpm, stopAt = Infinity) {
-  const src = ctx.createBufferSource(), amp = ctx.createGain(), len = l.bars ? (l.bars * 240) / bpm : l.buf.duration, at = l.bars ? ((bar % l.bars) / l.bars) * l.buf.duration : (bar * 240) / bpm;
-  if (at >= l.buf.duration) return null;
-  src.buffer = l.buf; src.playbackRate.value = l.bars ? l.buf.duration / len : 1; amp.gain.value = curve(l.vol); src.connect(amp).connect(g.loopIn);
-  src.start(t, at); const v = { set: (x) => amp.gain.setTargetAtTime(curve(x), ctx.currentTime, 0.02), kill(a, tc) { amp.gain.setTargetAtTime(0, a, tc); try { src.stop(a + tc * 6); } catch {} } };
-  if (l.bars || stopAt < Infinity) src.stop(Math.min(t + len * (l.bars ? 1 - (bar % l.bars) / l.bars : 1), stopAt + 0.01)); src.onended = () => { amp.disconnect(); v.onend?.(); }; return v;
+const FADE = 0.006;
+// MP3 files often carry a sliver of digital silence that makes loops hiccup: trim it. If the end and the start do not meet,
+// bend the last few milliseconds until they do, so there is no click where the loop comes round.
+function tidyLoop(ctx, b) {
+  const sr = b.sampleRate, ch = Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i)), quiet = (i) => ch.every((c) => Math.abs(c[i]) < 2e-4), max = Math.min(Math.floor(sr * 0.06), b.length >> 2);
+  let a = 0, z = b.length; while (a < max && quiet(a)) a++;
+  if (a >= max || a < sr * 0.008) a = 0; else while (b.length - z < max && quiet(z - 1)) z--;
+  const n = z - a, out = ctx.createBuffer(ch.length, n, sr), m = Math.min(n >> 2, Math.round(sr * 0.005));
+  ch.forEach((c, i) => { const d = out.getChannelData(i); d.set(c.subarray(a, z)); const gap = d[0] - (2 * d[n - 1] - d[n - 2]); if (Math.abs(gap) > 0.004) for (let k = 0; k < m; k++) d[n - m + k] += gap * ((k + 1) / m) ** 2; });
+  return { buf: out, dur: n / sr };
+}
+function playLoop(ctx, g, l, pos, t, bpm, first, stopAt = Infinity) {
+  const src = ctx.createBufferSource(), amp = ctx.createGain(), env = ctx.createGain(), part = l.bars ? (pos % l.bars) / l.bars : 0, len = l.bars ? (l.bars * 240) / bpm : l.dur, at = l.bars ? part * l.dur : (pos * 240) / bpm;
+  if (at >= l.dur) return null;
+  src.buffer = l.buf; src.playbackRate.value = l.bars ? l.dur / len : 1; amp.gain.value = curve(l.vol); if (l.bars) { src.loop = true; src.loopStart = 0; src.loopEnd = l.dur; } src.connect(env).connect(amp).connect(g.loopIn);
+  const end = Math.min(l.bars ? Infinity : t + l.dur - at, stopAt), v = { set: (x) => amp.gain.setTargetAtTime(curve(x), ctx.currentTime, 0.02), kill(a, f = FADE) {
+    a = Math.max(a, ctx.currentTime); if (a >= end) return; const p = env.gain; p.cancelScheduledValues(a); p.setValueAtTime(Math.min(1, Math.max(0, (a - t) / FADE)), a); p.linearRampToValueAtTime(0, a + f); try { src.stop(a + f + 0.002); } catch {} } };
+  env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1, t + (first ? 0.001 : FADE)); if (end < Infinity) { env.gain.setValueAtTime(1, end); env.gain.linearRampToValueAtTime(0, end + FADE); }
+  src.start(t, at); if (end < Infinity) src.stop(end + FADE + 0.002); src.onended = () => { env.disconnect(); amp.disconnect(); v.onend?.(); }; return v;
 }
 
 /* ---------- one note ---------- */

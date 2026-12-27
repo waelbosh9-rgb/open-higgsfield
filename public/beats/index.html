@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sixteens beat studio</title>
-<meta name="claude:search" content="A beat generator and writing pad for rappers, singers and songwriters: boom bap, New York street rap, slow motion drums and bass, raggamuffin, modern roots reggae, dub, jazz reggae and jazz hip hop. Press play for an endless beat from real recorded drums, bass guitar, piano, horns and strings, change tempo, key, chords and players live, write bars with rhyme colouring and a rhyme finder, record takes, and export MP3, stems and MIDI. Cobalt blue record-sleeve look. Also: boom bap maker, riddim maker, lo-fi generator, drum machine, freestyle practice tool.">
+<meta name="claude:search" content="A beat generator and writing pad for rappers and singers: boom bap, New York street rap, raggamuffin, roots reggae, dub and jazz hip hop, played by real recorded instruments. Separate pages for beat, tempo and loop, drums, bass, chords, melody, writing, mix and saving, while a strip shows the bar, beat, chord and notes playing now. Write bars with a rhyme finder, repeat any bars to practise, record takes, export MP3, stems and MIDI. Cobalt blue record-sleeve look. Also: riddim maker, lo-fi generator, drum machine.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
@@ -14,35 +14,98 @@
   <div class="top">
     <h1>Sixteens</h1>
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
-    <div class="row"><button id="undo" aria-label="Undo">Undo</button><button id="redo" aria-label="Redo">Redo</button><button id="save">Save beat</button></div>
+    <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button></div>
   </div>
+  <nav id="tabs" aria-label="Pages"><button data-tab="beat">Beat</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
+</header>
+<div id="now" class="band" role="region" aria-label="Playing now"><div>
+  <div class="cell"><span>Bar</span><strong><b id="barno">1</b> <small id="secname">of 16</small></strong></div>
+  <div class="cell" id="pos"><span>Beat</span><strong><i>1</i><i>2</i><i>3</i><i>4</i></strong></div>
+  <div class="cell"><span>Chord</span><strong id="nowchord"></strong></div>
+  <div class="cell wideonly"><span>Notes in it</span><strong id="nownotes"></strong></div>
+  <div class="cell wideonly"><span>Next chord</span><strong id="nextchord"></strong></div>
+  <div class="cell"><span>Loop</span><strong id="nowloop">Off</strong></div>
+</div></div>
+<div hidden><select id="beat"></select><select id="line"></select><select id="comp"></select></div>
+
+<main>
+<section data-page="beat" class="band" aria-labelledby="h-beat" hidden>
   <form id="vibeform"><label for="vibe">Describe the beat</label><div class="join"><input id="vibe" autocomplete="off" placeholder="slow New York street rap, 68 bpm, F minor, strings"><button class="hot">Make it</button></div></form>
-  <div id="styles" aria-label="Style"></div>
-  <div id="players" aria-label="Players: tap to stop or start one"></div>
-  <div class="settings">
-    <label class="wide">Drum beat<span class="join"><button id="beatprev" aria-label="Previous drum beat">‹</button><select id="beat"></select><button id="beatnext" aria-label="Next drum beat">›</button></span></label>
-    <label>Bass line<select id="line"></select></label>
-    <label>Chord rhythm<select id="comp"></select></label>
+  <h2 id="h-beat">Pick a style</h2>
+  <div id="styles"></div>
+  <h2>Who is playing</h2>
+  <p class="intro">Tap a player to stop or start it. Each one also has its own page above.</p>
+  <div id="players"></div>
+</section>
+
+<section data-page="time" class="band" aria-labelledby="h-time" hidden>
+<div class="head"><div><h2 id="h-time">Tempo</h2><p class="intro">How fast the beat goes, in beats per minute (BPM).</p></div><div class="row"></div></div>
+  <div class="cols">
+    <div><div class="sliders"><label for="bpmslide">Tempo<output id="bpmout"></output><input id="bpmslide" type="range" min="50" max="190"></label></div>
+      <p class="hint" id="barsecs"></p>
+      <div class="row gap"><button id="tap">Tap the tempo</button><button id="metro" aria-pressed="false">Click on every beat</button><button id="countin" aria-pressed="false">Count me in</button><button id="lockbpm" aria-pressed="false">Keep this tempo</button></div></div>
+    <div class="list"><h3>Speeds</h3><div id="speeds"></div></div>
   </div>
-  <div id="chords" aria-label="Chord progression"></div>
+  <h2>Loop</h2>
+  <p class="intro">Repeat a few bars while you practise. Choose how many, then tap the bar where it should start.</p>
+  <div class="row gap" id="region" role="group" aria-label="Loop length"><button data-len="0">No loop</button><button data-len="1">1 bar</button><button data-len="2">2 bars</button><button data-len="4">4 bars</button><button data-len="8">8 bars</button></div>
+  <div id="measures" aria-label="All bars"></div>
+  <h2>Song parts</h2>
+  <label class="inline">Order <select id="form"></select></label>
+  <div id="parts"></div>
+  <h2>Your own loop</h2>
+  <div class="row gap"><button id="loadloop">Load a loop or beat</button><input id="loopfile" type="file" accept="audio/*" hidden></div>
+  <div id="loopset" hidden><strong id="loopname"></strong><label class="inline">Length <select id="loopbars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="0">Full track</option></select></label><label class="inline">Volume <input id="loopvol" type="range" min="0" max="100"></label><button id="loopalone">Stop or start the band</button><button id="loopoff">Remove</button></div>
+  <p id="loopmsg" aria-live="polite">Play any audio file you have the right to use, in time with the band. It stays on your device and is gone when you close the page.</p>
+  <h2>Words to know</h2>
+  <dl><dt>Beat</dt><dd>One count. You nod your head to it.</dd><dt>Bar, or measure</dt><dd>Four beats: 1, 2, 3, 4. Usually one line of your lyrics.</dd><dt>Step</dt><dd>A quarter of a beat. One bar has 16 steps, counted 1 e &amp; a.</dd><dt>Verse</dt><dd>Usually 16 bars. That is why it is called a sixteen.</dd><dt>Hook</dt><dd>The part people sing back. Usually 8 bars.</dd><dt>Key</dt><dd>The family of notes that sound right together.</dd><dt>Chord</dt><dd>Three or more notes played together.</dd></dl>
+</section>
+
+<section data-page="drums" class="band deep" aria-labelledby="h-drums" hidden>
+<div class="head"><div><h2 id="h-drums">Drums</h2><p class="intro">Choose the kit, then the beat it plays.</p></div><div class="row"><button class="switch" data-on="drums"></button></div></div>
+  <div class="row gap"><button id="beatprev">Previous beat</button><button id="beatnext">Next beat</button><button data-roll="drums">Surprise me</button></div>
+  <div class="cols"><div class="list" data-from="inst-drums"><h3>Drum kits</h3><div></div></div><div class="list" data-from="beat"><h3>Drum beats</h3><div></div></div></div>
+  <div class="head"><div><h2>Draw your own pattern</h2><p class="intro">One bar, 16 steps. Tap a step for loud, again for soft, again for off.</p></div><div class="row" role="group" aria-label="Pattern bar"><button id="barA" aria-pressed="true">Bar A</button><button id="barB" aria-pressed="false">Bar B</button><button id="copyAB">Copy A to B</button><button id="clearbar">Clear bar</button></div></div>
+  <div class="scroll"><div id="grid"></div></div>
+  <p class="hint">Tap a drum’s name to stop it. Changing a step turns a drummer’s beat into your own pattern.</p>
+  <h2>Mix your own kit</h2>
+  <div class="settings" id="parts2"></div>
+  <h2>Feel</h2>
+  <div class="sliders" id="feel"></div>
+  <div class="row gap"><button id="evolve" aria-pressed="true">Vary every 8 bars</button></div>
+</section>
+
+<section data-page="bass" class="band" aria-labelledby="h-bass" hidden>
+<div class="head"><div><h2 id="h-bass">Bass</h2><p class="intro">The low notes. They follow the chords.</p></div><div class="row"><button data-roll="bass">New bass part</button><button class="switch" data-on="bass"></button></div></div>
+  <div class="cols"><div class="list" data-from="inst-bass"><h3>Bass sounds</h3><div></div></div><div class="list" data-from="line"><h3>Bass lines</h3><div></div></div></div>
+</section>
+
+<section data-page="chords" class="band" aria-labelledby="h-chords" hidden>
+<div class="head"><div><h2 id="h-chords">Chords</h2><p class="intro">The harmony. Tap a chord to hear or change it.</p></div><div class="row"><button id="newchords">New chords</button><button id="addchord">Add chord</button><button class="switch" data-on="keys"></button></div></div>
+  <div id="chords"></div>
   <div id="chordedit" hidden></div>
+  <div id="piano" aria-hidden="true"></div>
+  <p class="hint" id="keyinfo"></p>
   <div class="settings">
     <label>Key<select id="key"></select></label>
     <label>Scale<select id="mode"></select></label>
-    <label>Chord colour<select id="jazz"><option value="3">Plain chords</option><option value="0">Simple sevenths</option><option value="1">Ninths</option><option value="2">Deep jazz</option></select></label>
+    <label>Chord type<select id="jazz"><option value="3">Plain, 3 notes</option><option value="0">Sevenths, 4 notes</option><option value="1">Ninths, 5 notes</option></select></label>
     <label>Chord length<select id="rate"><option value="1">1 bar each</option><option value="2">2 bars each</option></select></label>
-    <button id="newchords">New chords</button>
-    <button id="addchord">Add chord</button>
-    <button id="lockkey" aria-pressed="false">Keep key</button>
-    <button id="lockbpm" aria-pressed="false">Keep tempo</button>
+    <button id="lockkey" aria-pressed="false">Keep this key</button>
   </div>
-</header>
+  <div class="cols three"><div class="list"><h3>Ready chord lists</h3><div id="progs"></div></div><div class="list" data-from="inst-keys"><h3>Chord sounds</h3><div></div></div><div class="list" data-from="comp"><h3>Chord rhythms</h3><div></div></div></div>
+</section>
 
-<main>
-<section class="paper band" aria-labelledby="hw">
+<section data-page="melody" class="band" aria-labelledby="h-melody" hidden>
+<div class="head"><div><h2 id="h-melody">Melody</h2><p class="intro">The soloist plays the tune. The layer holds long notes behind it.</p></div><div class="row"><button data-roll="lead">New tune</button><button class="switch" data-on="lead"></button></div></div>
+  <div class="cols three"><div class="list" data-from="inst-lead"><h3>Soloist</h3><div></div></div><div class="list" data-from="dens"><h3>How much it plays</h3><div></div></div><div class="list" data-from="inst-pad"><h3>Layer behind</h3><div></div></div></div>
+  <div class="row gap"><button class="switch" data-on="pad"></button></div>
+</section>
+
+<section data-page="write" class="paper band" aria-labelledby="hw" hidden>
   <div class="write">
     <div>
-      <div class="head"><h2 id="hw">Your bars</h2>
+      <div class="head"><div><h2 id="hw">Your bars</h2><p class="intro">One line is one bar: four beats. Count 1, 2, 3, 4 and land your rhyme on 4.</p></div>
         <div class="row"><button id="follow" aria-pressed="true">Follow the beat</button><button id="colour" aria-pressed="true">Colour rhymes</button><label class="inline">Line length <select id="perline"><option value="1">1 bar</option><option value="2">2 bars</option></select></label></div></div>
       <div id="pad"><div id="mirror" aria-hidden="true"></div><textarea id="lyrics" spellcheck="false" aria-label="Lyrics, one line per bar"></textarea></div>
       <div class="row foot"><span id="count"></span><button id="copyl">Copy lyrics</button><button id="clearl">Clear</button></div>
@@ -60,37 +123,14 @@
   </div>
 </section>
 
-<section class="band" aria-labelledby="hb">
-  <div class="head"><h2 id="hb">The band</h2><div class="row"><button id="evolve" aria-pressed="true">Vary every 8 bars</button></div></div>
+<section data-page="mix" class="band" aria-labelledby="h-mix" hidden>
+<div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is.</p></div><div class="row"></div></div>
   <div id="mixer"></div>
-</section>
-
-<section class="band deep" aria-labelledby="hd">
-  <div class="head"><h2 id="hd">Drum pattern</h2><div class="row" role="group" aria-label="Pattern bar"><button id="barA" aria-pressed="true">Bar A</button><button id="barB" aria-pressed="false">Bar B</button><button id="copyAB">Copy A to B</button><button id="clearbar">Clear bar</button></div></div>
-  <div class="scroll"><div id="grid"></div></div>
-  <p class="hint">Tap a drum’s name to stop it. Tap a step for loud, again for soft, again for off. Changing a step turns a drummer’s take into your own pattern.</p>
-  <h3 class="sub">Build your own kit</h3>
-  <div class="settings" id="parts2"></div>
-  <div class="sliders" id="feel"></div>
-</section>
-
-<section class="band" aria-labelledby="hl">
-  <div class="head"><h2 id="hl">Bring your own loop</h2><div class="row"><button id="loadloop">Load a loop or beat</button><input id="loopfile" type="file" accept="audio/*" hidden></div></div>
-  <div id="loopset" hidden><strong id="loopname"></strong><label class="inline">Length <select id="loopbars"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option><option value="0">Full track</option></select></label><label class="inline">Volume <input id="loopvol" type="range" min="0" max="100"></label><button id="loopalone">Stop or start the band</button><button id="loopoff">Remove</button></div>
-  <p id="loopmsg" aria-live="polite">Play any audio file you have the right to use, in time with the band. It stays on your device and is gone when you close the page.</p>
-</section>
-
-<section class="band" aria-labelledby="hs">
-  <div class="head"><h2 id="hs">Sound</h2></div>
+  <h2>Effects</h2>
   <div class="sliders" id="fx"></div>
 </section>
 
-<section class="band deep" aria-labelledby="hf">
-  <div class="head"><h2 id="hf">Song form</h2><label class="inline">Form <select id="form"></select></label></div>
-  <div id="parts"></div>
-</section>
-
-<section class="paper band" aria-labelledby="ht">
+<section data-page="save" class="paper band" aria-labelledby="ht" hidden>
   <div class="write even">
     <div>
       <h2 id="ht">Takes</h2>
@@ -121,10 +161,7 @@
 <div id="bar" role="region" aria-label="Transport">
   <button id="play" class="hot">Play</button>
   <button id="new">New beat</button>
-  <div id="pos"><strong id="barno">Bar 1</strong><span id="secname">of 16</span><i></i><i></i><i></i><i></i></div>
-  <div id="tempo"><button id="slower" aria-label="Slower">−</button><label><input id="bpm" type="number" min="50" max="190" inputmode="numeric" aria-label="Tempo in BPM"><span>BPM</span></label><button id="faster" aria-label="Faster">+</button><button id="tap">Tap</button></div>
-  <button id="metro" aria-pressed="false">Click</button>
-  <button id="countin" aria-pressed="false">Count-in</button>
+  <div id="tempo"><button id="slower" aria-label="Slower">−</button><label><input id="bpm" type="number" min="50" max="190" inputmode="numeric" aria-label="Tempo in BPM"><span>BPM</span></label><button id="faster" aria-label="Faster">+</button></div>
   <label id="master"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="85"></label>
 </div>
 <script type="module" src="app.js"></script>

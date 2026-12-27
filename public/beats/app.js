@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} } };
 const SAMPLE = "Late train humming with the rain on the glass\nGot a pocket full of pages and a dream built to last\nBassline walking while I'm chasing the past\nEvery quiet little minute put a flame to the match";
 const eng = new Engine();
-let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [] }, half = 0, sel = -1, saveTimer;
+let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat" }, half = 0, sel = -1, saveTimer;
 
 /* ---------- state ---------- */
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set({ song, ui }), 250); };
@@ -49,17 +49,52 @@ function build() {
   $("form").innerHTML = Object.entries(M.FORMS).map(([k, f]) => `<option value="${k}">${f.name}</option>`).join("");
   $("players").innerHTML = M.TRACKS.map((t) => `<div data-t="${t}"><button data-a="on"><b>${M.TRACK_NAMES[t]}</b><span></span></button><select data-a="inst" aria-label="${M.TRACK_NAMES[t]} sound"></select></div>`).join("");
   $("parts2").innerHTML = Object.entries(M.PARTS).map(([p, x]) => `<label>${x.n}<select data-p="${p}"></select></label>`).join("");
-  $("mixer").innerHTML = M.TRACKS.map((t) => { const n = M.TRACK_NAMES[t]; return `<div data-t="${t}"><h3>${n}</h3><select id="inst-${t}" data-a="inst" aria-label="${n} instrument"></select><input id="vol-${t}" data-a="vol" type="range" min="0" max="100" aria-label="${n} volume"><div class="row"><button data-a="on">Mute</button><button data-a="solo">Solo</button>${t === "pad" ? "" : `<button data-a="roll">New part</button><button data-a="lock">Keep</button>`}${t === "lead" ? `<select id="dens" aria-label="How much the soloist plays"><option value="0">Plays a little</option><option value="1">Plays some</option><option value="2">Plays a lot</option></select>` : ""}</div></div>`; }).join("");
+  $("mixer").innerHTML = M.TRACKS.map((t) => { const n = M.TRACK_NAMES[t]; return `<div data-t="${t}"><h3>${n}</h3><select hidden id="inst-${t}" data-a="inst"></select><span class="sound"></span><input id="vol-${t}" data-a="vol" type="range" min="0" max="100" aria-label="${n} volume"><div class="row"><button data-a="on">Mute</button><button data-a="solo">Solo</button>${t === "pad" ? "" : `<button data-a="roll">New part</button><button data-a="lock">Keep</button>`}${t === "lead" ? `<select hidden id="dens"><option value="0">Plays a little</option><option value="1">Plays some</option><option value="2">Plays a lot</option></select>` : ""}</div></div>`; }).join("");
   const sl = (host, defs, get) => { $(host).innerHTML = defs.map(([k, n, a, b]) => `<label for="s-${k}">${n}<output id="o-${k}"></output><input id="s-${k}" data-k="${k}" type="range" min="${a}" max="${b}"></label>`).join(""); };
   sl("feel", [["swing", "Swing", 50, 70], ["loose", "Looseness", 0, 100]]);
   sl("fx", [["tone", "Brightness", 0, 100], ["warmth", "Tape warmth", 0, 100], ["wobble", "Tape wobble", 0, 100], ["vinyl", "Vinyl crackle", 0, 100], ["space", "Room", 0, 100], ["echo", "Dub echo", 0, 100], ["duck", "Kick pump", 0, 100]]);
-  $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<button class="lane" data-lane="${k}" aria-pressed="true">${n}</button>` + Array.from({ length: 16 }, (_, i) => `<button data-l="${k}" data-i="${i}" class="${i % 4 ? "" : "q"}"></button>`).join("")).join("");
+  $("grid").innerHTML = `<span>Count</span>` + Array.from({ length: 16 }, (_, i) => `<span class="ct ${i % 4 ? "" : "q"}">${i % 4 ? " e&a"[i % 4] : i / 4 + 1}</span>`).join("") + Object.entries(M.LANES).map(([k, n]) => `<button class="lane" data-lane="${k}" aria-pressed="true">${n}</button>` + Array.from({ length: 16 }, (_, i) => `<button data-l="${k}" data-i="${i}" class="${i % 4 ? "" : "q"}"></button>`).join("")).join("");
+  $("speeds").innerHTML = SPEEDS.map(([v, n]) => `<button data-bpm="${v}">${n}<small>${v} BPM</small></button>`).join("");
   cells = [...$("grid").querySelectorAll("button:not(.lane)")];
 }
 let cells = [];
+const SPEEDS = [[66, "Slow motion"], [76, "Laid back"], [84, "Relaxed"], [90, "Classic boom bap"], [96, "Bouncy"], [104, "Up tempo"], [120, "Fast"], [144, "Trap, count it at half speed"]];
+const barName = (s, b) => { const x = M.sectionAt(s, b); return x.at + 1; };
+const total = () => (M.FORMS[song.form].parts ? M.formBars(song) : 16);
+// Lists on the page show the same choices as the pickers that hold them.
+function lists() {
+  for (const box of document.querySelectorAll(".list[data-from]")) {
+    const from = $(box.dataset.from), host = box.lastElementChild, item = (o) => `<button data-v="${o.value}">${esc(o.textContent)}</button>`, fresh = box.rev !== (from.rev ?? 0) + 1;
+    if (fresh) { box.rev = (from.rev ?? 0) + 1; host.innerHTML = [...from.children].map((c) => (c.tagName === "OPTGROUP" ? `<h4>${esc(c.label)}</h4>${[...c.children].map(item).join("")}` : item(c))).join(""); box.now = undefined; }
+    if (box.now !== from.value) { box.now = from.value; for (const b of host.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.v === from.value); reveal(host); }
+  }
+}
+function reveal(host) { const b = host.querySelector("[aria-pressed=true]"); if (b && host.offsetParent && host.clientHeight) { const y = b.offsetTop - host.offsetTop; if (y < host.scrollTop || y + b.offsetHeight > host.scrollTop + host.clientHeight) host.scrollTop = y - host.clientHeight / 2; } }
+function tab(k) {
+  if (!document.querySelector(`[data-page="${k}"]`)) k = "beat"; const moved = ui.tab !== k; ui.tab = k;
+  for (const p of document.querySelectorAll("[data-page]")) p.hidden = p.dataset.page !== k;
+  for (const b of $("tabs").children) { if (b.dataset.tab === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+  for (const l of document.querySelectorAll(`[data-page="${k}"] .list>div`)) reveal(l);
+  if (k === "write") drawPad(); if (moved) { scrollTo(0, 0); persist(); }
+}
+// What the listener is hearing, in words: this chord, its notes, the next one.
+function showChord(i) {
+  const n = song.chords.length; i = Math.min(i, n - 1); const c = song.chords[i], notes = M.chordNotes(song, c);
+  $("nowchord").textContent = M.chordName(song, c); $("nownotes").textContent = notes.join(" "); $("nextchord").textContent = M.chordName(song, song.chords[(i + 1) % n]);
+  const lit = new Set(M.voicings(song)[i]), key = (m) => `<i class="${lit.has(m) ? "lit" : ""}">${lit.has(m) ? M.KEYS[m % 12].replace("b", "♭") : ""}</i>`, black = [1, 3, 6, 8, 10]; let h = "";
+  for (let m = 48; m <= 84; m++) if (!black.includes(m % 12)) h += `<div>${key(m)}${black.includes((m + 1) % 12) && m < 84 ? key(m + 1) : ""}</div>`;
+  $("piano").innerHTML = h;
+}
+function drawBars() {
+  const n = total(), r = eng.region; let last = null;
+  $("measures").innerHTML = Array.from({ length: n }, (_, b) => { const s = M.sectionAt(song, b), t = M.FORMS[song.form].parts && s.i !== last ? `<h3>${s.name}</h3>` : ""; last = s.i; return `${t}<button data-b="${b}" class="${r && b >= r.from && b < r.from + r.len ? "in" : ""}">${s.at + 1}<small>${M.chordName(song, song.chords[M.chordIndex(song, b)])}</small></button>`; }).join("");
+  for (const b of $("region").children) b.setAttribute("aria-pressed", +b.dataset.len === (r?.len ?? 0));
+  $("nowloop").textContent = r ? (r.len === 1 ? `Bar ${barName(song, r.from)}` : `Bars ${barName(song, r.from)}–${barName(song, r.from + r.len - 1)}`) : "Off"; shown.mb = undefined;
+}
+function setLoop(from, len) { from = Math.max(0, Math.min(from, total() - len)); eng.setRegion(len ? { from, len } : null); drawBars(); }
 // Only sounds that suit the style are offered. One already in the beat stays in its list, so old beats still open right.
 const filled = {};
-function fill(el, key, html) { if (filled[key[0]] !== key.join()) { filled[key[0]] = key.join(); el.innerHTML = html(); } }
+function fill(el, key, html) { if (filled[key[0]] !== key.join()) { filled[key[0]] = key.join(); el.innerHTML = html(); el.rev = (el.rev ?? 0) + 1; } }
 function pickers() {
   const reg = M.isReggae(song.style), ok = (kind, now) => (k) => k === now || M.fits(song.style, kind, k);
   const o = (l) => l.map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
@@ -75,6 +110,7 @@ function draw() {
   for (const b of $("styles").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.style === song.style);
   $("chords").innerHTML = song.chords.map((c, i) => `<button data-i="${i}" class="${i === sel ? "sel" : ""}" aria-label="${M.chordName(song, c)}, hear and edit"><span>${song.rate === 2 ? `Bars ${i * 2 + 1}–${i * 2 + 2}` : `Bar ${i + 1}`}</span><b>${M.KEYS[M.chordRoot(song, c)].replace("b", "♭")}<small>${M.QUALITIES[c.q].n}</small></b></button>`).join("");
   shown = {};
+  if (eng.region && eng.region.from + eng.region.len > total()) eng.setRegion(null);
   $("key").value = song.key; $("mode").value = song.mode; $("jazz").value = song.jazz; $("rate").value = song.rate; $("addchord").disabled = song.chords.length >= 8;
   if (document.activeElement !== $("bpm")) $("bpm").value = song.bpm;
   press("lockkey", song.lock.key); press("lockbpm", song.lock.bpm); press("evolve", song.evolve); press("drops", song.drops);
@@ -85,10 +121,18 @@ function draw() {
   $("grid").classList.toggle("noconga", !M.isReggae(song.style) && !song.drums.perc.some(Boolean));
   for (const b of $("grid").querySelectorAll(".lane")) b.setAttribute("aria-pressed", !song.mute?.[b.dataset.lane]);
   $("dens").value = song.dens;
-  for (const i of document.querySelectorAll("[data-k]")) { const v = song.fx[i.dataset.k] ?? song[i.dataset.k]; i.value = v; $("o-" + i.dataset.k).value = v + "%"; }
+  for (const i of document.querySelectorAll("input[data-k]")) { const v = song.fx[i.dataset.k] ?? song[i.dataset.k]; i.value = v; $("o-" + i.dataset.k).value = v + "%"; }
+  for (const b of document.querySelectorAll(".switch")) { const tr = song.tracks[b.dataset.on]; b.setAttribute("aria-pressed", tr.on); b.innerHTML = `${M.TRACK_NAMES[b.dataset.on]}<span>${tr.on ? "Playing" : "Stopped"}</span>`; }
+  for (const d of $("mixer").children) d.querySelector(".sound").textContent = M.INSTRUMENTS[d.dataset.t][song.tracks[d.dataset.t].inst];
+  $("bpmslide").value = song.bpm; $("bpmout").value = song.bpm + " BPM"; $("barsecs").textContent = `One beat lasts ${(60 / song.bpm).toFixed(2)} seconds. One bar lasts ${(240 / song.bpm).toFixed(1)} seconds. A 16-bar verse lasts ${Math.round(3840 / song.bpm)} seconds.`;
+  for (const b of $("speeds").children) b.setAttribute("aria-pressed", +b.dataset.bpm === song.bpm);
+  $("keyinfo").textContent = `Notes in this key: ${M.keyNotes(song).join("  ")}. Sing or play any of these over the beat.`;
+  const names = (l) => l.map((c) => M.chordName(song, c)).join(", "), mine = JSON.stringify(song.chords);
+  $("progs").innerHTML = M.progressions(song).map((l) => `<button data-p='${JSON.stringify(l)}' aria-pressed="${JSON.stringify(l) === mine}">${names(l)}</button>`).join("");
+  lists(); drawBars(); showChord(sel >= 0 ? sel : 0);
   drawGrid();
   $("form").value = song.form; const p = M.FORMS[song.form].parts;
-  $("parts").innerHTML = p ? p.map(([id, n], i) => `<button data-i="${i}">${M.SECTIONS[id].name}<small>${n} bars</small></button>`).join("") : `<p>The loop runs until you stop it, counting in sixteens. Choose a form to practise verses and hooks in order.</p>`;
+  $("parts").innerHTML = p ? p.map(([id, n], i) => `<button data-i="${i}">${M.SECTIONS[id].name}<small>${n} bars</small></button>`).join("") : `<p>The loop runs until you stop it, counting in sixteens. Choose an order to practise verses and hooks.</p>`;
   $("len").lastElementChild.disabled = !p; if (!p && $("len").value === "song") $("len").value = "16";
 }
 const lvl = (v) => (!v ? 0 : v >= 0.6 ? 2 : 1);
@@ -102,13 +146,13 @@ function frame() {
   if (!h) { if (shown.live && !eng.playing) { for (const e of document.querySelectorAll(".now,.hit,#pos .on,#mirror .on")) e.classList.remove("now", "hit", "on"); shown = {}; lineNo = -1; } return; }
   shown.live = true;
   const b = Math.max(0, h.bar), step = h.beat * 4 + Math.min(3, Math.floor(h.frac * 4)), sec = M.sectionAt(song, b), ci = M.chordIndex(song, b), dots = $("pos").querySelectorAll("i");
-  if (shown.beat !== h.beat || shown.bar !== h.bar) dots.forEach((d, i) => d.classList.toggle("on", i <= h.beat));
+  if (shown.beat !== h.beat || shown.bar !== h.bar) dots.forEach((d, i) => d.classList.toggle("on", i === h.beat));
   if (shown.bar !== h.bar || shown.count !== h.count) {
-    $("barno").textContent = h.count ? "Count" : "Bar " + (sec.at + 1); $("secname").textContent = h.count ? "in" : `of ${sec.len}`;
+    $("barno").textContent = h.count ? "Get" : sec.at + 1; $("secname").textContent = h.count ? "ready" : `of ${sec.len}${sec.mix ? " " + sec.name : ""}`;
     if (!h.count) { markLine(b); for (const x of $("parts").children) x.classList?.toggle("now", +x.dataset.i === sec.i && !!sec.mix); if (ui.drill && b % ui.drill === 0) dropWord(); }
   }
   if (!h.count) {
-    const el = $("chords").children; if (shown.ci !== ci) for (let i = 0; i < el.length; i++) el[i].classList.toggle("now", i === ci);
+    const el = $("chords").children; if (shown.ci !== ci) showChord(ci); const mb = b % total(); if (shown.mb !== mb) { shown.mb = mb; for (const x of $("measures").querySelectorAll("button")) x.classList.toggle("now", +x.dataset.b === mb); } if (shown.ci !== ci) for (let i = 0; i < el.length; i++) el[i].classList.toggle("now", i === ci);
     el[ci]?.style.setProperty("--p", ((b % song.rate) * 16 + h.beat * 4 + h.frac * 4) / (16 * song.rate));
     const col = b % 2 === half ? step : -1; if (shown.col !== col) for (const c of cells) c.classList.toggle("hit", +c.dataset.i === col);
     shown.col = col; shown.ci = ci;
@@ -164,10 +208,10 @@ function dropWord() { if (words.length) { $("word").textContent = words[(Math.ra
 /* ---------- transport ---------- */
 async function toggle() {
   if (eng.playing) return eng.stop();
-  try { const p = eng.wake(); await p; const need = eng.loadSong(song); $("play").textContent = "Loading"; await need; eng.setSong(song); eng.g.out.gain.value = (ui.vol / 100) ** 1.5; await eng.play(0); }
+  try { const p = eng.wake(); await p; const need = eng.loadSong(song); $("play").textContent = "Loading"; await need; eng.setSong(song); eng.g.out.gain.value = (ui.vol / 100) ** 1.5; await eng.play(eng.startAt ?? eng.region?.from ?? 0); eng.startAt = null; }
   catch { say("The sounds did not load. Check your connection, then press play again."); } finally { eng.onState(); }
 }
-eng.onState = () => { $("play").textContent = eng.playing ? "Stop" : "Play"; if (!eng.playing) { $("barno").textContent = "Bar 1"; $("secname").textContent = "of " + M.sectionAt(song, 0).len; if (recording && !starting) endTake(); } };
+eng.onState = () => { $("play").textContent = eng.playing ? "Stop" : "Play"; if (!eng.playing) { $("barno").textContent = "1"; $("secname").textContent = "of " + M.sectionAt(song, 0).len; if (recording && !starting) endTake(); } };
 eng.onLoad = () => { for (const d of $("mixer").children) d.querySelector("h3").textContent = M.TRACK_NAMES[d.dataset.t]; if (eng.loading && song) for (const t of M.TRACKS) if (eng.loading[song.tracks[t].inst]) $("mixer").querySelector(`[data-t=${t}] h3`).textContent = "Loading"; };
 const setBpm = (v, o) => { v = clamp(Math.round(v) || song.bpm, 50, 190); if (v !== song.bpm) edit((s) => { s.bpm = v; }, o); $("bpm").value = v; };
 let taps = [];
@@ -237,9 +281,21 @@ function wire() {
   flip("newchords", () => { sel = -1; $("chordedit").hidden = true; commit(M.newChords(song)); }); flip("addchord", () => edit((s) => { s.chords.push({ ...s.chords.at(-1) }); }));
   flip("lockkey", () => edit((s) => { s.lock.key = !s.lock.key; })); flip("lockbpm", () => edit((s) => { s.lock.bpm = !s.lock.bpm; }));
   on("chords", "click", (e) => { const b = e.target.closest("button"); if (!b) return; const i = +b.dataset.i; if (!eng.playing) eng.audition(M.voicings(song)[i]).catch(() => {}); sel = sel === i ? -1 : i; editor(); draw(); });
-  on("chordedit", "change", (e) => { const k = e.target.dataset.c; if (!k) return; edit((s) => { if (k === "r") s.chords[sel].r = (+e.target.value - s.key + 12) % 12; else s.chords[sel].q = e.target.value; }); if (!eng.playing) eng.audition(M.voicings(song)[sel]).catch(() => {}); });
-  on("chordedit", "click", (e) => { const a = e.target.dataset.a; if (!a) return; edit((s) => { const c = s.chords[sel]; if (a === "tri") s.chords[sel] = { r: (c.r + 6) % 12, q: "13" }; if (a === "two") { const nx = s.chords[(sel + 1) % s.chords.length]; s.chords[sel] = { r: (nx.r + 7) % 12, q: "7b9" }; } if (a === "del") s.chords.splice(sel, 1); }); if (a === "del") sel = -1; editor(); draw(); });
-  // players, always in reach
+  on("chordedit", "change", (e) => { const k = e.target.dataset.c; if (!k) return; edit((s) => { if (k === "r") s.chords[sel].r = (+e.target.value - s.key + 12) % 12; else s.chords[sel].q = e.target.value; }); editor(); if (!eng.playing) eng.audition(M.voicings(song)[sel]).catch(() => {}); });
+  on("chordedit", "click", (e) => { const a = e.target.dataset.a; if (!a) return; edit((s) => { if (a === "fit") s.chords[sel] = M.fitting(song)[e.target.dataset.i]; if (a === "del") s.chords.splice(sel, 1); }); if (a === "fit" && !eng.playing) eng.audition(M.voicings(song)[sel]).catch(() => {}); if (a === "del") sel = -1; editor(); draw(); });
+  on("tabs", "click", (e) => { const k = e.target.dataset.tab; if (k) tab(k); });
+  document.querySelector("main").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return; const box = b.closest(".list[data-from]");
+    if (box && b.dataset.v !== undefined) { const s = $(box.dataset.from); s.value = b.dataset.v; s.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (b.dataset.on) edit((s) => { s.tracks[b.dataset.on].on = !s.tracks[b.dataset.on].on; }); if (b.dataset.roll) commit(M.reroll(song, b.dataset.roll));
+    if (b.dataset.p && b.closest("#progs")) { sel = -1; editor(); edit((s) => { s.chords = JSON.parse(b.dataset.p); }); }
+  });
+  // tempo and loop page
+  on("bpmslide", "input", (e) => setBpm(+e.target.value, { history: false })); on("bpmslide", "change", () => edit(() => {})); on("speeds", "click", (e) => { const v = e.target.closest("button")?.dataset.bpm; if (v) setBpm(+v); });
+  on("region", "click", (e) => { const len = e.target.dataset.len; if (len === undefined) return; const at = eng.heard()?.bar ?? eng.region?.from ?? 0; setLoop(Math.floor((Math.max(0, at) % total()) / Math.max(1, +len)) * +len, +len); });
+  const toBar = (b) => { if (eng.playing) eng.jump(b); else { eng.startAt = b; toggle(); } };
+  on("measures", "click", (e) => { const x = e.target.closest("button")?.dataset.b; if (x === undefined) return; if (eng.region) setLoop(+x, eng.region.len); toBar(eng.region?.from ?? +x); });
+  // players
   on("players", "click", (e) => { const b = e.target.closest("button"); if (b) { const t = b.parentNode.dataset.t; edit((s) => { s.tracks[t].on = !s.tracks[t].on; }); say(`${M.TRACK_NAMES[t]} ${song.tracks[t].on ? "playing" : "stopped"}`); } });
   on("players", "change", (e) => { const t = e.target.closest("[data-t]").dataset.t; edit((s) => { s.tracks[t].inst = e.target.value; s.tracks[t].on = true; }); });
   const beat = (i) => { edit((s) => { M.useGroove(s, i); s.tracks.drums.on = true; }); if (i !== null) say(M.grooveName(i)); };
@@ -252,10 +308,10 @@ function wire() {
   const showLoop = () => { const l = eng.loop; $("loopset").hidden = !l; $("loadloop").textContent = l ? "Load another" : "Load a loop or beat"; if (l) { $("loopname").textContent = l.name; $("loopbars").value = l.bars; $("loopvol").value = l.vol; } };
   flip("loadloop", () => $("loopfile").click());
   on("loopfile", "change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try {
-    const l = await eng.setLoop(f), d = l.buf.duration; eng.dropLoop();
+    const l = await eng.setLoop(f), d = l.dur;
     if (d < 45) { const fit = [1, 2, 4, 8, 16].map((b) => [b, (b * 240) / d]).filter(([, t]) => t >= 58 && t <= 130).sort((a, b) => Math.abs(Math.log(a[1] / song.bpm)) - Math.abs(Math.log(b[1] / song.bpm)))[0]; if (fit) { l.bars = fit[0]; edit((s) => { s.bpm = Math.round(fit[1]); }); } else l.bars = 4; }
     $("loopmsg").textContent = l.bars ? `Fitted as ${l.bars} ${l.bars === 1 ? "bar" : "bars"} at ${song.bpm} BPM. If it runs too fast or slow, change the bars.` : "Playing it straight through as a full track. Tap the tempo to line up the bar counter."; showLoop(); if (eng.playing) eng.jump(0); } catch { $("loopmsg").textContent = "That file could not be read as audio. Try MP3, WAV or M4A."; } });
-  on("loopbars", "change", (e) => { eng.loop.bars = +e.target.value; eng.dropLoop(); if (eng.playing) eng.jump(0); }); on("loopvol", "input", (e) => { eng.loop.vol = +e.target.value; eng.loopVoice?.set(eng.loop.vol); });
+  on("loopbars", "change", (e) => { eng.loop.bars = +e.target.value; eng.stale = true; }); on("loopvol", "input", (e) => { eng.loop.vol = +e.target.value; eng.loopVoice?.set(eng.loop.vol); });
   flip("loopoff", () => { eng.dropLoop(); eng.loop = null; showLoop(); $("loopmsg").textContent = "Removed."; }); flip("loopalone", () => edit((s) => { const any = M.TRACKS.some((t) => s.tracks[t].on); for (const t of M.TRACKS) s.tracks[t].on = !any; }));
   // band
   on("mixer", "click", (e) => { const a = e.target.dataset.a, t = e.target.closest("[data-t]")?.dataset.t; if (a === "on") edit((s) => { s.tracks[t].on = !s.tracks[t].on; }); if (a === "solo") edit((s) => { s.tracks[t].solo = !s.tracks[t].solo; }); if (a === "lock") edit((s) => { s.lock[t] = !s.lock[t]; }); if (a === "roll") commit(M.reroll(song, t)); });
@@ -273,8 +329,8 @@ function wire() {
   flip("barA", () => { half = 0; drawGrid(); }); flip("barB", () => { half = 1; drawGrid(); });
   flip("copyAB", () => { edit((s) => { s.groove = null; for (const l in s.drums) s.drums[l] = [...s.drums[l].slice(0, 16), ...s.drums[l].slice(0, 16)]; }); }); flip("clearbar", () => edit((s) => { s.groove = null; for (const l in s.drums) s.drums[l].fill(0, half * 16, half * 16 + 16); }));
   // form
-  on("form", "change", (e) => { edit((s) => { s.form = e.target.value; }); if (eng.playing) eng.jump(0); else eng.onState(); });
-  on("parts", "click", (e) => { const b = e.target.closest("button"); if (!b) return; const bar = M.FORMS[song.form].parts.slice(0, +b.dataset.i).reduce((a, p) => a + p[1], 0); if (eng.playing) eng.jump(bar); else toggle().then(() => eng.playing && eng.jump(bar)); });
+  on("form", "change", (e) => { edit((s) => { s.form = e.target.value; }); eng.setRegion(null); drawBars(); if (eng.playing) eng.jump(0); else eng.onState(); });
+  on("parts", "click", (e) => { const b = e.target.closest("button"); if (!b) return; const bar = M.FORMS[song.form].parts.slice(0, +b.dataset.i).reduce((a, p) => a + p[1], 0); eng.setRegion(null); drawBars(); toBar(bar); });
   // tempo
   flip("slower", () => setBpm(song.bpm - 1)); flip("faster", () => setBpm(song.bpm + 1)); on("tap", "pointerdown", tap); on("tap", "click", (e) => { if (e.detail === 0) tap(); }); on("bpm", "change", (e) => setBpm(+e.target.value));
   flip("metro", () => { ui.metro = eng.metronome = !ui.metro; press("metro", ui.metro); persist(); }); flip("countin", () => { ui.countin = eng.countIn = !ui.countin; press("countin", ui.countin); persist(); });
@@ -288,7 +344,7 @@ function wire() {
   on("drill", "change", (e) => { ui.drill = +e.target.value; persist(); if (ui.drill) dropWord(); else { $("word").classList.remove("live"); $("word").textContent = "Pick how often a word drops, press play, and work it into your next line."; } });
   // out
   flip("mp3", () => exportAs("mp3")); flip("zip", () => exportAs("zip")); flip("rec", record);
-  flip("save", () => { ui.saved.unshift({ name: title(song), song: structuredClone(song), lyrics: ui.lyrics }); ui.saved = ui.saved.slice(0, 60); drawLibrary(); persist(); say("Saved. Find it under Saved beats."); });
+  flip("save", () => { ui.saved.unshift({ name: title(song), song: structuredClone(song), lyrics: ui.lyrics }); ui.saved = ui.saved.slice(0, 60); drawLibrary(); persist(); say("Saved. Find it on the Save page."); });
   on("library", "click", (e) => { const i = +e.target.dataset.i, a = e.target.dataset.a; if (a === "del") { ui.saved.splice(i, 1); drawLibrary(); persist(); } if (a === "load") { const b = ui.saved[i]; if (!validSong(b.song)) return say("That beat could not be read."); commit(structuredClone(b.song), { hush: true }); L.value = ui.lyrics = b.lyrics ?? ""; drawPad(); say("Loaded " + b.name); } });
   flip("share", () => copy(encode(song), "sharemsg", "Copied. Anyone with this page can paste it to hear the same beat."));
   on("codeform", "submit", (e) => { e.preventDefault(); let s; try { s = M.upgrade(decode($("code").value)); } catch {} if (!validSong(s)) { $("sharemsg").textContent = "That code is not a complete beat. Copy it again and paste the whole thing."; return; } $("code").value = ""; commit(s, { hush: true }); $("sharemsg").textContent = "Loaded " + title(s); });
@@ -303,13 +359,14 @@ function wire() {
 }
 function editor() {
   const box = $("chordedit"); box.hidden = sel < 0; if (sel < 0) return; const c = song.chords[sel], root = M.chordRoot(song, c);
-  box.innerHTML = `<label>Root<select id="croot" data-c="r">${M.KEYS.map((k, i) => `<option value="${i}" ${i === root ? "selected" : ""}>${k.replace("b", "♭")}</option>`).join("")}</select></label><label>Type<select id="cq" data-c="q">${Object.entries(M.QUALITIES).map(([k, q]) => `<option value="${k}" ${k === c.q ? "selected" : ""}>${q.n}</option>`).join("")}</select></label><button data-a="tri">Tritone swap</button><button data-a="two">Lead into next</button><button data-a="del" ${song.chords.length < 2 ? "disabled" : ""}>Remove</button>`;
+  const same = (x) => x.r === c.r && x.q === c.q, types = [...new Set([...M.CLEAN, c.q])];
+  box.innerHTML = `<div><p>Chords that fit your key</p><div class="row">${M.fitting(song).map((x, i) => `<button data-a="fit" data-i="${i}" aria-pressed="${same(x)}">${M.chordName(song, x)}</button>`).join("")}</div></div><label>Any root<select id="croot" data-c="r">${M.KEYS.map((k, i) => `<option value="${i}" ${i === root ? "selected" : ""}>${k.replace("b", "♭")}</option>`).join("")}</select></label><label>Any type<select id="cq" data-c="q">${types.map((k) => `<option value="${k}" ${k === c.q ? "selected" : ""}>${M.QUALITIES[k].n || "major"}</option>`).join("")}</select></label><button data-a="del" ${song.chords.length < 2 ? "disabled" : ""}>Remove</button>`;
 }
 function start(d) {
   const s = { ...store.get(), ...(d?.song ? d : {}) }; Object.assign(ui, s.ui); s.song = M.upgrade(s.song); ui.saved = ui.saved.map((b) => ({ ...b, song: M.upgrade(b.song) })); build(); wire();
   $("lyrics").value = ui.lyrics; $("perline").value = ui.perline; $("drill").value = ui.drill; $("vol").value = ui.vol; press("follow", ui.follow); press("colour", ui.colour); press("metro", ui.metro); press("countin", ui.countin); eng.metronome = ui.metro; eng.countIn = ui.countin;
-  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); eng.onState(); requestAnimationFrame(frame);
+  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); eng.onState(); tab(ui.tab); requestAnimationFrame(frame);
 }
-window.studio = { eng, get song() { return song; }, M, toWav };
+window.studio = { eng, tab, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

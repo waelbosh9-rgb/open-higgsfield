@@ -31,13 +31,13 @@ export const HIPHOP = {
   lead: ["horns", "strings", "sax", "mutetrumpet", "trumpet", "flute", "vibes", "guitar", "rhodes", "piano"],
   pad: ["strings", "rhodes", "wurli", "uprightpiano", "organ", "horns"],
   line: ["bb", "street", "slow", "head", "sync", "pocket", "long", "eight"],
-  comp: ["chop", "toll", "broken", "shadow", "march", "hold", "push", "stab", "roll"],
+  comp: ["chop", "toll", "broken", "march", "hold", "push", "stab", "roll"],
   groove: ["Hip hop", "Soul", "Funk"],
 };
 export const isReggae = (style) => /eggae/.test(STYLES[style].group);
 export const fits = (style, kind, k) => (isReggae(style) ? kind !== "groove" || k === "Reggae" : HIPHOP[kind].includes(k));
 export const LINE_NAMES = { bb: "Boom bap loop", street: "Street", slow: "Slow and long", roots: "Roots reggae", ragga: "Ragga", head: "Head-nod", sync: "Syncopated", pocket: "Deep pocket", long: "Long notes", walk2: "Walking, half time", walk: "Walking", bossa: "Bossa", eight: "808 slides" };
-export const COMP_NAMES = { chop: "Sampler chops", toll: "Dark bells", broken: "Rolling notes", shadow: "Falling line", march: "Marching", hold: "Held chords", push: "Pushed chords", stab: "Stabs", charl: "Charleston", roll: "Rolled chords", bossa: "Bossa", skank: "Skank", skank2: "Double skank", dub: "Dub skank" };
+export const COMP_NAMES = { chop: "Sampler chops", toll: "Dark bells", broken: "Rolling notes", march: "Marching", hold: "Held chords", push: "Pushed chords", stab: "Stabs", charl: "Charleston", roll: "Rolled chords", bossa: "Bossa", skank: "Skank", skank2: "Double skank", dub: "Dub skank" };
 const LEAD_RANGE = { horns: [55, 77], strings: [60, 82], organ: [60, 82], sax: [50, 74], mutetrumpet: [58, 82], trumpet: [57, 79], flute: [65, 90], vibes: [60, 84], guitar: [55, 79], rhodes: [62, 86], piano: [62, 86], nylon: [55, 79] };
 
 /* ---------- random, repeatable ---------- */
@@ -79,25 +79,39 @@ export const QUALITIES = {
   m7b5: { n: "m7♭5", v: [3, 6, 10], s: [0, 3, 5, 6, 8, 10] },
   dim7: { n: "dim7", v: [3, 6, 9], s: [0, 2, 3, 6, 9] },
 };
-// How rich each chord family gets as the "jazz" control goes up. Level 3 is plain triads, for street rap and reggae.
-const COLOUR = { m: ["m7", "m9", "m11", "m"], M: ["maj7", "maj9", "69", "M"], 7: ["7", "9", "13", "M"], v: ["7", "7b9", "alt", "M"], h: ["m7b5", "m7b5", "m7b5", "m7b5"], d: ["dim7", "dim7", "dim7", "dim7"], s: ["sus", "sus", "sus", "sus4"], x: ["m7", "m6", "mM9", "m"] };
+// Every chord the app writes is built only from notes of the key, so nothing sounds wrong together.
+// Families: m, M, 7 and n (a minor chord whose ninth would leave the key). Levels: sevenths, ninths, (old saves), plain.
+const COLOUR = { m: ["m7", "m9", "m9", "m"], M: ["maj7", "maj9", "maj9", "M"], 7: ["7", "9", "9", "M"], n: ["m7", "m7", "m7", "m"] };
+export const CLEAN = ["m", "M", "sus4", "m7", "maj7", "7", "m9", "maj9", "9"];
+const DEGREES = { minor: { 0: "m", 3: "M", 5: "m", 7: "n", 8: "M", 10: "7" }, dorian: { 0: "m", 2: "n", 3: "M", 5: "7", 7: "m", 10: "M" }, major: { 0: "M", 2: "m", 4: "n", 5: "M", 7: "7", 9: "m" } };
+const KEYNOTES = { minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], major: [0, 2, 4, 5, 7, 9, 11] };
 const PROGS = {
-  minor: ["0m 5m 107 3M", "0m 8M 2h 7v", "0m 5m 0m 7v", "2h 7v 0m 0x", "0m 107 8M 7v", "5m 107 3M 8M", "0m 3M 2h 7v", "8M 7v 0m 0m", "0m 1M 0m 1M", "0m 8M 5m 7v", "8M 7m 5m 0m", "0m 0x 5m 107"],
-  dorian: ["0m 57 0m 57", "0m 2m 3M 2m", "0m 57 10M 3M", "5s 57 0m 0m", "0m 3M 10M 57", "2m 0m 5s 57", "0m 10M 0m 57", "3M 2m 0m 0m"],
-  major: ["2m 77 0M 9v", "0M 9m 2m 77", "5M 4m 2m 0M", "0M 11h 4v 9m", "5M 5m 4m 9v", "5M 77 4m 9m", "0M 4v 5M 5m", "2m 7s 0M 0M", "0M 3d 2m 77", "9m 2m 77 0M"],
+  minor: ["0m 8M 3M 107", "0m 5m 8M 107", "0m 107 8M 107", "0m 3M 8M 107", "0m 8M 5m 7n", "0m 5m 0m 7n", "8M 107 0m 0m", "5m 107 3M 8M", "0m 3M 5m 8M", "0m 7n 8M 5m"],
+  dorian: ["0m 57 0m 57", "0m 57 10M 3M", "0m 10M 57 0m", "0m 3M 10M 57", "0m 10M 0m 57", "3M 10M 0m 0m"],
+  major: ["0M 9m 2m 77", "0M 5M 0M 5M", "5M 77 9m 0M", "0M 4n 5M 77", "2m 77 0M 9m", "0M 9m 5M 77", "9m 5M 0M 77", "5M 0M 2m 77"],
 };
-const STREET = { minor: ["0m 0m 8M 7m", "0m 8M 0m 7m", "0m 1M 0m 1M", "0m 0m 5m 8M", "0m 3M 8M 7v", "0m 8M 5m 7v", "0m 0m 0m 10M", "0m 5m 1M 0m"] };
+const STREET = { minor: ["0m 0m 8M 7n", "0m 8M 0m 7n", "0m 0m 5m 8M", "0m 3M 8M 7n", "0m 8M 5m 7n", "0m 0m 0m 107", "0m 5m 8M 0m", "0m 8M 3M 107"] };
 const ROOTS = {
-  minor: ["0m 0m 10M 10M", "0m 5m 0m 5m", "0m 10M 0m 10M", "0m 8M 10M 0m", "0m 0m 5m 7m", "0m 3M 10M 5m", "0m 7m 0m 7m", "0m 10M 8M 10M"],
-  major: ["0M 5M 0M 5M", "0M 9m 5M 7M", "0M 0M 2m 5M", "0M 7M 5M 5M", "0M 5M 7M 5M", "0M 4m 5M 7M"],
+  minor: ["0m 0m 107 107", "0m 5m 0m 5m", "0m 107 0m 107", "0m 8M 107 0m", "0m 0m 5m 7n", "0m 3M 107 5m", "0m 7n 0m 7n", "0m 107 8M 107"],
+  major: ["0M 5M 0M 5M", "0M 9m 5M 77", "0M 0M 2m 5M", "0M 77 5M 5M", "0M 5M 77 5M", "0M 4n 5M 77"],
 };
-const CLUB = { // jazz harmony that still sits on a riddim or a two-chord loop
-  minor: ["0m 5m 0m 5m", "0m 5m 107 3M", "0m 8M 2h 7v", "0m 3M 5m 7v", "0m 10M 8M 7v", "0m 5m 2h 7v"],
-  dorian: ["0m 57 0m 57", "0m 2m 3M 2m", "0m 10M 0m 57", "2m 0m 5s 57"], major: ["0M 9m 2m 77", "0M 5M 0M 5M", "2m 77 0M 9m", "0M 4m 5M 77", "5M 4m 2m 0M"],
+const CLUB = {
+  minor: ["0m 5m 0m 5m", "0m 8M 5m 7n", "0m 3M 5m 7n", "0m 107 8M 107", "0m 8M 0m 107", "0m 5m 107 3M"],
+  dorian: ["0m 57 0m 57", "0m 10M 0m 57", "0m 3M 10M 57"], major: ["0M 9m 2m 77", "0M 5M 0M 5M", "2m 77 0M 9m", "0M 4n 5M 77", "5M 0M 2m 77"],
 };
 const parseProg = (s, jazz) => s.split(" ").map((c) => { const [, r, f] = c.match(/^(\d+)(\D|7)$/); return { r: +r, q: COLOUR[f][jazz] }; });
 export const chordRoot = (song, c) => mod12(song.key + c.r);
 export const chordName = (song, c) => KEYS[chordRoot(song, c)].replace("b", "♭") + QUALITIES[c.q].n;
+
+const pretty = (pc) => KEYS[mod12(pc)].replace("b", "♭");
+export const chordNotes = (song, c) => [...new Set([0, ...QUALITIES[c.q].v])].sort((a, b) => a - b).map((i) => pretty(chordRoot(song, c) + i));
+export const keyNotes = (song) => KEYNOTES[song.mode].map((i) => pretty(song.key + i));
+export const inKey = (song, n) => KEYNOTES[song.mode].includes(mod12(n - song.key));
+// The six chords that belong to the key, dressed to match the chosen colour.
+export const fitting = (song) => Object.entries(DEGREES[song.mode]).map(([r, f]) => ({ r: +r, q: COLOUR[f][song.jazz] }));
+export const progressions = (song) => [...new Set([...(STYLES[song.style].progs?.[song.mode] ?? []), ...PROGS[song.mode]])].map((p) => parseProg(p, song.jazz));
+// Bass and solo notes outside both the key and the chord step down to the nearest one inside.
+const tidy = (song, c, n) => { const ok = (x) => inKey(song, x) || mod12(x - chordRoot(song, c)) === 0 || QUALITIES[c.q].v.some((v) => mod12(v - x + chordRoot(song, c)) === 0); return ok(n) ? n : ok(n - 1) ? n - 1 : ok(n + 1) ? n + 1 : n; };
 
 // Closest-hands voicings: each chord takes the inversion that moves least from the one before.
 const voiceCache = new Map();
@@ -116,7 +130,7 @@ export function voicings(song) {
         const mean = v.reduce((a, b) => a + b) / v.length;
         let s = Math.abs(mean - 62) * (prev ? 0.35 : 1);
         if (prev) s += v.reduce((a, n) => a + Math.min(...prev.map((p) => Math.abs(p - n))), 0) + Math.abs(v.at(-1) - prev.at(-1)) * 0.6;
-        for (let i = 1; i < v.length; i++) if (v[i] - v[i - 1] === 1) s += i === v.length - 1 ? 6 : v[0] < 53 ? 2.5 : 0.6; // semitone on top is harsh, low is mud
+        for (let i = 1; i < v.length; i++) if (v[i] - v[i - 1] === 1) s += 14; // two neighbouring notes rub: spread them out
         if (s < score) { score = s; best = v; }
       }
     }
@@ -137,14 +151,14 @@ export const STYLES = {
     mix: { drums: 1.12, bass: 1.05, lead: 0.7 }, fx: { tone: 78, warmth: 30, wobble: 0, vinyl: 0, space: 14, duck: 22, echo: 5 }},
   bbsoul: { name: "Soul chops", group: "Boom bap", groove: ["Hip hop", "Soul"], bpm: [84, 96], swing: [55, 60], loose: 30, jazz: 1, riff: true, hook: true, progs: CLUB, modes: ["major", "major", "minor"], kit: ["kit-break", "kit-seventies", "kit-sampler"], bass: ["ebass", "roundbass"], keys: ["wurli", "uprightpiano", "rhodes"], lead: ["strings", "horns", "flute"], pad: { on: true, inst: "strings" }, comp: ["chop", "chop", "roll"], line: ["bb", "pocket"], dens: 0,
     mix: { drums: 1.08, lead: 0.7, pad: 0.7 }, fx: { tone: 86, warmth: 28, wobble: 0, vinyl: 0, space: 18, duck: 24, echo: 6 } },
-  nystreet: { name: "NY street", group: "New York rap", groove: ["Hip hop"], bpm: [87, 95], swing: [53, 57], loose: 16, jazz: 3, riff: true, hook: true, progs: STREET, modes: ["minor"], kit: ["kit-ny", "kit-sampler", "kit-tight"], bass: ["ebass", "upright"], keys: ["uprightpiano", "piano", "oldpiano"], lead: ["strings", "horns", "mutetrumpet"], pad: { on: false, inst: "strings" }, comp: ["toll", "broken", "shadow"], line: ["street"], dens: 0,
+  nystreet: { name: "NY street", group: "New York rap", groove: ["Hip hop"], bpm: [87, 95], swing: [53, 57], loose: 16, jazz: 3, riff: true, hook: true, progs: STREET, modes: ["minor"], kit: ["kit-ny", "kit-sampler", "kit-tight"], bass: ["ebass", "upright"], keys: ["uprightpiano", "piano", "oldpiano"], lead: ["strings", "horns", "mutetrumpet"], pad: { on: false, inst: "strings" }, comp: ["toll", "broken"], line: ["street"], dens: 0,
     mix: { drums: 1.1, bass: 1.15, lead: 0.7 }, fx: { tone: 86, warmth: 22, wobble: 0, vinyl: 0, space: 18, duck: 20, echo: 6 },
     sets: [
       { kick: ["X..x......X.....", "X..x..x...X....x"], snare: BS, hat: "x.o.x.o.x.o.x.o." },
       { kick: ["X.x.......X..x..", "X.x....x..X....."], snare: BS, hat: "x.x.x.x.x.x.x.x.", ghost: ".......-........" },
       { kick: ["X......x..X.....", "X.....x...X.x..."], snare: BS, hat: "x.o.x.oox.o.x.o.", open: "..............o." },
       { kick: ["X.........X.....", "X..x....X.X....."], snare: BS, hat: "x.o.x.o.x.o.x.oo", ghost: ".........-......" }] },
-  nyslow: { name: "NY slow motion", group: "New York rap", groove: ["Hip hop"], bpm: [62, 72], swing: [52, 56], loose: 14, jazz: 3, riff: true, hook: true, progs: STREET, modes: ["minor"], kit: ["kit-slow"], bass: ["roundbass", "ebass"], keys: ["piano", "uprightpiano", "rhodes"], lead: ["strings", "mutetrumpet", "horns"], pad: { on: true, inst: "strings" }, comp: ["broken", "toll", "shadow"], line: ["slow"], dens: 0,
+  nyslow: { name: "NY slow motion", group: "New York rap", groove: ["Hip hop"], bpm: [62, 72], swing: [52, 56], loose: 14, jazz: 3, riff: true, hook: true, progs: STREET, modes: ["minor"], kit: ["kit-slow"], bass: ["roundbass", "ebass"], keys: ["piano", "uprightpiano", "rhodes"], lead: ["strings", "mutetrumpet", "horns"], pad: { on: true, inst: "strings" }, comp: ["broken", "toll"], line: ["slow"], dens: 0,
     mix: { drums: 1.1, bass: 1.25, lead: 0.7, pad: 0.8 }, fx: { tone: 88, warmth: 18, wobble: 0, vinyl: 0, space: 34, duck: 25, echo: 18 },
     sets: [
       { kick: ["X.........X.....", "X.....x...X....."], snare: BS, hat: "x...o...x...o..." },
@@ -343,7 +357,7 @@ export function newSong(opts = {}, prev = null) {
   const style = opts.style ?? prev?.style ?? "nystreet", S = STYLES[style], keep = prev && prev.style === style;
   const range = ([a, b]) => r.int(a, b);
   const song = {
-    v: 3, style, groove: null, parts: keep ? { ...prev.parts } : {}, mute: { ...prev?.mute }, seeds: { drums: hash(seed, 1), chords: hash(seed, 2), bass: hash(seed, 3), keys: hash(seed, 4), lead: hash(seed, 5) },
+    v: 4, style, groove: null, parts: keep ? { ...prev.parts } : {}, mute: { ...prev?.mute }, seeds: { drums: hash(seed, 1), chords: hash(seed, 2), bass: hash(seed, 3), keys: hash(seed, 4), lead: hash(seed, 5) },
     key: opts.key ?? (lock.key && prev ? prev.key : r.int(0, 11)),
     mode: opts.mode ?? (lock.key && prev ? prev.mode : r.pick(S.modes)),
     bpm: opts.bpm ?? (lock.bpm && prev ? prev.bpm : range(S.bpm)),
@@ -391,13 +405,16 @@ export function newChords(song) {
 }
 export function setJazz(song, jazz) {
   const s = structuredClone(song); s.jazz = jazz;
-  s.chords = s.chords.map((c) => { if (c.q === "M" && c.r === 7) return { ...c, q: COLOUR.v[jazz] }; for (const f of [COLOUR.m, COLOUR.M, COLOUR[7], COLOUR.v, COLOUR.h, COLOUR.d, COLOUR.s, COLOUR.x]) if (f.includes(c.q)) return { ...c, q: f[jazz] }; return c; });
+  s.chords = s.chords.map((c) => { const f = DEGREES[s.mode][c.r]; return f && c.q !== "sus4" ? { r: c.r, q: COLOUR[f][jazz] } : c; });
   return s;
 }
 // Beats saved by the first version carried crackle and tape by default. Give them the clean mix.
 export function upgrade(s) {
-  if (!s || s.v >= 3 || !STYLES[s.style]) return s;
-  return { ...s, v: 3, groove: null, parts: {}, mute: {}, fx: s.v === 2 ? s.fx : { ...STYLES[s.style].fx } };
+  if (!s || s.v >= 4 || !STYLES[s.style]) return s;
+  if (!(s.v >= 3)) s = { ...s, groove: null, parts: {}, mute: {}, fx: s.v === 2 ? s.fx : { ...STYLES[s.style].fx } };
+  // Older beats could hold altered and diminished chords. Swap just those for the plain chord on the same step of the key.
+  const jazz = s.jazz === 2 ? 1 : s.jazz, D = DEGREES[s.mode] ?? {};
+  return { ...s, v: 4, jazz, comp: s.comp === "shadow" ? "hold" : s.comp, chords: (s.chords ?? []).map((c) => { if (CLEAN.includes(c.q)) return c; const r = D[c.r] ? c.r : 7; return { r, q: COLOUR[D[r] ?? "m"][jazz] ?? "m" }; }) };
 }
 // Turns "dark slow 82 bpm F minor with sax, rainy" into settings.
 export function readVibe(text) {
@@ -419,7 +436,7 @@ export function readVibe(text) {
   if (has(/tape|wobbl|warp/)) { o.fx.wobble = 60; got.push("tape wobble"); }
   if (has(/clean|crisp|hi.?fi/)) { o.fx.tone = 96; o.fx.vinyl = 0; o.fx.wobble = 0; got.push("clean mix"); }
   if (has(/busy|solo\b|improv/)) o.dens = 2; else if (has(/minimal|sparse|simple|space for/)) { o.dens = 0; got.push("sparse"); }
-  if (has(/very jazzy|complex|advanced|rich chords/)) { o.jazz = 2; got.push("rich chords"); }
+  if (has(/very jazzy|complex|advanced|rich chords/)) { o.jazz = 1; got.push("rich chords"); }
   return { opts: o, got };
 }
 
@@ -470,9 +487,6 @@ export function renderBar(song, bar) {
 
   const ci = chordIndex(song, bar), chord = song.chords[ci], next = song.chords[chordIndex(song, bar + 1)], Q = QUALITIES[chord.q];
   const root = chordRoot(song, chord), late = 10 * L;
-  // last bar of eight: slide into the top through a tritone sub
-  const turn = song.jazz === 2 && song.evolve && bar % 8 === 7 && next !== chord ? { r: mod12(next.r + 1), q: "13" } : null;
-
   if (plays("bass")) {
     const r = rng(hash(song.seeds.bass, bar % (song.evolve ? 8 : 4))), bank = BASS[song.line], pat = S.riff && song.line in RIFFS ? bank[(hash(song.seeds.bass, 3) % (bank.length / 2)) * 2 + (bar % 2)] : bank[hash(song.seeds.bass, bar % 2, r() < 0.25 ? 1 : 0) % bank.length];
     const low = song.tracks.bass.inst === "sub" || song.tracks.bass.inst === "eight" ? 28 : 30;
@@ -482,7 +496,8 @@ export function renderBar(song, bar) {
     for (const [s, role, d, v] of pat) {
       if (drop && s >= 12) continue;
       let n = { R, 5: up(has([6, 7]) ?? 7), 8: R + 12 > 50 ? R : R + 12, 7: R + (has([9, 10, 11]) ?? 10) - (R > 36 ? 12 : 0), 3: up(has([3, 4]) ?? 5), 2: up(2), 4: up(5), L5: R - 5 >= 28 ? R - 5 : up(7), L7: R - 2 >= 28 ? R - 2 : up(10) }[role];
-      if (role === "A") n = tail ? up(7) : turn ? near(R, chordRoot(song, turn)) : nr + (r() < 0.6 ? 1 : -1) * (r() < 0.8 ? 1 : 2);
+      if (role === "A") { const way = r() < 0.6 ? 1 : -1; n = tail ? up(7) : inKey(song, nr + way) ? nr + way : nr + 2 * way; } // walk into the next chord by a step of the key
+      n = tidy(song, chord, n);
       if (n < 26) n += 12;
       ev.push({ t: "bass", s, o: swing(s), ms: late + jit(700 + s, 6), n, v: v * (0.94 + r() * 0.1), d });
     }
@@ -495,13 +510,12 @@ export function renderBar(song, bar) {
     if (song.rate === 2 && !S.riff && bar % 2 === 1 && pat.length === 1) pat = [[8, 7, 0.5, 1]];
     for (const [s, d, v, rollBy, one] of pat) {
       if (drop && s >= 8) continue;
-      const all = turn && s >= 8 ? turnVoicing(song, turn, voices[ci]) : voices[ci], notes = one === undefined ? all : [all[(one % 10) % all.length] + (one >= 10 ? 12 : 0)];
-      const len = turn && s < 8 ? Math.min(d, 8 - s + 0.5) : d;
+      const all = voices[ci], notes = one === undefined ? all : [all[(one % 10) % all.length] + (one >= 10 ? 12 : 0)];
       if (song.tracks.keys.inst.startsWith("skank")) { // up-stroke: three high strings, top one first
         const top = [...new Set(all.map((n) => (n < 55 ? n + 12 : n > 78 ? n - 12 : n)))].sort((a, b) => b - a).slice(0, 3);
         top.forEach((n, i) => ev.push({ t: "keys", s, o: swing(s), ms: late * 0.5 + i * 7 + jit(800 + s, 6), n, v: v * (0.94 + r() * 0.1), d: Math.min(d, 2), rr: s >> 2 })); continue;
       }
-      notes.forEach((n, i) => ev.push({ t: "keys", s, o: swing(s), ms: late + (rollBy ? i * 14 * rollBy : i * 3) + jit(800 + s, 8), n, v: v * (i === notes.length - 1 ? 1 : 0.82) * (0.93 + r() * 0.12), d: len }));
+      notes.forEach((n, i) => ev.push({ t: "keys", s, o: swing(s), ms: late + (rollBy ? i * 14 * rollBy : i * 3) + jit(800 + s, 8), n, v: v * (i === notes.length - 1 ? 1 : 0.82) * (0.93 + r() * 0.12), d }));
     }
   }
   if (plays("pad") && /eggae/.test(S.group) && song.tracks.pad.inst === "organ") { // the bubble: left, right, left, and rest on the beat
@@ -515,10 +529,6 @@ export function renderBar(song, bar) {
     else if (!quiet || block % 2 === 1) for (const e of leadPhrase(song, block * 4, dens)) if (e.bar === bar % 4) ev.push({ t: "lead", s: e.s, o: e.g ? swing(e.s) - 0.35 : swing(e.s), ms: 18 * L + 4 + jit(900 + e.s, 8), n: e.n, v: e.v, d: e.d });
   }
   return ev;
-}
-function turnVoicing(song, c, from) {
-  const root = chordRoot(song, c);
-  return QUALITIES[c.q].v.map((i) => mod12(root + i)).map((pc) => { const n = near(from[0] + 6, pc); return n < 50 ? n + 12 : n; }).sort((a, b) => a - b);
 }
 const SCALES = { minor: [0, 3, 5, 7, 10], dorian: [0, 3, 5, 7, 10], major: [0, 2, 4, 7, 9] };
 function hookPhrase(song, bar) {
@@ -548,16 +558,14 @@ function leadPhrase(song, start, dens) {
     if (!bars[b] || (dens === 0 && b === 2 && r() < 0.35)) continue;
     const c = song.chords[chordIndex(song, start + b)], root = chordRoot(song, c), Q = QUALITIES[c.q];
     const scale = [], strong = [];
-    for (let n = lo; n <= hi; n++) { const i = mod12(n - root); if (Q.s.includes(i)) scale.push(n); if (Q.v.some((x) => mod12(x) === i)) strong.push(n); }
+    for (let n = lo; n <= hi; n++) { const i = mod12(n - root); if (Q.s.includes(i) && inKey(song, n)) scale.push(n); if (Q.v.some((x) => mod12(x) === i)) strong.push(n); }
     const closest = (list, n) => list.reduce((a, x) => (Math.abs(x - n) < Math.abs(a - n) ? x : a));
     const cell = b === 0 && variant % 2 === 0 ? motif : r() < 0.4 ? motif : r.pick(CELLS), line = r() < 0.6 ? shape : r.pick(CONTOURS);
     if (cur > hi - 4) cur -= 7; if (cur < lo + 3) cur += 7;
     cell.forEach(([s, d], i) => {
-      const last = i === cell.length - 1;
       let at = scale.indexOf(closest(scale, cur)) + (i ? line[(i - 1) % line.length] : 0);
       let n = scale[Math.max(0, Math.min(scale.length - 1, at))];
       if (s % 8 === 0 || d >= 4) n = closest(strong, n);
-      if (last && d >= 5 && r() < 0.4) out.push({ bar: b, s, g: 1, n: n - 1, v: 0.45, d: 0.4 });
       out.push({ bar: b, s, n, v: (d >= 4 ? 0.8 : 0.66) + r() * 0.16, d: Math.min(d, 9) * (d <= 1 ? 0.95 : 0.9) });
       cur = n;
     });
