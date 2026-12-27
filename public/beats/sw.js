@@ -5,7 +5,7 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => { for (const k
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith((async () => {
-    const c = await caches.open(NAME), hit = await c.match(e.request, { ignoreSearch: true }), fresh = () => fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; });
+    const c = await caches.open(NAME), hit = await c.match(e.request, { ignoreSearch: true }) ?? (e.request.mode === "navigate" ? await c.match("index.html") : undefined), fresh = () => fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; });
     // Code and pages come fresh when there is internet, so updates arrive; sounds and models come from the phone.
     if (hit && !/\.(html|js|css)$|\/$/.test(new URL(e.request.url).pathname)) return hit;
     try { return await fresh(); } catch (err) { if (hit) return hit; throw err; }
