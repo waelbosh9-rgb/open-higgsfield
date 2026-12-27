@@ -1,6 +1,6 @@
 // Drives the installed app on an emulator: opens, plays, saves, splits. Needs adb and Node 22.
 import { execFileSync } from "child_process";
-const adb = (...a) => execFileSync("adb", a, { encoding: "utf8" }).trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 28 }).trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
 const ok = (what, yes, more = "") => { if (!yes) bad++; console.log(yes ? "ok  " : "FAIL", what, more); };
 adb("logcat", "-c"); adb("shell", "am", "start", "-W", "-n", "app.sixteens/.Main"); await wait(8000);
 const pid = adb("shell", "pidof", "app.sixteens"); adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
