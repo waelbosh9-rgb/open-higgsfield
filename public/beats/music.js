@@ -5,6 +5,11 @@ export const KEYS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb",
 export const MODES = { minor: "Minor", dorian: "Dorian", major: "Major" };
 import { FILLS, GROOVES } from "./grooves.js";
 export { GROOVES };
+// Every drum that can be heard, and the one name that mutes or solos it.
+export const DRUM_PARTS = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", crash: "Crash", tom: "Toms", shaker: "Shaker", perc: "Conga" };
+export const partOf = (k) => (k.startsWith("tom") ? "tom" : k);
+const drumHeard = (song) => { const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]); return (k) => !song.mute?.[partOf(k)] && (!only.length || only.includes(partOf(k))); };
+export const anySolo = (song) => TRACKS.some((t) => song.tracks[t].solo) || !!song.solo?.loop;
 export const LANES = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", shaker: "Shaker", perc: "Conga" };
 // "Build your own kit": which drums each picker swaps out.
 export const PARTS = { kick: { n: "Kick", l: ["kick"] }, snare: { n: "Snare", l: ["snare", "ghost", "rim"] }, cym: { n: "Hats and cymbals", l: ["hat", "open", "ride", "crash"] } };
@@ -357,7 +362,7 @@ export function newSong(opts = {}, prev = null) {
   const style = opts.style ?? prev?.style ?? "nystreet", S = STYLES[style], keep = prev && prev.style === style;
   const range = ([a, b]) => r.int(a, b);
   const song = {
-    v: 4, style, groove: null, parts: keep ? { ...prev.parts } : {}, mute: { ...prev?.mute }, seeds: { drums: hash(seed, 1), chords: hash(seed, 2), bass: hash(seed, 3), keys: hash(seed, 4), lead: hash(seed, 5) },
+    v: 4, style, groove: null, parts: keep ? { ...prev.parts } : {}, mute: { ...prev?.mute }, solo: lock.drums ? { ...prev?.solo } : {}, seeds: { drums: hash(seed, 1), chords: hash(seed, 2), bass: hash(seed, 3), keys: hash(seed, 4), lead: hash(seed, 5) },
     key: opts.key ?? (lock.key && prev ? prev.key : r.int(0, 11)),
     mode: opts.mode ?? (lock.key && prev ? prev.mode : r.pick(S.modes)),
     bpm: opts.bpm ?? (lock.bpm && prev ? prev.bpm : range(S.bpm)),
@@ -376,7 +381,7 @@ export function newSong(opts = {}, prev = null) {
   song.drums = makeDrums(style, song.seeds.drums); useGroove(song, pickGroove(style, song.bpm, song.seeds.drums));
   song.chords = makeChords(song.mode, song.jazz, song.seeds.chords, style);
   if (prev) for (const t of TRACKS) {
-    song.tracks[t].vol = prev.tracks[t].vol;
+    song.tracks[t].vol = prev.tracks[t].vol; if (t !== "pad") song.tracks[t].on = prev.tracks[t].on || !!opts.inst?.[t]; // a player you muted stays muted
     if (!lock[t]) continue;
     song.tracks[t] = { ...prev.tracks[t] };
     if (t === "drums") { song.drums = structuredClone(prev.drums); song.groove = prev.groove; song.parts = { ...prev.parts }; song.swing = prev.swing; song.loose = prev.loose; }
@@ -446,7 +451,7 @@ const near = (note, pc) => note + ((mod12(pc - note) + 6) % 12) - 6;
 
 // {t: track, s: step 0-15, o: offset in steps, ms: offset in ms, n: midi | k: drum lane, v: 0-1, d: length in steps}
 export function renderBar(song, bar) {
-  const ev = [], sec = sectionAt(song, bar), mix = sec.mix, solo = TRACKS.some((t) => song.tracks[t].solo);
+  const ev = [], sec = sectionAt(song, bar), mix = sec.mix, solo = anySolo(song), heard = drumHeard(song);
   const plays = (t) => song.tracks[t].on && (!solo || song.tracks[t].solo) && (!mix || mix[t] > 0);
   const swing = (s) => (s % 2 ? (2 * song.swing) / 100 - 1 : 0), L = song.loose / 100;
   const jit = (i, amt) => ((hash(song.seeds.drums, bar % 4, i) % 1000) / 500 - 1) * amt * L;
@@ -461,11 +466,11 @@ export function renderBar(song, bar) {
       const at = (bar % 4) * 16, pool = FILLS.filter((x) => (S.groove ?? [take.g]).includes(x.g)), fl = song.evolve && phraseEnd && !drop && pool.length ? hitsOf(f.pick(pool)) : null;
       const list = hitsOf(take).filter((h) => h.s >= at && h.s < at + 16).map((h) => ({ ...h, s: h.s - at }));
       for (const h of fl ? [...list.filter((h) => h.s < 8), ...fl.filter((h) => h.s >= 8)] : list) {
-        if (song.mute?.[h.k] || (drop && h.s >= 8) || (light && (h.k === "kick" || h.k === "snare"))) continue;
+        if ((drop && h.s >= 8) || (light && (h.k === "kick" || h.k === "snare"))) continue;
         ev.push({ t: "drums", s: h.s, o: h.o, ms: 0, k: h.k, v: Math.min(1, h.v), rr: hash(bar, h.s, h.k.length), x: song.fx.echo > 0 && bar % 4 === 3 && h.s === 12 && (h.k === "rim" || h.k === "snare") });
       }
     } else Object.keys(LANES).forEach((lane, li) => {
-      if (song.mute?.[lane] || (light && (lane === "kick" || lane === "snare"))) return;
+      if (light && (lane === "kick" || lane === "snare")) return;
       for (let s = 0; s < 16; s++) {
         let v = song.drums[lane][half + s];
         if (drop && s >= 8) v = 0;
@@ -528,7 +533,7 @@ export function renderBar(song, bar) {
     if (S.hook) { if (mix ? !quiet : song.dens || block % 2 === 0) for (const e of hookPhrase(song, bar)) ev.push({ t: "lead", s: e.s, o: swing(e.s), ms: 8 * L, n: e.n, v: e.v, d: e.d }); }
     else if (!quiet || block % 2 === 1) for (const e of leadPhrase(song, block * 4, dens)) if (e.bar === bar % 4) ev.push({ t: "lead", s: e.s, o: e.g ? swing(e.s) - 0.35 : swing(e.s), ms: 18 * L + 4 + jit(900 + e.s, 8), n: e.n, v: e.v, d: e.d });
   }
-  return ev;
+  return ev.filter((e) => e.t !== "drums" || heard(e.k));
 }
 const SCALES = { minor: [0, 3, 5, 7, 10], dorian: [0, 3, 5, 7, 10], major: [0, 2, 4, 7, 9] };
 function hookPhrase(song, bar) {

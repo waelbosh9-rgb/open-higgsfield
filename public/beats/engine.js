@@ -1,6 +1,6 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { kitFor, needs, renderBar, STYLES, TRACKS } from "./music.js";
+import { anySolo, kitFor, needs, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
 const INST_GAIN = { sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.65, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
@@ -211,10 +211,10 @@ function buildGraph(ctx, stem = false) {
 }
 const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
 function applyMix(ctx, g, song, t, tau) {
-  const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = TRACKS.some((k) => song.tracks[k].solo), mix = STYLES[song.style].mix ?? {};
+  const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = anySolo(song), mix = STYLES[song.style].mix ?? {};
   for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
   to(g.tone.frequency, 900 * 2 ** ((x.tone / 100) * 4.4)); const drive = 0.25 + (x.warmth / 100) ** 1.3 * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 1 / drive ** 0.9);
-  to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); to(g.verbOut.gain, (x.space / 100) * 0.9); to(g.vinyl.gain, (x.vinyl / 100) ** 1.5 * 0.14);
+  to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); to(g.verbOut.gain, (x.space / 100) * 0.9); to(g.loopIn.gain, song.mute?.loop || (solo && !song.solo?.loop) ? 0 : 0.62); to(g.vinyl.gain, solo || song.mute?.vinyl ? 0 : (x.vinyl / 100) ** 1.5 * 0.14);
   const beat = Math.min(1.9, 45 / song.bpm); to(g.eL.delayTime, beat); to(g.eR.delayTime, beat); to(g.echoOut.gain, (x.echo / 100) * 1.1);
 }
 const tanh = (k) => Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i / 1024) - 1) * k));

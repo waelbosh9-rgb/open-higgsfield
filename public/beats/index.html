@@ -124,7 +124,7 @@
 </section>
 
 <section data-page="mix" class="band" aria-labelledby="h-mix" hidden>
-<div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is.</p></div><div class="row"></div></div>
+<div class="head"><div><h2 id="h-mix">Mix</h2><p class="intro">How loud each player is. To mute one drum or any single sound, press Mute at the bottom of the screen.</p></div><div class="row"></div></div>
   <div id="mixer"></div>
   <h2>Effects</h2>
   <div class="sliders" id="fx"></div>
@@ -159,8 +159,14 @@
 </footer>
 
 <div id="bar" role="region" aria-label="Transport">
+  <div id="sheet" role="region" aria-labelledby="h-sheet" hidden>
+    <div class="head"><div><h2 id="h-sheet">Every sound</h2><p>Mute takes a sound out. Solo plays only that sound. Save gives you that sound as its own WAV file.</p></div><div class="row"><button id="allon">Turn all on</button><button id="sheetx">Close</button></div></div>
+    <p id="sheetmsg" role="status"></p>
+    <div id="rows"></div>
+  </div>
   <button id="play" class="hot">Play</button>
   <button id="new">New beat</button>
+  <button id="sounds" aria-expanded="false" aria-controls="sheet">Mute</button>
   <div id="tempo"><button id="slower" aria-label="Slower">−</button><label><input id="bpm" type="number" min="50" max="190" inputmode="numeric" aria-label="Tempo in BPM"><span>BPM</span></label><button id="faster" aria-label="Faster">+</button></div>
   <label id="master"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="85"></label>
 </div>
