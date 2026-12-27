@@ -12,6 +12,7 @@ import android.util.Base64;
 import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import java.io.*;
 import java.util.*;
@@ -20,14 +21,15 @@ import java.util.concurrent.ConcurrentHashMap;
 /** The studio in its own full-screen app. Every file is inside the app, so it needs no internet. */
 public class Main extends Activity {
   static final String HOST = "sixteens.app.local", HOME = "https://" + HOST + "/index.html";
-  WebView web; ValueCallback<Uri[]> picking; PermissionRequest asking;
+  static long lastStop = -120000;
+  WebView web; FrameLayout box; ValueCallback<Uri[]> picking; PermissionRequest asking;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     web = new WebView(this); web.setBackgroundColor(0xff070f15);
-    FrameLayout box = new FrameLayout(this); box.setBackgroundColor(0xff070f15); box.addView(web); setContentView(box);
+    box = new FrameLayout(this); box.setBackgroundColor(0xff070f15); box.addView(web); setContentView(box);
     // Android 15 draws under the bars: keep the studio clear of them and of the keyboard.
     if (Build.VERSION.SDK_INT >= 30) box.setOnApplyWindowInsetsListener((v, w) -> { Insets i = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()); v.setPadding(i.left, i.top, i.right, i.bottom); return WindowInsets.CONSUMED; });
     if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
@@ -45,7 +47,12 @@ public class Main extends Activity {
         try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (ActivityNotFoundException e) { /* nothing on this phone opens it */ }
         return true;
       }
-      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Toast.makeText(Main.this, "The phone ran out of memory. Try a shorter part of the song.", Toast.LENGTH_LONG).show(); recreate(); return true; }
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+        long now = SystemClock.elapsedRealtime(); boolean again = now - lastStop < 120000; lastStop = now; box.removeView(v); v.destroy(); web = null;
+        if (!again) { Toast.makeText(Main.this, d.didCrash() ? "The studio stopped. Opening it again." : "The phone ran out of memory. Try a shorter part of the song.", Toast.LENGTH_LONG).show(); recreate(); return true; }
+        // Twice in a row: say what to do instead of opening it for ever.
+        TextView t = new TextView(Main.this); t.setText("The studio keeps stopping on this phone.\n\nUpdate \u201cAndroid System WebView\u201d and Chrome in the Play Store, then open Sixteens again."); t.setTextColor(0xfff7eddb); t.setTextSize(18); t.setPadding(60, 120, 60, 60); box.addView(t); return true;
+      }
     });
     web.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
@@ -74,7 +81,7 @@ public class Main extends Activity {
   }
   void back() { moveTaskToBack(true); }
   @Override public void onBackPressed() { back(); }
-  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
 
   /** Writes what the artist saves into the phone's Download folder. */
   class Saver {

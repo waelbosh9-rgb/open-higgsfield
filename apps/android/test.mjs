@@ -1,0 +1,24 @@
+// Drives the installed app on an emulator: opens, plays, saves, splits. Needs adb and Node 22.
+import { execFileSync } from "child_process";
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8" }).trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
+const ok = (what, yes, more = "") => { if (!yes) bad++; console.log(yes ? "ok  " : "FAIL", what, more); };
+adb("logcat", "-c"); adb("shell", "am", "start", "-W", "-n", "app.sixteens/.Main"); await wait(8000);
+const pid = adb("shell", "pidof", "app.sixteens"); adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
+const page = (await (await fetch("http://127.0.0.1:9333/json")).json())[0], ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let id = 0; const open = {}, errors = []; ws.onmessage = (m) => { const d = JSON.parse(m.data); if (open[d.id]) open[d.id](d); else if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text); };
+const send = (method, params = {}) => new Promise((r) => { open[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
+const js = async (expression) => { const r = (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
+const until = async (e, s) => { for (let i = 0; i < s; i++) { if (await js(e)) return true; await wait(1000); } return false; };
+await send("Runtime.enable");
+console.log(await js("navigator.userAgent"));
+ok("page", (await js("document.title")).includes("Sixteens"), await js("innerWidth+'x'+innerHeight"));
+ok("fits the screen", await js("document.documentElement.scrollWidth<=innerWidth"));
+ok("photo", (await js("fetch('photos/beat.webp').then(r=>r.status+' '+r.headers.get('content-type'))")) === "200 image/webp");
+ok("lettering", await js("document.fonts.load('20px Limelight').then(f=>f.length>0)"));
+await js("document.querySelector('#play').click()"); await wait(6000); const a = await js("document.querySelector('#now').innerText"); await wait(3500); ok("plays", a !== (await js("document.querySelector('#now').innerText")), a.replace(/\s+/g, " ").slice(0, 60));
+console.log("sound out:", adb("shell", "dumpsys audio | grep -iE 'state:started' | head -3"));
+await js("document.querySelector('[data-tab=save]').click();document.querySelector('#mp3').click()"); let list = ""; for (let i = 0; i < 60 && !/mp3/.test(list); i++) { await wait(1000); list = adb("shell", "ls -l /sdcard/Download/Sixteens 2>/dev/null | grep -v pending || true"); } ok("saves an MP3", /mp3/.test(list) && +list.match(/(\d+) \d{4}-/)?.[1] > 100000, list);
+await js(`(()=>{const n=44100*8,b=new DataView(new ArrayBuffer(44+n*4)),t=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));t(0,"RIFF");b.setUint32(4,36+n*4,true);t(8,"WAVEfmt ");b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,2,true);b.setUint32(24,44100,true);b.setUint32(28,176400,true);b.setUint16(32,4,true);b.setUint16(34,16,true);t(36,"data");b.setUint32(40,n*4,true);for(let i=0;i<n;i++){const s=i/44100,k=s%.5,v=9000*Math.sin(6.283*55*s)+14000*Math.exp(-k*30)*(Math.random()*2-1);b.setInt16(44+i*4,v,true);b.setInt16(46+i*4,v,true)}const d=new DataTransfer();d.items.add(new File([b.buffer],"test.wav",{type:"audio/wav"}));document.querySelector('[data-tab=split]').click();const f=document.querySelector('#loopfile');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+await wait(2500); await js("document.querySelector('[data-how=quick]').click();document.querySelector('#splitgo').click()"); const t0 = Date.now(); ok("splits a song", await until("!document.querySelector('#splitdone').hidden", 240), (Date.now() - t0) / 1000 + " s, " + (await js("document.querySelector('#splitmsg').textContent")));
+ok("no page errors", !errors.length, errors.join(" | ").slice(0, 400)); ok("still running", adb("shell", "pidof", "app.sixteens") === pid); ok("no crash", !/FATAL EXCEPTION|Renderer process .* crash/.test(adb("logcat", "-d")));
+console.log("bad", bad); process.exit(bad ? 1 : 0);
