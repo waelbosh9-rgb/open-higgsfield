@@ -3,7 +3,7 @@
 import { anySolo, control, DRUM_PARTS, kitFor, LOADED, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
-const INST_GAIN = { sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.65, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
+const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
 // How much each recording needs opening up on top (dB above 1.6 kHz) and underneath (dB below 110 Hz).
 const TOP = { rhodes: 13, cp80: 9, vibes: 4, organ: 5, wurli: 5, uprightpiano: 4, piano: 3, oldpiano: 2, upright: 5, sneakybass: 6, flatbass: 4, sax: 3, skank: 2, "kit-reggae": 4, "kit-dance": 5, "kit-dusty": 3, "kit-ny": 3, "kit-slow": 3, "kit-modern": 5, "kit-808": 6, "kit-lofi": 2 }, LOW = { brightbass: 5, ergobass: 5, roundbass: 5, fmbass: 3, "kit-studio": 5, "kit-rockers": 3, "kit-reggae": 2, "kit-jazz": 2 };
 const SEND = { drums: 0.09, bass: 0, keys: 0.4, lead: 0.6, pad: 0.6 };
