@@ -118,8 +118,8 @@ export class Engine {
     this.live.clear(); this.voices = {}; this.marks = [];
     this.g.vinylOn.gain.setTargetAtTime(0, t, 0.1); this.onState();
   }
-  // Quick hush before a new beat: everything lets go together, and the loop comes straight back in time.
-  hush(tc = 0.02) { const t = this.ctx.currentTime; for (const v of this.live) v.kill(t, tc); this.runner?.kill(t, tc); }
+  // A new beat takes over at the very next step: the old notes let go exactly there, so nothing overlaps and nothing goes silent.
+  fromTop() { for (const v of this.live) v.kill(this.next, 0.012); this.runner?.cut(); this.bar = this.region?.from ?? 0; this.step = 0; this.first = Math.min(this.first, this.bar); this.stale = true; }
   // Moves happen on the next bar line, so the groove never trips.
   jump(bar) { this.queued = bar; }
   setRegion(r) { this.region = r; }
@@ -366,14 +366,14 @@ function strength(zs, v) { const n = zs.at(-1).l; if (!n) return zs; const l = M
 // a new tempo bends its speed on the spot, and a jump or another loop crosses over in a few milliseconds, even mid-bar.
 function loopRunner(ctx, g, bank) {
   let now = null;
-  const kill = (at, tc = 0.004) => { if (!now) return; const { src, env } = now, p = env.gain; now = null; p.cancelScheduledValues(at); p.setValueAtTime(1.5, at); p.linearRampToValueAtTime(0, at + tc); try { src.stop(at + tc + 0.005); } catch {} };
-  return { kill, step(song, e, step, t) {
+  const kill = (at, tc = 0.004) => { if (!now) return; const { src, env, from } = now, p = env.gain; now = null; if (at < from) { env.disconnect(); return; } p.cancelScheduledValues(at); p.setValueAtTime(1.5, at); p.linearRampToValueAtTime(0, at + tc); try { src.stop(at + tc + 0.005); } catch {} };
+  return { kill, cut() { if (now) now.next = -1; }, step(song, e, step, t) {
     const L = LOOPS[song.brk], b = bank["loops/" + song.brk]; if (!L || !b || !e || step >= e.d) return kill(t);
     const total = L.bars * 16, pos = (e.bar * 16 + step) % total, rate = song.bpm / L.bpm;
     if (now && now.id === song.brk && now.next === pos) { if (now.rate !== rate) { now.src.playbackRate.setValueAtTime(rate, t); now.rate = rate; } now.next = (pos + 1) % total; return; }
     kill(t); const src = ctx.createBufferSource(), env = ctx.createGain(), at = b.base + 0.25, len = (L.bars * 240) / L.bpm;
     src.buffer = b.buf; src.loop = true; src.loopStart = at; src.loopEnd = at + len; src.playbackRate.value = rate; env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1.5, t + (pos % 4 ? 0.004 : 0.0005));
-    src.connect(env).connect(g.strip.brk.in); src.start(t, at + (pos / total) * len); src.onended = () => env.disconnect(); now = { src, env, id: song.brk, rate, next: (pos + 1) % total };
+    src.connect(env).connect(g.strip.brk.in); src.start(t, at + (pos / total) * len); src.onended = () => env.disconnect(); now = { src, env, from: t, id: song.brk, rate, next: (pos + 1) % total };
   } };
 }
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
@@ -405,7 +405,8 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
     if (!e.k) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.3; lp.frequency.value = Math.min(18000, ctx.sampleRate * 0.49, 2600 + 15000 * e.v ** 2); src.connect(lp); tail = lp; }
     tail.connect(amp).connect(bus); if (e.x && song.fx.echo) amp.connect(g.throwIn); src.start(t, b.base + z.o, z.d); src.stop(end + 0.02); nodes = [src];
   }
-  const v = { kill(at, tc) { if (at >= end) return; const p = amp.gain; if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, tc); nodes.forEach((n) => { try { n.stop(at + tc * 6); } catch {} }); } };
+  const v = { kill(at, tc) { if (at >= end) return; if (at < t) { end = 0; amp.disconnect(); return; } const p = amp.gain; // a note still waiting to start simply never sounds
+    if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, tc); nodes.forEach((n) => { try { n.stop(at + tc * 6); } catch {} }); } };
   nodes[0].onended = () => { amp.disconnect(); v.onend?.(); };
   if (mono) voices[e.t] = v;
   if (e.k === "hat" || e.k === "open") { voices.hat?.kill(t, 0.015); voices.hat = e.k === "open" ? v : null; }

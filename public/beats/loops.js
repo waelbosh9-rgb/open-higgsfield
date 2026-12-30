@@ -24,7 +24,6 @@ export const LOOPS = Object.fromEntries([["boomb1","Boom bap","Boom bap 1",4,90.
   ["lofi2","Lo-fi","Lo-fi 2",4,85.0,[0,7,8,16,23,24,30]],
   ["lofi3","Lo-fi","Lo-fi 3",4,89.942,[0,10,16,26]],
   ["lofi4","Lo-fi","Lo-fi 4",2,94.372,[0,6,16,21,22]],
-  ["lofi6","Lo-fi","Lo-fi 5",4,85.0,[0,3,8,9,10,13,14,15,19,22,25]],
   ["slowa1","Slow and heavy","Slow and heavy 1",4,79.948,[0,2,6,8,10,14,16,18,22,24,26,27,30,31]],
   ["slowa2","Slow and heavy","Slow and heavy 2",4,79.998,[0,8,16,24,26]],
   ["slowa3","Slow and heavy","Slow and heavy 3",4,80.0,[0,3,5,6,9,11,15,19,25,27,31]],

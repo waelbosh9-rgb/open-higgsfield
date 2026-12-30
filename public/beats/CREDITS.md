@@ -162,7 +162,6 @@ All from Freesound under CC0 (free for any use, no credit needed). Trimmed to ex
 | Lo-fi 2 | lazy reverby drum loop (85bpm) | 1volcano | https://freesound.org/s/807824/ |
 | Lo-fi 3 | Trip Acoustic Beat.wav | Scydan | https://freesound.org/s/385676/ |
 | Lo-fi 4 | MixDrums.wav | kejkz | https://freesound.org/s/16452/ |
-| Lo-fi 5 | PO-12 016 | GioMilko | https://freesound.org/s/425768/ |
 | Slow and heavy 1 | Drumloop Pintura Abstracta - 4 bar - 80 BPM (no swing) | Bronxio | https://freesound.org/s/238884/ |
 | Slow and heavy 2 | Hip Hop Drum Loop 18 | LoopDilla | https://freesound.org/s/195179/ |
 | Slow and heavy 3 | 80-Hydrosampler2.wav | AKUSTIKA | https://freesound.org/s/521755/ |

@@ -23,18 +23,19 @@ function validSong(s) {
 }
 // Show the change now; if a new instrument is still downloading, its old one covers until it lands.
 async function commit(next, { history = true, hush = false } = {}) {
+  if (next.brk && !M.LOOPS[next.brk]) next = { ...next, brk: "lofi4" }; // a loop that was taken out
   const old = song; song = next = M.forgetLoaded(next, songKeys()); // settings for a loaded song mean nothing once it is gone
   if (history) { hist = hist.slice(0, at + 1); hist.push(JSON.stringify(song)); if (hist.length > 80) hist.shift(); at = hist.length - 1; }
   draw(); persist();
-  if (hush && eng.playing) eng.hush();
+  const land = () => { eng.setSong(next); if (hush && eng.playing) eng.fromTop(); }; // a new beat starts on its first beat, straight after the old one
   const ready = (i) => i === "sub" || i === "eight" || eng.bank[i];
-  if (M.needs(next).every(ready)) { eng.setSong(next); return; }
+  if (M.needs(next).every(ready)) { land(); return; }
   const cover = structuredClone(next); for (const t of M.TRACKS) if (!ready(cover.tracks[t].inst) && old && ready(old.tracks[t].inst)) { cover.tracks[t].inst = old.tracks[t].inst; }
-  if (cover.brk && !ready("loops/" + cover.brk)) cover.brk = old && ready("loops/" + old.brk) ? old.brk : cover.brk;
+  if (cover.brk && !ready("loops/" + cover.brk) && ready("loops/" + eng.song?.brk)) cover.brk = eng.song.brk; // the loop you hear goes on until the new one is here
   for (const p in cover.parts) if (!ready(cover.parts[p])) cover.parts[p] = cover.tracks.drums.inst;
-  eng.setSong(cover);
+  if (!hush || !eng.playing) eng.setSong(cover);
   try { await eng.loadSong(next); } catch { say("An instrument did not load. Check your connection and pick it again."); }
-  if (song === next) eng.setSong(next);
+  if (song === next) land();
 }
 const edit = (fn, o) => { const s = structuredClone(song); fn(s); return commit(s, o); };
 const go = (i) => { if (i < 0 || i >= hist.length) return; at = i; commit(JSON.parse(hist[i]), { history: false }); };
