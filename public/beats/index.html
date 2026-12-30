@@ -13,10 +13,11 @@
 </head>
 <body>
 <header class="band" id="club">
+  <form id="vibeform"><button class="hot">Generate new beat</button><label for="vibe">What kind of beat? You can leave it empty.</label><input id="vibe" autocomplete="off" placeholder="slow New York rap, 68 bpm, strings"></form>
   <div class="top">
     <h1>Sixteens</h1>
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
-    <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button><button id="install" class="hot" hidden>Install the app</button></div>
+    <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button><button id="install" class="hot" hidden>Install the app</button><button id="more">More options</button></div>
   </div>
   <nav id="tabs" aria-label="Pages"><button data-tab="beat">Beat</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="split">Split a song</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
   <p id="shot"></p>
@@ -33,7 +34,6 @@
 
 <main>
 <section data-page="beat" class="band" aria-labelledby="h-beat" hidden>
-  <form id="vibeform"><label for="vibe">Describe the beat</label><div class="join"><input id="vibe" autocomplete="off" placeholder="slow New York street rap, 68 bpm, F minor, strings"><button class="hot">Make it</button></div></form>
   <h2 id="h-beat">Pick a style</h2>
   <div id="styles"></div>
   <h2>Who is playing</h2>

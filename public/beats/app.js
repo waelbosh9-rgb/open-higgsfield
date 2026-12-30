@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} } };
 const SAMPLE = "Late train humming with the rain on the glass\nGot a pocket full of pages and a dream built to last\nBassline walking while I'm chasing the past\nEvery quiet little minute put a flame to the match";
 const eng = new Engine();
-let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat" }, half = 0, sel = -1, saveTimer;
+let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true }, half = 0, sel = -1, saveTimer;
 
 /* ---------- state ---------- */
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set({ song, ui }), 250); };
@@ -70,12 +70,17 @@ function lists() {
   }
 }
 function reveal(host) { const b = host.querySelector("[aria-pressed=true]"); if (b && host.offsetParent && host.clientHeight) { const y = b.offsetTop - host.offsetTop; if (y < host.scrollTop || y + b.offsetHeight > host.scrollTop + host.clientHeight) host.scrollTop = y - host.clientHeight / 2; } }
+// The front page is only for writing: make a beat, play, mute, tempo, loop. "More options" opens everything else.
+function view(simple) {
+  ui.simple = simple; document.body.classList.toggle("simple", simple); $("more").textContent = simple ? "More options" : "Back to writing"; if (simple) sheet(false, true);
+  tab(simple ? "write" : ui.tab); scrollTo(0, 0); persist();
+}
 function tab(k) {
-  if (!document.querySelector(`[data-page="${k}"]`)) k = "beat"; const moved = ui.tab !== k; ui.tab = k;
+  if (!document.querySelector(`[data-page="${k}"]`)) k = "beat"; const moved = ui.tab !== k; if (!ui.simple) ui.tab = k;
   for (const p of document.querySelectorAll("[data-page]")) p.hidden = p.dataset.page !== k;
   for (const b of $("tabs").children) { if (b.dataset.tab === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   for (const l of document.querySelectorAll(`[data-page="${k}"] .list>div`)) reveal(l);
-  $("club").style.setProperty("--art", `url(photos/${k}.webp)`); $("club").style.setProperty("--ty", SHOT[k][1].split(" ")[1]); $("shot").textContent = SHOT[k][0]; if (k === "write") drawPad(); if (k === "split") drawSheet(); if (moved) { scrollTo(0, 0); persist(); }
+  $("club").style.setProperty("--art", `url(photos/${k}.webp)`); $("club").style.setProperty("--ty", SHOT[k][1].split(" ")[1]); $("shot").textContent = SHOT[k][0]; if (k === "write") drawPad(); if (k === "split") drawSheet(); if (moved && !ui.simple) { scrollTo(0, 0); persist(); }
 }
 // What the listener is hearing, in words: this chord, its notes, the next one.
 function showChord(i) {
@@ -151,7 +156,7 @@ function drawSheet() {
   if (key) $(box).querySelector(`[data-k=${key[0]}] [data-a=${key[1]}]`)?.focus();
 }
 let saving = false, padWas = false;
-function sheet(open) { $("sheet").hidden = !open; $("sounds").setAttribute("aria-expanded", open); drawSheet(); if (!open) $("sounds").focus(); }
+function sheet(open, quiet) { $("sheet").hidden = !open; $("sounds").setAttribute("aria-expanded", open); drawSheet(); if (!open && !quiet) $("sounds").focus(); }
 const songFile = () => eng.loop.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 50) || "song";
 async function saveSound(k) {
   const s = plain(), msg = (t) => { $("sheetmsg").textContent = t; if (isSong(k)) $("splitmsg").textContent = t; }, n = eng.region?.len ?? 8, name = soundName(k); if (isDrum(k)) s.solo = { [k]: true }, s.tracks.drums.solo = true;
@@ -374,8 +379,8 @@ function drawLibrary() { $("library").innerHTML = ui.saved.length ? ui.saved.map
 /* ---------- wiring ---------- */
 function wire() {
   const on = (id, ev, fn) => $(id).addEventListener(ev, fn), flip = (id, fn) => on(id, "click", () => fn());
-  flip("play", toggle); flip("new", () => { fresh(); if (!eng.playing) toggle(); }); flip("undo", () => go(at - 1)); flip("redo", () => go(at + 1));
-  on("vibeform", "submit", (e) => { e.preventDefault(); const { opts, got } = M.readVibe($("vibe").value); fresh(opts); say(got.length ? "Heard: " + got.join(", ") : "Nothing I know in there, so here is a fresh one. Try a style, tempo, key or instrument."); if (!eng.playing) toggle(); });
+  flip("play", toggle); flip("more", () => view(!ui.simple)); flip("new", () => { fresh(); if (!eng.playing) toggle(); }); flip("undo", () => go(at - 1)); flip("redo", () => go(at + 1));
+  on("vibeform", "submit", (e) => { e.preventDefault(); $("vibe").blur(); const text = $("vibe").value.trim(), { opts, got } = M.readVibe(text); fresh(opts); if (text) say(got.length ? "Heard: " + got.join(", ") : "Nothing I know in there, so here is a fresh one. Try a style, tempo, key or instrument."); if (!eng.playing) toggle(); });
   on("styles", "click", (e) => { const s = e.target.dataset.style; if (s) fresh({ style: s }); });
   on("key", "change", (e) => edit((s) => { s.key = +e.target.value; })); on("mode", "change", (e) => { const s = structuredClone(song); s.mode = e.target.value; commit(M.newChords(s)); });
   on("jazz", "change", (e) => commit(M.setJazz(song, +e.target.value))); on("rate", "change", (e) => edit((s) => { s.rate = +e.target.value; }));
@@ -480,7 +485,7 @@ function editor() {
 function start(d) {
   const s = { ...store.get(), ...(d?.song ? d : {}) }; Object.assign(ui, s.ui); s.song = M.upgrade(s.song); ui.saved = ui.saved.map((b) => ({ ...b, song: M.upgrade(b.song) })); build(); wire();
   $("lyrics").value = ui.lyrics; $("perline").value = ui.perline; $("drill").value = ui.drill; $("vol").value = ui.vol; press("follow", ui.follow); press("colour", ui.colour); press("metro", ui.metro); press("countin", ui.countin); eng.metronome = ui.metro; eng.countIn = ui.countin;
-  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); tab(ui.tab); requestAnimationFrame(frame);
+  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); view(ui.simple !== false); requestAnimationFrame(frame);
 }
 window.studio = { eng, tab, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));
