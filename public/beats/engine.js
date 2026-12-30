@@ -1,6 +1,6 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { anySolo, control, DRUM_PARTS, kitFor, LOADED, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
+import { anySolo, control, DRUM_PARTS, kitFor, LOADED, LOOPS, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
 const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
@@ -358,6 +358,12 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   const inst = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, bus = g.strip[e.k ? partOf(e.k) : e.t].in;
   if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.6; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
   if (silent) return null;
+  if (e.k === "brk") { // one bar of a real loop at a time, sped up or slowed down like a record
+    const b = bank["loops/" + song.brk], L = LOOPS[song.brk]; if (!b || !L) return null;
+    const src = ctx.createBufferSource(), env = ctx.createGain(), bar = 240 / L.bpm, end = t + e.d * sd; src.buffer = b.buf; src.playbackRate.value = song.bpm / L.bpm;
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1.5, t + 0.001); env.gain.setValueAtTime(1.5, end); env.gain.linearRampToValueAtTime(0, end + 0.004); src.connect(env).connect(bus); src.start(t, b.base + 0.25 + e.bar * bar); src.stop(end + 0.01);
+    const v = { kill(at, tc) { if (at >= end) return; const p = env.gain; p.cancelScheduledValues(at); p.setValueAtTime(1.5, at); p.setTargetAtTime(0, at, tc); try { src.stop(at + tc * 6); } catch {} } }; src.onended = () => { env.disconnect(); v.onend?.(); }; return v;
+  }
   const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd;
   let nodes = [], end;
   if (mono && voices[e.t]) voices[e.t].kill(t, 0.012);

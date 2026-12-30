@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="band" id="club">
-  <form id="vibeform"><button class="hot">Generate new beat</button><label for="vibe">What kind of beat? You can leave it empty.</label><input id="vibe" autocomplete="off" placeholder="slow New York rap, 68 bpm"></form>
+  <form id="vibeform"><button class="hot">Generate new beat</button><label for="vibe">What kind of beat? You can leave it empty.</label><div class="join"><select id="genre" aria-label="Hip hop style"></select><input id="vibe" autocomplete="off" placeholder="dark trap, 70 bpm"></div></form>
   <div class="top">
     <h1>Sixteens</h1>
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
@@ -30,6 +30,7 @@
   <div class="cell wideonly"><span>Next chord</span><strong id="nextchord"></strong></div>
   <div class="cell"><label for="qloop">Loop <span id="nowloop"></span></label><select id="qloop"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></div>
 </div></div>
+<div id="front" role="group" aria-label="Front page"><button data-front="write">Write</button><button data-front="drums">Edit beat</button></div>
 <div hidden><select id="beat"></select><select id="line"></select><select id="comp"></select></div>
 
 <main>
@@ -66,17 +67,21 @@
 </section>
 
 <section data-page="drums" class="band deep" aria-labelledby="h-drums" hidden>
-<div class="head"><div><h2 id="h-drums">Drums</h2><p class="intro">Choose the kit, then the beat it plays.</p></div><div class="row"><button class="switch" data-on="drums"></button></div></div>
-  <div class="row gap"><button id="beatprev">Previous beat</button><button id="beatnext">Next beat</button><button data-roll="drums">Surprise me</button></div>
-  <div class="cols"><div class="list" data-from="inst-drums"><h3>Drum kits</h3><div></div></div><div class="list" data-from="beat"><h3>Drum beats</h3><div></div></div></div>
-  <div class="head"><div><h2>Draw your own pattern</h2><p class="intro">One bar, 16 steps. Tap a step for loud, again for soft, again for off.</p></div><div class="row" role="group" aria-label="Pattern bar"><button id="barA" aria-pressed="true">Bar A</button><button id="barB" aria-pressed="false">Bar B</button><button id="copyAB">Copy A to B</button><button id="clearbar">Clear bar</button></div></div>
-  <div class="scroll"><div id="grid"></div></div>
-  <p class="hint">Tap a drum’s name to stop it. Changing a step turns a drummer’s beat into your own pattern.</p>
-  <h2>Mix your own kit</h2>
-  <div class="settings" id="parts2"></div>
+<div class="head"><div><h2 id="h-drums">Drums</h2><p class="intro">Use a real drum loop, draw your own pattern, or do both together.</p></div><div class="row"><button class="switch" data-on="drums"></button></div></div>
+  <div class="settings" id="source"><label>Real drum loop<select id="brk"></select></label><button id="brkprev">Previous loop</button><button id="brknext">Next loop</button><label>Kit for all drums<select id="kitall"></select></label></div>
+  <div class="head"><div><h2>Drum pattern</h2><p class="intro">Each drum has its own sound and volume. Tap a step for loud, again for soft, again for off.</p></div><div class="row" role="group" aria-label="Pattern bar"><button id="barA" aria-pressed="true">Bar A</button><button id="barB" aria-pressed="false">Bar B</button><button id="copyAB">Copy A to B</button><button id="clearbar">Clear bar</button></div></div>
+  <p class="hint" id="loophint">A real loop is playing the drums, so the steps are empty. Anything you draw plays on top of it: your own hi-hat, shaker or kick. To build all the drums yourself, choose “None, only my pattern” above.</p>
+  <div id="grid"></div>
+  <div class="head"><div><h2>Bass pattern</h2><p class="intro">Tap to place a note. The lowest note is at the bottom.</p></div><div class="row"><button id="subnew">New bass line</button><button id="subclear">Clear bass</button><button class="switch" data-on="bass"></button></div></div>
+  <div class="settings"><label>Bass sound<select id="subinst"></select></label><label>Note length<select id="sublen"><option value="short">Short</option><option value="mid">Medium</option><option value="long">Long, until the next note</option></select></label><label>Bass volume<input id="subvol" type="range" min="0" max="100"></label></div>
+  <div id="subgrid" aria-label="Bass notes"></div>
   <h2>Feel</h2>
   <div class="sliders" id="feel"></div>
-  <div class="row gap"><button id="evolve" aria-pressed="true">Vary every 8 bars</button></div>
+  <div class="full">
+  <div class="row gap"><button id="beatprev">Previous beat</button><button id="beatnext">Next beat</button><button data-roll="drums">Surprise me</button><button id="evolve" aria-pressed="true">Vary every 8 bars</button></div>
+  <div class="cols"><div class="list" data-from="inst-drums"><h3>Drum kits</h3><div></div></div><div class="list" data-from="beat"><h3>Drum beats played by drummers</h3><div></div></div></div>
+  <div hidden><div id="parts2"></div></div>
+  </div>
 </section>
 
 <section data-page="bass" class="band" aria-labelledby="h-bass" hidden>

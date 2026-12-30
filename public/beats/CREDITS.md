@@ -131,3 +131,54 @@ All from Wikimedia Commons, scaled down and shown cropped with dark edges. Files
 | `photos/split.webp` | [Radio studio, Overpelt, 1985](https://commons.wikimedia.org/wiki/File:Live_studio.jpg) | Xpeditionevents | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `photos/mix.webp` | [Grandmaster Flash, Positivus Festival, 2017](https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-281_(35873093461).jpg) | Krists Luhaers | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
 | `photos/save.webp` | [RZA, Øyafestivalen, 2013](https://commons.wikimedia.org/wiki/File:RZA_from_the_Wu-Tang_Clan_at_%C3%98yafestivalen_2013.jpg) | Jørund Føreland Pedersen | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+
+## Drum loops
+
+All from Freesound under CC0 (free for any use, no credit needed). Trimmed to exact bars and evened in loudness. Thank you to the people who gave them away:
+
+| Loop | Original title | By | Link |
+|---|---|---|---|
+| Boom bap 1 | BoomBap Drums 90 BPM.wav | holizna | https://freesound.org/s/629139/ |
+| Boom bap 2 | Hip Hop Drum Loop 17 | LoopDilla | https://freesound.org/s/195177/ |
+| Boom bap 3 | Hip Hop Drum Loop 19 | LoopDilla | https://freesound.org/s/195180/ |
+| Boom bap 4 | Hip Hop Drum Loop 23 | LoopDilla | https://freesound.org/s/195185/ |
+| Boom bap 5 | Hip Hop Drum Loop 24 | LoopDilla | https://freesound.org/s/195186/ |
+| Boom bap 6 | Menace Drums [86bpm F min] | deadrobotmusic | https://freesound.org/s/699097/ |
+| Boom bap 7 | Hip Hop Drum Loop.wav | deleted_user_5042749 | https://freesound.org/s/489034/ |
+| Boom bap 8 | Drums - Main 1 - 80.wav | saintsamael | https://freesound.org/s/540666/ |
+| Boom bap 9 | Tattoo Beatz - Boom Bap Apmplisix.wav | Tattoo_Beatz | https://freesound.org/s/615348/ |
+| Boom bap 10 | Low Hip Hop Beat | Teacoma | https://freesound.org/s/431413/ |
+| Boom bap 11 | hip hop beat 8.wav | arnasarnas | https://freesound.org/s/467520/ |
+| Old school 1 | Tattoo Beatz - Old School Beats 85 BPM.wav | Tattoo_Beatz | https://freesound.org/s/615330/ |
+| Old school 2 | Tattoo Beatz - Old School Beats 90 BMP.wav | Tattoo_Beatz | https://freesound.org/s/615320/ |
+| Old school 3 | Tattoo Beatz - Old School Beats Soma.wav | Tattoo_Beatz | https://freesound.org/s/615329/ |
+| Old school 4 | Tattoo Beatz - Old School Beats 100 BPM.wav | Tattoo_Beatz | https://freesound.org/s/615322/ |
+| Old school 5 | 100bpm 808-like drum loop | dippy_ | https://freesound.org/s/217500/ |
+| Old school 6 | Stezzer 102 Break_3.wav | Snapper4298 | https://freesound.org/s/157278/ |
+| Old school 7 | 102 break away clean.wav | Snapper4298 | https://freesound.org/s/158441/ |
+| Old school 8 | drum_loop_4bars_100bpm.wav | lezaarth | https://freesound.org/s/242590/ |
+| Old school 9 | Drum 1 | lennartgreen | https://freesound.org/s/203522/ |
+| Lo-fi 1 | Lofi Drum Loop 70 BPM.wav | holizna | https://freesound.org/s/629140/ |
+| Lo-fi 2 | lazy reverby drum loop (85bpm) | 1volcano | https://freesound.org/s/807824/ |
+| Lo-fi 3 | Trip Acoustic Beat.wav | Scydan | https://freesound.org/s/385676/ |
+| Lo-fi 4 | MixDrums.wav | kejkz | https://freesound.org/s/16452/ |
+| Lo-fi 5 | PO-12 016 | GioMilko | https://freesound.org/s/425768/ |
+| Slow and heavy 1 | Drumloop Pintura Abstracta - 4 bar - 80 BPM (no swing) | Bronxio | https://freesound.org/s/238884/ |
+| Slow and heavy 2 | Hip Hop Drum Loop 18 | LoopDilla | https://freesound.org/s/195179/ |
+| Slow and heavy 3 | 80-Hydrosampler2.wav | AKUSTIKA | https://freesound.org/s/521755/ |
+| Slow and heavy 4 | Funky_beat.wav | Spol | https://freesound.org/s/337671/ |
+| Slow and heavy 5 | Loop10-01.wav | Zajo | https://freesound.org/s/104869/ |
+| Slow and heavy 6 | loop41.wav | Zajo | https://freesound.org/s/41590/ |
+| Trap 1 | Trap-Beat-01.mp3 | Cloud-10 | https://freesound.org/s/591687/ |
+| Trap 2 | Astri : 010 : a crushed drum loop 140bpm.wav | prod.astri | https://freesound.org/s/495794/ |
+| Trap 3 | Horse Buffman_Drum Loop_128bpm | juststitches | https://freesound.org/s/787878/ |
+| Trap 4 | drum loop 135bpm | pngn3 | https://freesound.org/s/577574/ |
+| Trap 5 | what's going on here? - Drum Loop (130bpm) | 1volcano | https://freesound.org/s/768687/ |
+| Trap 6 | drum_loop_charity_case_140 | harrisonlace | https://freesound.org/s/745553/ |
+| Trap 7 | On The Run Drums [128bpm D min] | deadrobotmusic | https://freesound.org/s/699106/ |
+| Trap 8 | In The Clouds Drums [132bpm G maj] | deadrobotmusic | https://freesound.org/s/699058/ |
+| Trap 9 | Krampus Drums [134bpm D min] | deadrobotmusic | https://freesound.org/s/699089/ |
+| Trap 10 | Chill Trap Beat | XanTheRock | https://freesound.org/s/720737/ |
+| Drill 1 | LCCPTL_140_Drum_Full_04.wav | Loop_Cult | https://freesound.org/s/484640/ |
+| Drill 2 | LCU_808_140_DLKit_01_Full.wav | Loop_Cult | https://freesound.org/s/484624/ |
+| Drill 3 | DRUMS LOOP NZL Drill 145 BPM.wav | Breaksmatter2006 | https://freesound.org/s/700364/ |
