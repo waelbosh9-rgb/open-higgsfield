@@ -358,7 +358,11 @@ function pickGroove(style, bpm, seed) {
 }
 /* ---------- the bass grid ---------- */
 export const SUB_ROWS = 8; // from two notes of the key below the root to five above it
-export function subNote(song, row) { const d = row - 3, k = KEYNOTES[song.mode], base = 31 + mod12(song.key - 31); return base + k[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7); }
+// With chords playing, the drawn line moves with them: the root row is always the root of the chord you hear.
+export function subNote(song, row, chord = null) {
+  const k = KEYNOTES[song.mode], step = (d) => k[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7); if (!chord) return 31 + mod12(song.key - 31) + step(row - 3);
+  const at = k.indexOf(mod12(chord.r)), low = 28 + mod12(song.key + chord.r - 28); return low + (at < 0 ? step(row - 3) : step(at + row - 3) - step(at));
+}
 // Turns whatever the bass player does now into a drawing you can change.
 export function sketchBass(song) {
   const out = Array(32).fill(0); if (song.sub) return [...song.sub];
@@ -477,7 +481,8 @@ const near = (note, pc) => note + ((mod12(pc - note) + 6) % 12) - 6;
 
 // {t: track, s: step 0-15, o: offset in steps, ms: offset in ms, n: midi | k: drum lane, v: 0-1, d: length in steps}
 // The controls every single sound has. [name, lowest, highest, start, left word, right word]
-export const CONTROLS = { vol: ["Volume", 0, 100, 80], pan: ["Left or right", -100, 100, 0], tone: ["Dark or bright", -100, 100, 0], room: ["Room", 0, 100, 0], echo: ["Echo", 0, 100, 0], tune: ["Pitch", -12, 12, 0] };
+export const CONTROLS = { vol: ["Volume", 0, 100, 80], pan: ["Left or right", -100, 100, 0], tone: ["Dark or bright", -100, 100, 0], room: ["Room", 0, 100, 0], echo: ["Echo", 0, 100, 0], tune: ["Pitch", -12, 12, 0],
+  low: ["Low end", -100, 100, 0], mid: ["Body", -100, 100, 0], high: ["High end", -100, 100, 0], drive: ["Drive", 0, 100, 0], punch: ["Punch", -100, 100, 0], len: ["Length", 5, 100, 100] };
 export const control = (song, k, c) => { const v = song.ctl?.[k]?.[c], [, lo, hi, d] = CONTROLS[c]; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 // A looped track keeps repeating its own few bars while the rest of the band moves on.
 export function renderBar(song, bar) {
@@ -537,7 +542,7 @@ function playBar(song, bar) {
     for (let s = 0; s < 16; s++) {
       const r = song.sub[half + s]; if (!r || (drop && s >= 8)) continue;
       const after = on.find((i) => i > half + s) ?? (on[0] ?? 0) + 32, gap = after - half - s;
-      ev.push({ t: "bass", s, o: swing(s), ms: 0, n: subNote(song, r), v: s % 4 ? 0.86 : 0.95, d: Math.min(gap, { short: 1.5, mid: 4, long: 16 }[song.sublen] ?? 4) });
+      ev.push({ t: "bass", s, o: swing(s), ms: 0, n: subNote(song, r, song.tracks.keys.on ? chord : null), v: s % 4 ? 0.86 : 0.95, d: Math.min(gap, { short: 1.5, mid: 4, long: 16 }[song.sublen] ?? 4) });
     }
   } else if (plays("bass")) {
     const r = rng(hash(song.seeds.bass, bar % (song.evolve ? 8 : 4))), bank = BASS[song.line], pat = S.riff && song.line in RIFFS ? bank[(hash(song.seeds.bass, 3) % (bank.length / 2)) * 2 + (bar % 2)] : bank[hash(song.seeds.bass, bar % 2, r() < 0.25 ? 1 : 0) % bank.length];

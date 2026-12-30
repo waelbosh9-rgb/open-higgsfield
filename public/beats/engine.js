@@ -22,7 +22,7 @@ export class Engine {
   // Must be first called from a tap or key press: browsers keep audio locked until then.
   wake() {
     if (!this.ctx) {
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: /Android|iPhone|iPad|Mobile/.test(navigator.userAgent) ? "playback" : "balanced" }) // steadier sound matters more here than a faster tap;
       this.g = buildGraph(this.ctx); this.g.out.connect(this.ctx.destination);
       this.scope = this.ctx.createAnalyser(); this.scope.fftSize = 512; this.g.out.connect(this.scope);
       if (this.song) this.apply(); if (this.tuned) this.g.master.set(this.tuned);
@@ -52,7 +52,8 @@ export class Engine {
   master(song) {
     const base = newSong({ seed: 1, style: song.style }), s = { ...structuredClone(song), mute: {}, solo: {}, loops: {}, ctl: {}, fx: base.fx, form: "loop", drops: false };
     for (const t of TRACKS) Object.assign(s.tracks[t], { vol: base.tracks[t].vol, on: song.only ? t === "drums" || t === "bass" || song.tracks[t].on : t !== "pad" || song.tracks.pad.on, solo: false });
-    const { lock, ...sound } = s, key = JSON.stringify(sound); if (this.#masters.size > 40) this.#masters.clear();
+    const key = JSON.stringify([s.style, s.brk, s.only, s.parts, s.groove, s.brk ? 0 : s.seeds, TRACKS.map((t) => [s.tracks[t].inst, s.tracks[t].on])]); // drawing steps or changing speed must not move the loudness
+    if (this.#masters.size > 40) this.#masters.clear();
     if (!this.#masters.has(key)) { const job = this.#measure(s); this.#masters.set(key, job); job.catch(() => this.#masters.delete(key)); }
     return this.#masters.get(key);
   }
@@ -113,10 +114,12 @@ export class Engine {
     this.run = (this.run ?? 0) + 1; if (!this.playing) return;
     this.playing = false; this.#timer?.stop(); this.#timer = null;
     const t = this.ctx.currentTime;
-    for (const v of this.live) v.kill(t, 0.05); this.loopVoice = null;
+    for (const v of this.live) v.kill(t, 0.05); this.runner?.kill(t, 0.05); this.loopVoice = null;
     this.live.clear(); this.voices = {}; this.marks = [];
     this.g.vinylOn.gain.setTargetAtTime(0, t, 0.1); this.onState();
   }
+  // Quick hush before a new beat: everything lets go together, and the loop comes straight back in time.
+  hush(tc = 0.02) { const t = this.ctx.currentTime; for (const v of this.live) v.kill(t, tc); this.runner?.kill(t, tc); }
   // Moves happen on the next bar line, so the groove never trips.
   jump(bar) { this.queued = bar; }
   setRegion(r) { this.region = r; }
@@ -133,13 +136,14 @@ export class Engine {
   }
   #tick() {
     if (!this.playing) return;
-    const now = this.ctx.currentTime, ahead = document.hidden ? 1.3 : 0.18;
+    const now = this.ctx.currentTime, ahead = document.hidden ? 1.3 : 0.25;
     if (this.next < now - 0.25) { this.next = now + 0.03; this.stale = true; } // the machine slept: pick up on the spot
     while (this.next < now + ahead) {
       const sd = 15 / this.song.bpm;
       if (this.step % 4 === 0) this.#loopAt(this.next);
       if (this.step % 4 === 0) this.marks.push({ time: this.next, bar: this.bar, beat: this.step / 4, count: this.bar < this.first });
       if (this.step % 4 === 0 && (this.metronome || this.bar < this.first)) click(this.ctx, this.g.out, this.next, this.step === 0);
+      if (this.bar >= this.first) (this.runner ??= loopRunner(this.ctx, this.g, this.bank)).step(this.song, this.#events(this.bar).find((e) => e.k === "brk"), this.step, this.next);
       if (this.bar >= this.first) for (const e of this.#events(this.bar)) if (e.s === this.step) this.note(this.#fit(e), this.next + Math.max(-0.02, e.o * sd + e.ms / 1000), sd);
       this.next += sd; if (++this.step === 16) { this.step = 0; this.#nextBar(); }
     }
@@ -173,6 +177,7 @@ export class Engine {
     const sd = 15 / song.bpm, secs = bars * 16 * sd + (raw ? 0 : 2.5 + (song.fx.echo > 20 ? 2 : 0)), rate = raw ? 32000 : 44100, ctx = new OfflineAudioContext(2, Math.ceil(secs * rate), rate), g = buildGraph(ctx, only ? "stem" : raw ? "raw" : "mix"); if (m) g.master.set(m);
     g.out.connect(ctx.destination); applyMix(ctx, g, song, 0, 0);
     g.vinylOn.gain.value = only ? 0 : 1; if (!only) g.vinylOn.gain.setTargetAtTime(0, bars * 16 * sd, 0.4);
+    const run = loopRunner(ctx, g, this.bank); if (!only || only === "drums") for (let b = 0; b < bars; b++) { const e = renderBar(song, b).find((x) => x.k === "brk"); for (let s = 0; s < 16; s++) run.step(song, e, s, 0.01 + (b * 16 + s) * sd); } run.kill(0.01 + bars * 16 * sd, 0.01);
     const voices = {}, L = raw ? null : this.loop;
     if (L && (!only || only === "loop")) playLoop(ctx, g, L, 0, 0.01, song.bpm, true, 0.01 + bars * 16 * sd);
     for (let b = 0; b < bars; b++) {
@@ -231,7 +236,7 @@ function buildGraph(ctx, kind = "mix") {
   echoIn.connect(eL).connect(dark).connect(eR).connect(fb).connect(eL); dark.connect(merge, 0, 0); eR.connect(merge, 0, 1); merge.connect(echoOut).connect(sum); throwIn.connect(echoIn); echoOut.connect(G(0.25)).connect(verbIn);
   // one strip for each sound: level, dark or bright, left or right, and its own send to the room and the echo
   const roomBase = G(), echoBase = G(), strip = {}; roomBase.connect(verbIn); echoBase.connect(echoIn); throwIn.disconnect(); throwIn.connect(echoBase);
-  const mk = (k, dest, after) => { const s = strip[k] = { in: G(), dark: F("lowshelf", 260, 0.7), bright: F("highshelf", 2800, 0.7), pan: ctx.createStereoPanner ? ctx.createStereoPanner() : G(), room: G(0), echo: G(0) }; s.in.connect(s.dark).connect(s.bright).connect(s.pan).connect(dest); (after ?? s.pan).connect(s.room).connect(verbIn); (after ?? s.pan).connect(s.echo).connect(echoIn); return s; };
+  const mk = (k, dest, after) => { const s = strip[k] = { in: G(), low: F("lowshelf", 95, 0.7), mid: F("peaking", 1500, 0.7), high: F("highshelf", 6500, 0.7), drive: ctx.createWaveShaper(), dark: F("lowshelf", 260, 0.7), bright: F("highshelf", 2800, 0.7), pan: ctx.createStereoPanner ? ctx.createStereoPanner() : G(), room: G(0), echo: G(0) }; s.in.connect(s.low).connect(s.mid).connect(s.high).connect(s.dark).connect(s.bright).connect(s.drive).connect(s.pan).connect(dest); (after ?? s.pan).connect(s.room).connect(verbIn); (after ?? s.pan).connect(s.echo).connect(echoIn); return s; };
   for (const t of TRACKS) {
     const bus = G(), duck = G(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : G(), send = G(SEND[t]);
     if (pan.pan) pan.pan.value = PAN[t];
@@ -299,12 +304,15 @@ function applyMix(ctx, g, song, t, tau) {
   to(g.verbOut.gain, roomOut); to(g.roomBase.gain, roomOut ? space / roomOut : 1); to(g.echoOut.gain, dubOut); to(g.echoBase.gain, dubOut ? dub / dubOut : 1);
   for (const k in g.strip) {
     const s = g.strip[k], c = (n) => control(song, k, n), part = k in DRUM_PARTS, post = part ? LEVEL.drums * curve(song.tracks.drums.vol) * (INST_GAIN[song.tracks.drums.inst] ?? 1) : 1;
-    to(s.in.gain, (part && song.mute?.[k]) || (LOADED.includes(k) && (song.mute?.[k] || (solo && !song.solo?.[k]))) ? 0 : part || (k !== "loop" && LOADED.includes(k)) ? curve(c("vol")) / curve(80) : 1); to(s.dark.gain, -c("tone") * 0.09); to(s.bright.gain, c("tone") * 0.11); if (s.pan.pan) to(s.pan.pan, c("pan") / 100);
+    to(s.in.gain, (part && song.mute?.[k]) || (LOADED.includes(k) && (song.mute?.[k] || (solo && !song.solo?.[k]))) ? 0 : part || (k !== "loop" && LOADED.includes(k)) ? curve(c("vol")) / curve(80) : 1); to(s.low.gain, c("low") * 0.14); to(s.mid.gain, c("mid") * 0.1); to(s.high.gain, c("high") * 0.14); if (s.driven !== c("drive")) { s.driven = c("drive"); s.drive.oversample = s.driven ? "2x" : "none"; s.drive.curve = s.driven ? driveCurve(s.driven) : null; }
+    to(s.dark.gain, -c("tone") * 0.09); to(s.bright.gain, c("tone") * 0.11); if (s.pan.pan) to(s.pan.pan, c("pan") / 100);
     to(s.room.gain, (c("room") / 100) ** 1.5 * 0.9 * post); to(s.echo.gain, (c("echo") / 100) ** 1.5 * 0.9 * post);
   }
   to(g.vinyl.gain, solo || song.mute?.vinyl ? 0 : (x.vinyl / 100) ** 1.5 * 0.14);
   const beat = Math.min(1.9, 45 / song.bpm); to(g.eL.delayTime, beat); to(g.eR.delayTime, beat);
 }
+// Warm at first, then dirty. The curve is turned down as it bends, so drive adds grit and not just volume.
+const driveCurve = (v) => { const k = 1 + (v / 100) ** 1.5 * 14, out = (1 / Math.tanh(k)) * (1 - (v / 100) * 0.45); return Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * k) * out); };
 const tanh = (k) => Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(((i / 1024) - 1) * k));
 const soft = () => Float32Array.from({ length: 8193 }, (_, i) => { const x = i / 4096 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.86 ? a : 0.86 + 0.07 * Math.tanh((a - 0.86) / 0.07)); });
 function noise(seed) { let a = seed; return () => { a = (Math.imul(a, 1664525) + 1013904223) | 0; return a / 2147483648; }; }
@@ -354,22 +362,31 @@ function playLoop(ctx, g, l, pos, t, bpm, first, stopAt = Infinity) {
 /* ---------- one note ---------- */
 // Real players sound different when they hit harder, not just louder: take the recording that matches.
 function strength(zs, v) { const n = zs.at(-1).l; if (!n) return zs; const l = Math.min(n, Math.floor(Math.max(0, (v - 0.3) / 0.7) * (n + 1))); return zs.filter((z) => z.l === l); }
+// A real drum loop runs as one endless recording. Every sixteenth we only check that it is where it should be:
+// a new tempo bends its speed on the spot, and a jump or another loop crosses over in a few milliseconds, even mid-bar.
+function loopRunner(ctx, g, bank) {
+  let now = null;
+  const kill = (at, tc = 0.004) => { if (!now) return; const { src, env } = now, p = env.gain; now = null; p.cancelScheduledValues(at); p.setValueAtTime(1.5, at); p.linearRampToValueAtTime(0, at + tc); try { src.stop(at + tc + 0.005); } catch {} };
+  return { kill, step(song, e, step, t) {
+    const L = LOOPS[song.brk], b = bank["loops/" + song.brk]; if (!L || !b || !e || step >= e.d) return kill(t);
+    const total = L.bars * 16, pos = (e.bar * 16 + step) % total, rate = song.bpm / L.bpm;
+    if (now && now.id === song.brk && now.next === pos) { if (now.rate !== rate) { now.src.playbackRate.setValueAtTime(rate, t); now.rate = rate; } now.next = (pos + 1) % total; return; }
+    kill(t); const src = ctx.createBufferSource(), env = ctx.createGain(), at = b.base + 0.25, len = (L.bars * 240) / L.bpm;
+    src.buffer = b.buf; src.loop = true; src.loopStart = at; src.loopEnd = at + len; src.playbackRate.value = rate; env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1.5, t + (pos % 4 ? 0.004 : 0.0005));
+    src.connect(env).connect(g.strip.brk.in); src.start(t, at + (pos / total) * len); src.onended = () => env.disconnect(); now = { src, env, id: song.brk, rate, next: (pos + 1) % total };
+  } };
+}
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   const inst = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, bus = g.strip[e.k ? partOf(e.k) : e.t].in;
   if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.6; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
   if (silent) return null;
-  if (e.k === "brk") { // one bar of a real loop at a time, sped up or slowed down like a record
-    const b = bank["loops/" + song.brk], L = LOOPS[song.brk]; if (!b || !L) return null;
-    const src = ctx.createBufferSource(), env = ctx.createGain(), bar = 240 / L.bpm, end = t + e.d * sd; src.buffer = b.buf; src.playbackRate.value = song.bpm / L.bpm;
-    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1.5, t + 0.001); env.gain.setValueAtTime(1.5, end); env.gain.linearRampToValueAtTime(0, end + 0.004); src.connect(env).connect(bus); src.start(t, b.base + 0.25 + e.bar * bar); src.stop(end + 0.01);
-    const v = { kill(at, tc) { if (at >= end) return; const p = env.gain; p.cancelScheduledValues(at); p.setValueAtTime(1.5, at); p.setTargetAtTime(0, at, tc); try { src.stop(at + tc * 6); } catch {} } }; src.onended = () => { env.disconnect(); v.onend?.(); }; return v;
-  }
-  const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd;
+  if (e.k === "brk") return null; // the loop runs by itself, see loopRunner
+  const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd * (e.t === "bass" ? control(song, "bass", "len") / 100 : 1), punch = control(song, e.k ? partOf(e.k) : e.t, "punch") / 100;
   let nodes = [], end;
   if (mono && voices[e.t]) voices[e.t].kill(t, 0.012);
   if (inst === "sub" || inst === "eight") {
-    const f = 440 * 2 ** ((e.n - 69) / 12), o = ctx.createOscillator(), o2 = ctx.createOscillator(), h = ctx.createGain(), long = inst === "eight", sh = ctx.createWaveShaper();
-    o.frequency.setValueAtTime(long ? f * 2.2 : f * 1.15, t); o.frequency.exponentialRampToValueAtTime(f, t + (long ? 0.045 : 0.02)); o2.type = "triangle"; o2.frequency.value = f * 2; h.gain.value = long ? 0.16 : 0.1; sh.curve = tanh(long ? 2.2 : 1.3);
+    const f = 440 * 2 ** ((e.n - 69 + control(song, "bass", "tune")) / 12), o = ctx.createOscillator(), o2 = ctx.createOscillator(), h = ctx.createGain(), long = inst === "eight", sh = ctx.createWaveShaper();
+    o.frequency.setValueAtTime(f * Math.max(1, (long ? 2.2 : 1.15) + punch * (long ? 1.2 : 1.6)), t); o.frequency.exponentialRampToValueAtTime(f, t + (long ? 0.045 : 0.02)); o2.type = "triangle"; o2.frequency.value = f * 2; h.gain.value = long ? 0.16 : 0.1; sh.curve = tanh(long ? 2.2 : 1.3);
     o.connect(sh); o2.connect(h).connect(sh); sh.connect(amp); nodes = [o, o2]; end = t + len + 0.12;
     amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(e.v * 0.6, t + 0.006); amp.gain.setTargetAtTime(e.v * (long ? 0.32 : 0.45), t + 0.02, long ? 0.5 : 0.25); amp.gain.setTargetAtTime(0, t + len, 0.03);
     nodes.forEach((n) => { n.start(t); n.stop(end); }); amp.connect(bus);
@@ -377,11 +394,12 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
     const b = bank[inst]; if (!b) return null;
     let z, rate = 1, vol;
     if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25; rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
-    else { z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - e.n) < Math.abs(a.n - e.n) ? x : a)); rate = 2 ** ((e.n - z.n) / 12); vol = e.v ** 1.3; }
+    else { const n = e.n + (e.t === "bass" ? control(song, "bass", "tune") : 0); z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - n) < Math.abs(a.n - n) ? x : a)); rate = 2 ** ((n - z.n) / 12); vol = e.v ** 1.3; }
     const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
-    const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, hold = e.k ? full : Math.min(full, len), rel = e.k ? 0.02 : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
+    const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, size = e.k ? control(song, partOf(e.k), "len") / 100 : 1, hold = e.k ? (size < 1 ? Math.max(0.012, full * size ** 1.6) : full) : Math.min(full, len), rel = e.k ? (size < 1 ? 0.012 : 0.02) : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
     end = Math.min(t + full, t + hold + rel * 5);
-    const atk = e.t === "pad" ? 0.09 : wind ? 0.012 : 0.001; amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(vol, t + atk);
+    const atk = e.t === "pad" ? 0.09 : wind ? 0.012 : punch < 0 ? 0.001 - punch * 0.02 : 0.001; amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(vol * (1 + Math.max(0, punch) * 0.9), t + atk); if (punch > 0) amp.gain.setTargetAtTime(vol, t + 0.012, 0.018); // punch: a harder first moment, or a softer one
+    if (e.k && hold < full) amp.gain.setTargetAtTime(0, t + hold, rel);
     if (!e.k && hold < full) amp.gain.setTargetAtTime(0, t + Math.max(hold, atk), rel);
     let tail = src;
     if (!e.k) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.3; lp.frequency.value = Math.min(18000, ctx.sampleRate * 0.49, 2600 + 15000 * e.v ** 2); src.connect(lp); tail = lp; }

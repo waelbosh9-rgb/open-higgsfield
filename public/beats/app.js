@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} } };
 const SAMPLE = "Late train humming with the rain on the glass\nGot a pocket full of pages and a dream built to last\nBassline walking while I'm chasing the past\nEvery quiet little minute put a flame to the match";
 const eng = new Engine();
-let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true, only: true, front: "write", genre: "", real: true }, half = 0, sel = -1, saveTimer;
+let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true, only: true, front: "write", genre: "", real: true, chords: false }, half = 0, sel = -1, saveTimer;
 
 /* ---------- state ---------- */
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set({ song, ui }), 250); };
@@ -26,7 +26,7 @@ async function commit(next, { history = true, hush = false } = {}) {
   const old = song; song = next = M.forgetLoaded(next, songKeys()); // settings for a loaded song mean nothing once it is gone
   if (history) { hist = hist.slice(0, at + 1); hist.push(JSON.stringify(song)); if (hist.length > 80) hist.shift(); at = hist.length - 1; }
   draw(); persist();
-  if (hush && eng.playing) for (const v of eng.live) v.kill(eng.ctx.currentTime, 0.04);
+  if (hush && eng.playing) eng.hush();
   const ready = (i) => i === "sub" || i === "eight" || eng.bank[i];
   if (M.needs(next).every(ready)) { eng.setSong(next); return; }
   const cover = structuredClone(next); for (const t of M.TRACKS) if (!ready(cover.tracks[t].inst) && old && ready(old.tracks[t].inst)) { cover.tracks[t].inst = old.tracks[t].inst; }
@@ -41,23 +41,26 @@ const go = (i) => { if (i < 0 || i >= hist.length) return; at = i; commit(JSON.p
 const title = (s) => `${M.LOOPS[s.brk]?.n ?? M.STYLES[s.style].name}, ${M.KEYS[s.key].replace("b", "♭")} ${M.MODES[s.mode].toLowerCase()}, ${s.bpm} BPM`;
 // Drums and bass only: the room is yours. A player you ask for by name ("with piano") still joins.
 const TUNES = ["keys", "lead", "pad"];
-function bare(s, only, inst = {}) { s.only = only && !TUNES.some((t) => inst[t]); if (only) for (const t of TUNES) Object.assign(s.tracks[t], { on: !!inst[t], solo: false }); return s; }
+function bare(s, only, inst = {}) { s.only = only && !TUNES.some((t) => inst[t]); if (only) for (const t of TUNES) Object.assign(s.tracks[t], { on: !!inst[t] || (t === "keys" && ui.chords), solo: false }); return s; }
 function setOnly(only) { ui.only = only; edit((s) => { bare(s, only); if (!only) s.tracks.keys.on = s.tracks.lead.on = true; }); say(only ? "Drums and bass only" : "Chords and melody are back"); }
 // Every hip hop style draws from its own shelf of real loops; words like "drill" or "lo-fi" pick the shelf.
 const GENRES = [...new Set(Object.values(M.LOOPS).map((l) => l.g))], LOOK = { "Boom bap": "bbraw", "Old school": "golden", "Lo-fi": "lofi", "Slow and heavy": "nyslow", Trap: "trap", Drill: "trap" };
 const SHELF = { bbraw: "Boom bap", bbsoul: "Boom bap", boombap: "Boom bap", nystreet: "Boom bap", nyanthem: "Old school", nyslow: "Slow and heavy", golden: "Old school", lofi: "Lo-fi", drunk: "Lo-fi", trap: "Trap" };
 const heardGenre = (t) => [[/drill/, "Drill"], [/trap|atlanta|808/, "Trap"], [/lo-?fi|chill/, "Lo-fi"], [/old.?school|80s|golden/, "Old school"], [/slow|south|memphis|gangsta|west/, "Slow and heavy"], [/boom.?bap|90s|new york|hip.?hop|rap/, "Boom bap"]].find(([re]) => re.test(t.toLowerCase()))?.[1];
+let nextUp = null; // the next beat is chosen and loaded while this one plays, so it starts at once
 function pickLoop(g, bpm, not) {
+  if (nextUp && !bpm && M.LOOPS[nextUp].g === g && nextUp !== not && eng.bank["loops/" + nextUp]) return nextUp;
   let l = Object.entries(M.LOOPS).filter(([id, x]) => x.g === g && id !== not); if (bpm) l = l.map((x) => [x, Math.abs(Math.log(x[1].bpm / bpm))]).sort((a, b) => a[1] - b[1]).slice(0, 3).map((x) => x[0]);
   return l[Math.floor(Math.random() * l.length)][0];
 }
 function hiphop(opts, words = "") { // a real loop with a sub bass that lands on its kicks
   const typed = opts.style, reggae = typed && M.isReggae(typed); if (reggae || !ui.real) return bare(M.newSong(opts, song), true, opts.inst);
-  const g = heardGenre(words) ?? SHELF[typed] ?? (ui.genre || GENRES[Math.floor(Math.random() * GENRES.length)]), want = opts.bpm ?? (song.lock.bpm ? song.bpm : 0), bpm = want > 112 ? Math.round(want / 2) : want, id = pickLoop(g, bpm, song.brk);
+  const g = heardGenre(words) ?? SHELF[typed] ?? (ui.genre || (nextUp && eng.bank["loops/" + nextUp] ? M.LOOPS[nextUp].g : GENRES[Math.floor(Math.random() * GENRES.length)])), want = opts.bpm ?? (song.lock.bpm ? song.bpm : 0), bpm = want > 112 ? Math.round(want / 2) : want, id = pickLoop(g, bpm, song.brk);
   const s = bare(M.newSong({ ...opts, style: typed ?? LOOK[g], mode: opts.mode ?? (song.lock.key ? undefined : "minor"), bpm: bpm || Math.round(M.LOOPS[id].bpm) }, song), true, opts.inst);
   s.parts = { ...song.parts }; if (!opts.inst?.bass) s.tracks.bass.inst = /Trap|Drill|Slow/.test(g) ? "eight" : "sub";
-  return M.useLoop(s, id);
+  setTimeout(getReady, 900); return M.useLoop(s, id);
 }
+function getReady() { const all = Object.keys(M.LOOPS).filter((id) => id !== song?.brk && (!ui.genre || M.LOOPS[id].g === ui.genre)); nextUp = all[Math.floor(Math.random() * all.length)]; eng.load("loops/" + nextUp).catch(() => {}); for (const i of ["sub", "eight"]) eng.load(i); }
 function fresh(opts = {}, words) { commit(ui.only ? hiphop(opts, words) : M.newSong(opts, song), { hush: true }); say(title(song)); sel = -1; $("chordedit").hidden = true; }
 
 /* ---------- drawing ---------- */
@@ -74,7 +77,7 @@ function build() {
   sl("feel", [["swing", "Swing", 50, 70], ["loose", "Looseness", 0, 100]]);
   sl("fx", [["tone", "Brightness", 0, 100], ["warmth", "Tape warmth", 0, 100], ["wobble", "Tape wobble", 0, 100], ["vinyl", "Vinyl crackle", 0, 100], ["space", "Room", 0, 100], ["echo", "Dub echo", 0, 100], ["duck", "Kick pump", 0, 100]]);
   const steps = (at) => Array.from({ length: 16 }, (_, i) => `<button ${at(i)} data-i="${i}" class="${i % 4 ? "" : "q"}"></button>`).join("");
-  $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<div class="ln" data-ln="${k}"><button class="lane" data-lane="${k}" aria-pressed="true">${n}</button><select data-lk="${k}" aria-label="${n} sound"></select><input type="range" min="0" max="100" data-lv="${k}" aria-label="${n} volume"><div class="st">${steps(() => `data-l="${k}"`)}</div></div>`).join("");
+  $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<div class="ln" data-ln="${k}"><button class="lane" data-lane="${k}" aria-pressed="true">${n}</button><div class="pick"><button data-flip="-1" aria-label="Previous ${n} sound">‹</button><select data-lk="${k}" aria-label="${n} sound"></select><button data-flip="1" aria-label="Next ${n} sound">›</button></div><input type="range" min="0" max="100" data-lv="${k}" aria-label="${n} volume"><button data-adj="${k}" aria-expanded="false">Adjust</button><div class="st">${steps(() => `data-l="${k}"`)}</div><div data-panel="${k}" hidden></div></div>`).join("");
   $("subgrid").innerHTML = Array.from({ length: M.SUB_ROWS }, (_, i) => M.SUB_ROWS - i).map((r) => `<div class="sr"><b data-note="${r}"></b><div class="st">${steps(() => `data-r="${r}"`)}</div></div>`).join("");
   $("brk").innerHTML = `<option value="">None, only my pattern</option>` + GENRES.map((g) => `<optgroup label="${g}">${Object.entries(M.LOOPS).filter(([, l]) => l.g === g).map(([id, l]) => `<option value="${id}">${l.n}, ${Math.round(l.bpm)} BPM</option>`).join("")}</optgroup>`).join("");
   $("genre").innerHTML = `<option value="">Any hip hop</option>` + GENRES.map((g) => `<option>${g}</option>`).join("");
@@ -153,7 +156,7 @@ function setCtl(k, c, v) {
   if (k === "loop" && c === "vol") { eng.loop.vol = v; eng.loopVoice?.set(v); $("loopvol").value = v; return; }
   edit((s) => { if (c === "vol" && isTrack(k)) s.tracks[k].vol = v; else if (k === "vinyl") s.fx.vinyl = v; else s.ctl = { ...s.ctl, [k]: { ...s.ctl?.[k], [c]: v } }; }, { history: false });
 }
-const ctlText = (c, v) => (c === "pan" ? (v ? `${v < 0 ? "Left" : "Right"} ${Math.abs(v)}` : "Middle") : c === "tone" ? (v ? `${v < 0 ? "Dark" : "Bright"} ${Math.abs(v)}` : "Normal") : c === "tune" ? (v > 0 ? "+" + v : String(v)) : v + "%");
+const ctlText = (c, v) => (c === "pan" ? (v ? `${v < 0 ? "Left" : "Right"} ${Math.abs(v)}` : "Middle") : c === "tone" ? (v ? `${v < 0 ? "Dark" : "Bright"} ${Math.abs(v)}` : "Normal") : ["low", "mid", "high", "punch"].includes(c) ? (v ? (v > 0 ? "+" : "") + v : "Normal") : c === "tune" ? (v > 0 ? "+" + v : String(v)) : v + "%");
 const ctlHtml = (k, c) => { const [n, lo, hi] = M.CONTROLS[c], v = getCtl(k, c); return `<label class="ctl ${c}">${n}<output>${ctlText(c, v)}</output><input type="range" data-a="c-${c}" data-c="${c}" min="${lo}" max="${hi}" value="${v}" aria-label="${n}, ${soundName(k)}"></label>`; };
 const changed = (k) => Object.keys(M.CONTROLS).some((c) => (c !== "vol" || isDrum(k) || k in M.SONG_PARTS) && M.control(song, k, c) !== M.CONTROLS[c][3]);
 let openRow = null, dragging = false;
@@ -261,11 +264,22 @@ function draw() {
 }
 const lvl = (v) => (!v ? 0 : v >= 0.6 ? 2 : 1);
 function drawGrid() { for (const c of cells) { const v = lvl(song.drums[c.dataset.l][half * 16 + +c.dataset.i]); c.dataset.v = v; c.setAttribute("aria-label", `${M.LANES[c.dataset.l]} step ${+c.dataset.i + 1}, ${["off", "soft", "loud"][v]}`); } press("barA", !half); press("barB", half); drawEdit(); }
+// What you can shape on each sound. In a real loop the same knobs find the kick, the snare and the hats inside it.
+const KNOBS = { drum: ["tune", "len", "punch", "low", "mid", "high", "drive", "room", "echo", "pan"], bass: ["tune", "len", "punch", "low", "mid", "high", "drive"], brk: ["vol", "low", "mid", "high", "drive", "room", "echo"], drums: ["low", "mid", "high", "tone", "drive", "room"], keys: ["low", "mid", "high", "tone", "drive", "room", "echo", "pan"] };
+const NAMED = { brk: { low: "Kick in the loop", mid: "Snare in the loop", high: "Hats in the loop" }, bass: { punch: "Punch at the start", low: "Deep sub", mid: "Middle, for small speakers" } };
+let panel = null;
+function drawPanel() {
+  for (const el of document.querySelectorAll("[data-panel]")) { const k = el.dataset.panel, open = k === panel; if (!open) { if (!el.hidden) { el.hidden = true; el.innerHTML = ""; } continue; }
+    if (el.hidden || el.stamp !== k) { el.hidden = false; el.stamp = k; el.dataset.k = k; el.innerHTML = `<p class="silent" hidden>You have not drawn this drum yet, so you will not hear a change. ${song.brk ? "To change the drums inside the real loop, use “Adjust the loop” above." : "Tap some steps first."}</p><div class="knobs">${(KNOBS[k] ?? KNOBS.drum).map((c) => { const h = ctlHtml(k, c), n = NAMED[k]?.[c]; return n ? h.replace(M.CONTROLS[c][0], n) : h; }).join("")}</div><div class="row"><button data-reset="${k}">Reset this sound</button></div>`; }
+    else for (const i of el.querySelectorAll("[data-c]")) if (document.activeElement !== i) { i.value = getCtl(k, i.dataset.c); i.previousElementSibling.value = ctlText(i.dataset.c, +i.value); } }
+  const note = panel in M.LANES && document.querySelector(`[data-panel="${panel}"] .silent`); if (note) note.hidden = song.drums[panel].some(Boolean) || song.groove !== null;
+  for (const b of document.querySelectorAll("[data-adj]")) { b.setAttribute("aria-expanded", b.dataset.adj === panel); b.classList.toggle("in", changed(b.dataset.adj)); }
+}
 function drawEdit() { // sounds and volumes of every drum, the loop, and the bass grid
-  if (!song) return; $("brk").value = song.brk ?? ""; $("loophint").hidden = !M.LOOPS[song.brk]; $("kitall").value = song.tracks.drums.inst; $("genre").value = ui.genre; $("subinst").value = song.tracks.bass.inst; $("sublen").value = song.sublen ?? "mid"; $("subvol").value = song.tracks.bass.vol;
+  if (!song) return; drawPanel(); $("chordhint").hidden = song.tracks.keys.on; press("keepchords", song.lock.keys && song.lock.key); $("brk").value = song.brk ?? ""; $("loophint").hidden = !M.LOOPS[song.brk]; $("kitall").value = song.tracks.drums.inst; $("genre").value = ui.genre; $("subinst").value = song.tracks.bass.inst; $("sublen").value = song.sublen ?? "mid"; $("subvol").value = song.tracks.bass.vol;
   for (const el of $("grid").querySelectorAll("[data-lk]")) el.value = song.parts?.[el.dataset.lk] ?? ""; for (const el of $("grid").querySelectorAll("[data-lv]")) el.value = M.control(song, el.dataset.lv, "vol");
   const line = M.sketchBass(song); for (const c of subs) { const on = line[half * 16 + +c.dataset.i] === +c.dataset.r; c.dataset.v = on ? 2 : 0; c.setAttribute("aria-label", `Bass note ${c.dataset.r} step ${+c.dataset.i + 1}, ${on ? "on" : "off"}`); }
-  for (const b of $("subgrid").querySelectorAll("[data-note]")) b.textContent = M.KEYS[M.subNote(song, +b.dataset.note) % 12].replace("b", "♭");
+  for (const b of $("subgrid").querySelectorAll("[data-note]")) b.textContent = song.tracks.keys.on ? ["6", "7", "Root", "2", "3", "4", "5", "6"][+b.dataset.note - 1] : M.KEYS[M.subNote(song, +b.dataset.note) % 12].replace("b", "♭");
 }
 
 /* ---------- moving parts ---------- */
@@ -426,7 +440,7 @@ function wire() {
   document.querySelector("main").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return; const box = b.closest(".list[data-from]");
     if (box && b.dataset.v !== undefined) { const s = $(box.dataset.from); s.value = b.dataset.v; s.dispatchEvent(new Event("change", { bubbles: true })); }
-    if (b.dataset.on) edit((s) => { s.tracks[b.dataset.on].on = !s.tracks[b.dataset.on].on; }); if (b.dataset.roll) commit(M.reroll(song, b.dataset.roll));
+    if (b.dataset.on === "keys") ui.chords = !song.tracks.keys.on; if (b.dataset.on) edit((s) => { s.tracks[b.dataset.on].on = !s.tracks[b.dataset.on].on; }); if (b.dataset.roll) commit(M.reroll(song, b.dataset.roll));
     if (b.dataset.p && b.closest("#progs")) { sel = -1; editor(); edit((s) => { s.chords = JSON.parse(b.dataset.p); }); }
   });
   // tempo and loop page
@@ -479,6 +493,17 @@ function wire() {
   addEventListener("pointerup", () => { if (paint) { if (paint.touch) setCell(paint.c, paint.v); paint = null; edit(() => {}); } }); addEventListener("pointercancel", () => { paint = null; });
   on("grid", "keydown", (e) => { const c = e.target.closest("[data-l]"); if (!c) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setCell(c, cyc(c)); edit(() => {}); } const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 16, ArrowUp: -16 }[e.key]; if (d) { e.preventDefault(); cells[cells.indexOf(c) + d]?.focus(); } });
   on("front", "click", (e) => { const k = e.target.dataset.front; if (k) { ui.front = k; tab(k); persist(); } });
+  document.querySelector("main").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return; if (b.dataset.adj) { panel = panel === b.dataset.adj ? null : b.dataset.adj; drawPanel(); }
+    if (b.dataset.reset) { const k = b.dataset.reset; edit((s) => { s.ctl = { ...s.ctl }; delete s.ctl[k]; }); say(`${soundName(k)} is back to normal`); }
+    if (b.dataset.flip) { const el = b.parentNode.querySelector("select"); el.selectedIndex = (el.selectedIndex + +b.dataset.flip + el.options.length) % el.options.length; el.dispatchEvent(new Event("change", { bubbles: true })); say(el.selectedOptions[0].textContent); }
+  });
+  document.querySelector("main").addEventListener("input", (e) => { const c = e.target.dataset.c, k = e.target.closest("[data-panel]")?.dataset.panel; if (!c || !k) return; const v = +e.target.value; e.target.previousElementSibling.value = ctlText(c, v); setCtl(k, c, v); });
+  document.querySelector("main").addEventListener("change", (e) => { if (!e.target.dataset.c || !e.target.closest("[data-panel]")) return; const k = panel; edit(() => {}); if (!eng.playing && k in M.LANES) eng.hit(k, 0.9).catch(() => {}); });
+  // Choosing any chord, sound or rhythm means you want to hear chords.
+  const wantChords = (e) => { if (song.tracks.keys.on || !ui.simple || e.target.closest(".switch,[data-adj],[data-panel],#piano,#keepchords") || !e.target.closest("button,select")) return; if (e.type === "click" && e.target.closest("select")) return; ui.chords = true; edit((s) => { s.tracks.keys.on = true; }); say("Chords are on"); };
+  for (const ev of ["click", "change"]) document.querySelector("[data-page=chords]").addEventListener(ev, wantChords);
+  flip("keepchords", () => edit((s) => { const on = !(s.lock.keys && s.lock.key); s.lock.keys = s.lock.key = on; })); flip("resetall", () => { edit((s) => { s.ctl = {}; }); say("Every sound is back to normal"); });
   on("genre", "change", (e) => { ui.genre = e.target.value; persist(); fresh(); });
   const takeLoop = (id) => { ui.real = !!id; if (id) edit((s) => { M.useLoop(s, id); if (!["sub", "eight"].includes(s.tracks.bass.inst)) s.tracks.bass.inst = "sub"; s.tracks.drums.on = true; if (!s.lock.bpm) s.bpm = Math.round(M.LOOPS[id].bpm); }); else commit({ ...M.reroll(song, "drums"), brk: null }); say(id ? M.LOOPS[id].n : "Your own pattern"); };
   const nextLoop = (d) => { const l = Object.keys(M.LOOPS).filter((id) => !ui.genre || M.LOOPS[id].g === ui.genre), i = l.indexOf(song.brk); takeLoop(l[(i + d + l.length) % l.length] ?? l[0]); };
@@ -529,7 +554,7 @@ function editor() {
 function start(d) {
   const s = { ...store.get(), ...(d?.song ? d : {}) }; Object.assign(ui, s.ui); s.song = M.upgrade(s.song); ui.saved = ui.saved.map((b) => ({ ...b, song: M.upgrade(b.song) })); build(); wire();
   $("lyrics").value = ui.lyrics; $("perline").value = ui.perline; $("drill").value = ui.drill; $("vol").value = ui.vol; press("follow", ui.follow); press("colour", ui.colour); press("metro", ui.metro); press("countin", ui.countin); eng.metronome = ui.metro; eng.countIn = ui.countin;
-  const mine = validSong(s.song) ? s.song : M.useLoop(bare(M.newSong({ style: "bbraw", seed: 3, mode: "minor", bpm: 88, inst: { bass: "sub" } }), true), "boomb3", 5); commit(mine.only === undefined && ui.only ? bare(mine, true) : mine); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); view(ui.simple !== false); requestAnimationFrame(frame);
+  const mine = validSong(s.song) ? s.song : M.useLoop(bare(M.newSong({ style: "bbraw", seed: 3, mode: "minor", bpm: 88, inst: { bass: "sub" } }), true), "boomb3", 5); commit(mine.only === undefined && ui.only ? bare(mine, true) : mine); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); view(ui.simple !== false); setTimeout(getReady, 2500); requestAnimationFrame(frame);
 }
 window.studio = { eng, tab, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));
