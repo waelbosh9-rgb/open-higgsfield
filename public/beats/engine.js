@@ -1,6 +1,6 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { anySolo, control, DRUM_PARTS, kitFor, LOADED, LOOPS, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
+import { anySolo, control, DRUM_PARTS, kitFor, LOADED, LOOP_PARTS, LOOPS, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
 const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
@@ -37,6 +37,7 @@ export class Engine {
       try {
         const [pack, data] = await Promise.all([this.pack, fetch(this.base + inst + ".mp3").then((r) => { if (!r.ok) throw Error(inst + " " + r.status); return r.arrayBuffer(); })]);
         const dec = this.ctx ?? new OfflineAudioContext(1, 1, 44100), buf = await dec.decodeAudioData(data);
+        if (inst.startsWith("loops/")) { const kept = Object.keys(this.bank).filter((k) => k.startsWith("loops/") && k !== "loops/" + this.song?.brk); while (kept.length > 5) delete this.bank[kept.shift()]; } // loops are big: keep the last few
         this.bank[inst] = { buf, base: findClick(buf), zones: pack[inst] };
       } finally { delete this.loading[inst]; this.onLoad(); }
     })());
@@ -304,7 +305,7 @@ function applyMix(ctx, g, song, t, tau) {
   to(g.verbOut.gain, roomOut); to(g.roomBase.gain, roomOut ? space / roomOut : 1); to(g.echoOut.gain, dubOut); to(g.echoBase.gain, dubOut ? dub / dubOut : 1);
   for (const k in g.strip) {
     const s = g.strip[k], c = (n) => control(song, k, n), part = k in DRUM_PARTS, post = part ? LEVEL.drums * curve(song.tracks.drums.vol) * (INST_GAIN[song.tracks.drums.inst] ?? 1) : 1;
-    to(s.in.gain, (part && song.mute?.[k]) || (LOADED.includes(k) && (song.mute?.[k] || (solo && !song.solo?.[k]))) ? 0 : part || (k !== "loop" && LOADED.includes(k)) ? curve(c("vol")) / curve(80) : 1); to(s.low.gain, c("low") * 0.14); to(s.mid.gain, c("mid") * 0.1); to(s.high.gain, c("high") * 0.14); if (s.driven !== c("drive")) { s.driven = c("drive"); s.drive.oversample = s.driven ? "2x" : "none"; s.drive.curve = s.driven ? driveCurve(s.driven) : null; }
+    to(s.in.gain, (part && k !== "brk" && (song.mute?.[k] || (Object.keys(DRUM_PARTS).some((p) => song.solo?.[p]) && !song.solo?.[k]))) || (LOADED.includes(k) && (song.mute?.[k] || (solo && !song.solo?.[k]))) ? 0 : part || (k !== "loop" && LOADED.includes(k)) ? curve(c("vol")) / curve(80) : 1); to(s.low.gain, c("low") * 0.14); to(s.mid.gain, c("mid") * 0.1); to(s.high.gain, c("high") * 0.14); if (s.driven !== c("drive")) { s.driven = c("drive"); s.drive.oversample = s.driven ? "2x" : "none"; s.drive.curve = s.driven ? driveCurve(s.driven) : null; }
     to(s.dark.gain, -c("tone") * 0.09); to(s.bright.gain, c("tone") * 0.11); if (s.pan.pan) to(s.pan.pan, c("pan") / 100);
     to(s.room.gain, (c("room") / 100) ** 1.5 * 0.9 * post); to(s.echo.gain, (c("echo") / 100) ** 1.5 * 0.9 * post);
   }
@@ -362,18 +363,30 @@ function playLoop(ctx, g, l, pos, t, bpm, first, stopAt = Infinity) {
 /* ---------- one note ---------- */
 // Real players sound different when they hit harder, not just louder: take the recording that matches.
 function strength(zs, v) { const n = zs.at(-1).l; if (!n) return zs; const l = Math.min(n, Math.floor(Math.max(0, (v - 0.3) / 0.7) * (n + 1))); return zs.filter((z) => z.l === l); }
-// A real drum loop runs as one endless recording. Every sixteenth we only check that it is where it should be:
-// a new tempo bends its speed on the spot, and a jump or another loop crosses over in a few milliseconds, even mid-bar.
+// A real drum loop runs endlessly as three recordings in step: kick, snare and hats. Every sixteenth we only check that it is
+// where it should be: a new tempo bends its speed on the spot, and a jump or another loop crosses over in a few milliseconds.
+const HEAD = 0.25, TAIL = 0.1; // in the file: a marker, then the three parts one after the other with a little room between them
+const loopAt = (b, L, i) => b.base + HEAD + i * ((L.bars * 240) / L.bpm + TAIL);
 function loopRunner(ctx, g, bank) {
   let now = null;
-  const kill = (at, tc = 0.004) => { if (!now) return; const { src, env, from } = now, p = env.gain; now = null; if (at < from) { env.disconnect(); return; } p.cancelScheduledValues(at); p.setValueAtTime(1.5, at); p.linearRampToValueAtTime(0, at + tc); try { src.stop(at + tc + 0.005); } catch {} };
+  const kill = (at, tc = 0.004) => {
+    if (!now) return; const { parts, from } = now; now = null;
+    for (const { src, env, on } of parts) { if (at < from) { env.disconnect(); continue; } const p = env.gain; p.cancelScheduledValues(at); p.setValueAtTime(on ? 1.5 : 0, at); p.linearRampToValueAtTime(0, at + tc); try { src.stop(at + tc + 0.005); } catch {} }
+  };
   return { kill, cut() { if (now) now.next = -1; }, step(song, e, step, t) {
     const L = LOOPS[song.brk], b = bank["loops/" + song.brk]; if (!L || !b || !e || step >= e.d) return kill(t);
     const total = L.bars * 16, pos = (e.bar * 16 + step) % total, rate = song.bpm / L.bpm;
-    if (now && now.id === song.brk && now.next === pos) { if (now.rate !== rate) { now.src.playbackRate.setValueAtTime(rate, t); now.rate = rate; } now.next = (pos + 1) % total; return; }
-    kill(t); const src = ctx.createBufferSource(), env = ctx.createGain(), at = b.base + 0.25, len = (L.bars * 240) / L.bpm;
-    src.buffer = b.buf; src.loop = true; src.loopStart = at; src.loopEnd = at + len; src.playbackRate.value = rate; env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(1.5, t + (pos % 4 ? 0.004 : 0.0005));
-    src.connect(env).connect(g.strip.brk.in); src.start(t, at + (pos / total) * len); src.onended = () => env.disconnect(); now = { src, env, from: t, id: song.brk, rate, next: (pos + 1) % total };
+    if (now && now.id === song.brk && now.next === pos) {
+      if (now.rate !== rate) { for (const { src } of now.parts) src.playbackRate.setValueAtTime(rate, t); now.rate = rate; }
+      now.parts.forEach((x, i) => { const on = !song.swap?.[LOOP_PARTS[i]]; if (on === x.on) return; x.env.gain.setValueAtTime(x.on ? 1.5 : 0, t); x.env.gain.linearRampToValueAtTime(on ? 1.5 : 0, t + 0.004); x.on = on; });
+      now.next = (pos + 1) % total; return;
+    }
+    kill(t); const len = (L.bars * 240) / L.bpm;
+    now = { from: t, id: song.brk, rate, next: (pos + 1) % total, parts: LOOP_PARTS.map((k, i) => {
+      const src = ctx.createBufferSource(), env = ctx.createGain(), at = loopAt(b, L, i), on = !song.swap?.[k];
+      src.buffer = b.buf; src.loop = true; src.loopStart = at; src.loopEnd = at + len; src.playbackRate.value = rate; env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(on ? 1.5 : 0, t + (pos % 4 ? 0.004 : 0.0005));
+      src.connect(env).connect(g.strip[k].in); src.start(t, at + (pos / total) * len); src.onended = () => env.disconnect(); return { src, env, on };
+    }) };
   } };
 }
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
@@ -391,9 +404,11 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
     amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(e.v * 0.6, t + 0.006); amp.gain.setTargetAtTime(e.v * (long ? 0.32 : 0.45), t + 0.02, long ? 0.5 : 0.25); amp.gain.setTargetAtTime(0, t + len, 0.03);
     nodes.forEach((n) => { n.start(t); n.stop(end); }); amp.connect(bus);
   } else {
-    const b = bank[inst]; if (!b) return null;
+    let b = bank[inst]; if (!b) return null;
     let z, rate = 1, vol;
-    if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25; rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
+    const hit = e.k && song.swap?.[e.k] && !song.parts?.[e.k] && LOOPS[song.brk]?.one[e.k], real = hit && bank["loops/" + song.brk]; // the loop's own kick, snare or hat, played where you put it
+    if (real) { const i = LOOP_PARTS.indexOf(e.k); z = { o: loopAt(real, LOOPS[song.brk], i) - real.base + hit[0], d: hit[1] }; vol = e.v ** 1.25 * 1.5; rate = 2 ** (control(song, e.k, "tune") / 12); b = real; }
+    else if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25; rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
     else { const n = e.n + (e.t === "bass" ? control(song, "bass", "tune") : 0); z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - n) < Math.abs(a.n - n) ? x : a)); rate = 2 ** ((n - z.n) / 12); vol = e.v ** 1.3; }
     const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
     const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, size = e.k ? control(song, partOf(e.k), "len") / 100 : 1, hold = e.k ? (size < 1 ? Math.max(0.012, full * size ** 1.6) : full) : Math.min(full, len), rel = e.k ? (size < 1 ? 0.012 : 0.02) : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;

@@ -10,7 +10,11 @@ import { LOOPS } from "./loops.js";
 export { LOOPS };
 export const DRUM_PARTS = { brk: "Drum loop", kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", crash: "Crash", tom: "Toms", shaker: "Shaker", perc: "Conga" };
 export const partOf = (k) => (k.startsWith("tom") ? "tom" : k);
-const drumHeard = (song) => { const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]); return (k) => !song.mute?.[partOf(k)] && (!only.length || only.includes(partOf(k))); };
+const drumHeard = (song) => { const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]); return (k) => (k === "brk" ? !only.length || only.some((x) => LOOP_PARTS.includes(x)) : !song.mute?.[partOf(k)] && (!only.length || only.includes(partOf(k)))); };
+// A real loop is stored as three recordings that run together. Each can be stopped, or taken over by your own pattern.
+export const LOOP_PARTS = ["kick", "snare", "hat"];
+export const fromLoop = (song, k) => !!LOOPS[song.brk] && LOOP_PARTS.includes(k) && !song.swap?.[k];
+export function own(s, k) { if (fromLoop(s, k)) { s.swap = { ...s.swap, [k]: true }; s.drums[k] = [...LOOPS[s.brk].hits[k]]; } return s; }
 // The parts a loaded song splits into. They live only while the page is open.
 export const SONG_PARTS = { "s-vocals": "Song voice", "s-drums": "Song drums", "s-bass": "Song bass", "s-other": "Song music" };
 export const LOADED = ["loop", ...Object.keys(SONG_PARTS)];
@@ -377,12 +381,12 @@ export function subFor(kick, seed) {
   return out;
 }
 export function useLoop(s, id, seed = newSeed()) {
-  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.groove = null; s.swing = 50; for (const l in LANES) s.drums[l] = Array(32).fill(0);
-  s.sub = subFor(L.kick, seed); s.sublen = /Trap|Drill|Slow/.test(L.g) ? "long" : "mid"; return s;
+  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.swap = {}; s.groove = null; s.swing = 50; for (const l in LANES) s.drums[l] = Array(32).fill(0);
+  s.sub = subFor(L.hits.kick.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), seed); s.sublen = /Trap|Drill|Slow/.test(L.g) ? "long" : "mid"; return s;
 }
 // Puts a drummer's take in charge of the beat, and sketches it on the step grid so it can be edited from there.
 export function useGroove(s, i) {
-  s.brk = null; s.groove = i; if (i === null) return s; const g = GROOVES[i]; s.swing = Math.max(50, Math.min(68, g.w));
+  s.brk = null; s.swap = {}; s.groove = i; if (i === null) return s; const g = GROOVES[i]; s.swing = Math.max(50, Math.min(68, g.w));
   for (const l in LANES) s.drums[l] = Array(32).fill(0);
   for (const h of hitsOf(g)) if (h.s < 32 && s.drums[h.k]) s.drums[h.k][h.s] = Math.round(Math.max(0.3, Math.min(1, h.v)) * 20) / 20;
   return s;

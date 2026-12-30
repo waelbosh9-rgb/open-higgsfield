@@ -134,7 +134,7 @@ All from Wikimedia Commons, scaled down and shown cropped with dark edges. Files
 
 ## Drum loops
 
-All from Freesound under CC0 (free for any use, no credit needed). Trimmed to exact bars and evened in loudness. Thank you to the people who gave them away:
+All from Freesound under CC0 (free for any use, no credit needed). Trimmed to exact bars and evened in loudness. Split into kick, snare and hats with DrumSep (inagoy, MIT; fine-tuned by Gridshift Studio, MIT). Thank you to the people who gave them away:
 
 | Loop | Original title | By | Link |
 |---|---|---|---|
