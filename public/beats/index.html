@@ -13,7 +13,7 @@
 </head>
 <body>
 <header class="band" id="club">
-  <form id="vibeform"><button class="hot">Generate new beat</button><label for="vibe">What kind of beat? You can leave it empty.</label><input id="vibe" autocomplete="off" placeholder="slow New York rap, 68 bpm, strings"></form>
+  <form id="vibeform"><button class="hot">Generate new beat</button><label for="vibe">What kind of beat? You can leave it empty.</label><input id="vibe" autocomplete="off" placeholder="slow New York rap, 68 bpm"></form>
   <div class="top">
     <h1>Sixteens</h1>
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
@@ -37,6 +37,7 @@
   <h2 id="h-beat">Pick a style</h2>
   <div id="styles"></div>
   <h2>Who is playing</h2>
+  <div class="row gap"><button id="only" aria-pressed="true">Drums and bass only</button></div>
   <p class="intro">Tap a player to stop or start it. Each one also has its own page above.</p>
   <div id="players"></div>
 </section>

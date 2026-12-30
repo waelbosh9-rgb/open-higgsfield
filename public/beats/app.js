@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} } };
 const SAMPLE = "Late train humming with the rain on the glass\nGot a pocket full of pages and a dream built to last\nBassline walking while I'm chasing the past\nEvery quiet little minute put a flame to the match";
 const eng = new Engine();
-let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true }, half = 0, sel = -1, saveTimer;
+let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true, only: true }, half = 0, sel = -1, saveTimer;
 
 /* ---------- state ---------- */
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set({ song, ui }), 250); };
@@ -38,7 +38,11 @@ async function commit(next, { history = true, hush = false } = {}) {
 const edit = (fn, o) => { const s = structuredClone(song); fn(s); return commit(s, o); };
 const go = (i) => { if (i < 0 || i >= hist.length) return; at = i; commit(JSON.parse(hist[i]), { history: false }); };
 const title = (s) => `${M.STYLES[s.style].name}, ${M.KEYS[s.key].replace("b", "♭")} ${M.MODES[s.mode].toLowerCase()}, ${s.bpm} BPM`;
-function fresh(opts = {}) { commit(M.newSong(opts, song), { hush: true }); say(title(song)); sel = -1; $("chordedit").hidden = true; }
+// Drums and bass only: the room is yours. A player you ask for by name ("with piano") still joins.
+const TUNES = ["keys", "lead", "pad"];
+function bare(s, only, inst = {}) { s.only = only && !TUNES.some((t) => inst[t]); if (only) for (const t of TUNES) Object.assign(s.tracks[t], { on: !!inst[t], solo: false }); return s; }
+function setOnly(only) { ui.only = only; edit((s) => { bare(s, only); if (!only) s.tracks.keys.on = s.tracks.lead.on = true; }); say(only ? "Drums and bass only" : "Chords and melody are back"); }
+function fresh(opts = {}) { commit(bare(M.newSong(opts, song), ui.only, opts.inst), { hush: true }); say(title(song)); sel = -1; $("chordedit").hidden = true; }
 
 /* ---------- drawing ---------- */
 const press = (id, v) => $(id).setAttribute("aria-pressed", !!v);
@@ -133,7 +137,7 @@ let openRow = null, dragging = false;
 let quick = [];
 const SHORT = { drums: "Drums", pad: "Layer", loop: "Your loop", vinyl: "Vinyl" };
 function drawQuick(used) {
-  const s = song.tracks, keys = ["drums", "bass", "keys", "lead", ...(s.pad.on || padWas ? ["pad"] : []), ...songKeys(), ...Object.keys(M.DRUM_PARTS).filter((k) => used.has(k)), ...(song.fx.vinyl ? ["vinyl"] : [])];
+  const s = song.tracks, keys = ["drums", "bass", ...(song.only ? TUNES.filter((t) => s[t].on) : ["keys", "lead", ...(s.pad.on || padWas ? ["pad"] : [])]), ...songKeys(), ...Object.keys(M.DRUM_PARTS).filter((k) => used.has(k)), ...(song.fx.vinyl ? ["vinyl"] : [])];
   if (keys.join() !== quick.join()) { quick = keys; $("quick").innerHTML = keys.map((k, i) => `<button data-q="${k}"${i < 9 ? ` title="Key ${i + 1}"` : ""}>${SHORT[k] ?? soundName(k)}</button>`).join(""); }
   for (const b of $("quick").children) { const k = b.dataset.q, off = !audible(song, k); b.setAttribute("aria-pressed", !off); b.setAttribute("aria-label", `${soundName(k)}, ${muted(song, k) ? "muted" : off ? "silent" : "on"}`); b.classList.toggle("off", off); }
 }
@@ -144,7 +148,7 @@ function tapQuick(k) {
   setMute(k);
 }
 function drawSheet() {
-  const keys = soundKeys(), off = keys.filter((k) => muted(song, k) && !(k === "pad" && !padWas)).length, some = M.anySolo(song);
+  const keys = soundKeys(), off = keys.filter((k) => muted(song, k) && !(song.only && TUNES.includes(k)) && !(k === "pad" && !padWas)).length, some = M.anySolo(song);
   $("sounds").textContent = some ? "Solo on" : off ? `${off} muted` : "Tracks"; $("sounds").classList.toggle("some", some || off > 0);
   const s = plain(), used = new Set(); for (let b = 0; b < 16; b++) for (const e of M.renderBar(s, b)) if (e.k) used.add(M.partOf(e.k));
   drawQuick(used);
@@ -211,7 +215,7 @@ function draw() {
   $("key").value = song.key; $("mode").value = song.mode; $("jazz").value = song.jazz; $("rate").value = song.rate; $("addchord").disabled = song.chords.length >= 8;
   if (document.activeElement !== $("bpm")) $("bpm").value = song.bpm;
   press("lockkey", song.lock.key); press("lockbpm", song.lock.bpm); press("evolve", song.evolve); press("drops", song.drops);
-  pickers();
+  pickers(); press("only", ui.only);
   for (const d of $("mixer").children) { const t = d.dataset.t, tr = song.tracks[t]; $("inst-" + t).value = tr.inst; $("vol-" + t).value = tr.vol; for (const b of d.querySelectorAll("button")) { const a = b.dataset.a; if (a === "on") { b.setAttribute("aria-pressed", !tr.on); b.textContent = tr.on ? "Mute" : "Muted"; } if (a === "solo") b.setAttribute("aria-pressed", soloed(song, t)); if (a === "lock") b.setAttribute("aria-pressed", !!song.lock[t]); } d.querySelector("h3").className = tr.on ? "" : "off"; }
   for (const d of $("players").children) { const tr = song.tracks[d.dataset.t], b = d.firstChild; b.setAttribute("aria-pressed", tr.on); b.lastChild.textContent = tr.on ? "Playing" : "Stopped"; d.lastChild.value = tr.inst; }
   $("beat").value = song.groove ?? ""; $("line").value = song.line; $("comp").value = song.comp; for (const x of $("parts2").querySelectorAll("select")) x.value = song.parts?.[x.dataset.p] ?? "";
@@ -428,7 +432,7 @@ function wire() {
   // band
   const both = (ev, fn) => { on("rows", ev, fn); on("splitrows", ev, fn); };
   flip("sounds", () => sheet($("sheet").hidden)); flip("sheetx", () => sheet(false));
-  flip("allon", () => { edit((s) => { s.mute = {}; s.solo = {}; s.loops = {}; for (const t of M.TRACKS) { s.tracks[t].solo = false; if (t !== "pad" || padWas) s.tracks[t].on = true; } }); say("Every sound is on"); });
+  flip("only", () => setOnly(!ui.only)); flip("allon", () => { edit((s) => { s.only = false; s.mute = {}; s.solo = {}; s.loops = {}; for (const t of M.TRACKS) { s.tracks[t].solo = false; if (t !== "pad" || padWas) s.tracks[t].on = true; } }); say("Every sound is on"); });
   both("change", (e) => { if (e.target.dataset.c) { dragging = false; edit(() => {}); drawSheet(); return; } if (e.target.dataset.a === "loop") setTrackLoop(e.target.closest("[data-k]").dataset.k, +e.target.value); });
   both("click", (e) => { const a = e.target.dataset.a, k = e.target.closest("[data-k]")?.dataset.k; if (a === "mute") setMute(k); if (a === "solo") setSolo(k); if (a === "save") saveSound(k); if (a === "adjust") { openRow = openRow === k ? null : k; drawSheet(); } if (a === "reset") edit((s) => { s.ctl = { ...s.ctl }; delete s.ctl[k]; }); });
   both("input", (e) => { const c = e.target.dataset.c; if (!c) return; dragging = true; const v = +e.target.value; e.target.previousElementSibling.value = ctlText(c, v); setCtl(e.target.closest("[data-k]").dataset.k, c, v); });
@@ -485,7 +489,7 @@ function editor() {
 function start(d) {
   const s = { ...store.get(), ...(d?.song ? d : {}) }; Object.assign(ui, s.ui); s.song = M.upgrade(s.song); ui.saved = ui.saved.map((b) => ({ ...b, song: M.upgrade(b.song) })); build(); wire();
   $("lyrics").value = ui.lyrics; $("perline").value = ui.perline; $("drill").value = ui.drill; $("vol").value = ui.vol; press("follow", ui.follow); press("colour", ui.colour); press("metro", ui.metro); press("countin", ui.countin); eng.metronome = ui.metro; eng.countIn = ui.countin;
-  commit(validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 })); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); view(ui.simple !== false); requestAnimationFrame(frame);
+  const mine = validSong(s.song) ? s.song : M.newSong({ style: "bbraw", seed: 3 }); commit(mine.only === undefined && ui.only ? bare(mine, true) : mine); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); view(ui.simple !== false); requestAnimationFrame(frame);
 }
 window.studio = { eng, tab, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));

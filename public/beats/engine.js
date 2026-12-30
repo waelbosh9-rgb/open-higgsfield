@@ -9,6 +9,7 @@ const TOP = { rhodes: 13, cp80: 9, vibes: 4, organ: 5, wurli: 5, uprightpiano: 4
 const SEND = { drums: 0.09, bass: 0, keys: 0.4, lead: 0.6, pad: 0.6 };
 const ECHO = { keys: 0.3, lead: 0.55, pad: 0.12 }; // how much of each player reaches the dub echo
 const PAN = { drums: 0, bass: 0, keys: -0.14, lead: 0.16, pad: 0 };
+const BARE = { drums: 1.45, bass: 0.85 }; // with nobody else playing, the drums lead
 const curve = (v) => (v / 100) ** 1.6 * 1.45; // fader: 80 is about unity
 
 export class Engine {
@@ -50,7 +51,7 @@ export class Engine {
   #masters = new Map(); #latest = null;
   master(song) {
     const base = newSong({ seed: 1, style: song.style }), s = { ...structuredClone(song), mute: {}, solo: {}, loops: {}, ctl: {}, fx: base.fx, form: "loop", drops: false };
-    for (const t of TRACKS) Object.assign(s.tracks[t], { vol: base.tracks[t].vol, on: t !== "pad" || song.tracks.pad.on, solo: false });
+    for (const t of TRACKS) Object.assign(s.tracks[t], { vol: base.tracks[t].vol, on: song.only ? t === "drums" || t === "bass" || song.tracks[t].on : t !== "pad" || song.tracks.pad.on, solo: false });
     const { lock, ...sound } = s, key = JSON.stringify(sound); if (this.#masters.size > 40) this.#masters.clear();
     if (!this.#masters.has(key)) { const job = this.#measure(s); this.#masters.set(key, job); job.catch(() => this.#masters.delete(key)); }
     return this.#masters.get(key);
@@ -290,7 +291,7 @@ function fft(re, im) {
 const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
 function applyMix(ctx, g, song, t, tau) {
   const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = anySolo(song), mix = STYLES[song.style].mix ?? {};
-  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
+  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) * (song.only ? BARE[k] ?? 1 : 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
   to(g.tone.frequency, Math.min(ctx.sampleRate * 0.49, 900 * 2 ** ((x.tone / 100) * 4.4))); const drive = 0.25 + (x.warmth / 100) ** 1.3 * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 1 / drive ** 0.9);
   to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); 
   // Sounds with their own room or echo must be heard even when the shared effect is low, so the return opens and the shared sends shrink to match.
