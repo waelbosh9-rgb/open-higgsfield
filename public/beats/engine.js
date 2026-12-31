@@ -53,7 +53,7 @@ export class Engine {
   master(song) {
     const base = newSong({ seed: 1, style: song.style }), s = { ...structuredClone(song), mute: {}, solo: {}, loops: {}, ctl: {}, fx: base.fx, form: "loop", drops: false };
     for (const t of TRACKS) Object.assign(s.tracks[t], { vol: base.tracks[t].vol, on: song.only ? t === "drums" || t === "bass" || song.tracks[t].on : t !== "pad" || song.tracks.pad.on, solo: false });
-    const key = JSON.stringify([s.style, s.brk, s.only, s.parts, s.groove, s.brk ? 0 : s.seeds, TRACKS.map((t) => [s.tracks[t].inst, s.tracks[t].on])]); // drawing steps or changing speed must not move the loudness
+    const key = JSON.stringify([s.style, s.brk, s.only, s.parts, s.layer, s.groove, s.brk ? 0 : s.seeds, TRACKS.map((t) => [s.tracks[t].inst, s.tracks[t].on])]); // drawing steps or changing speed must not move the loudness
     if (this.#masters.size > 40) this.#masters.clear();
     if (!this.#masters.has(key)) { const job = this.#measure(s); this.#masters.set(key, job); job.catch(() => this.#masters.delete(key)); }
     return this.#masters.get(key);
@@ -389,14 +389,31 @@ function loopRunner(ctx, g, bank) {
     }) };
   } };
 }
+// How loud one hit really sounds, worked out once per kit. Sounds borrowed from another kit are matched to the one they join or replace.
+function hitPower(buf, from, secs) {
+  const sr = buf.sampleRate, a = Math.max(0, Math.round(from * sr)), n = Math.min(buf.length, a + Math.round(Math.min(secs, 0.25) * sr)), k = 1 - Math.exp((-2 * Math.PI * 70) / sr); let e = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); let lp = 0, was = 0; for (let i = a; i < n; i++) { lp += (d[i] - lp) * k; const hp = d[i] - lp, y = hp + (hp - was) * 1.2; was = hp; e += y * y; } } return e / buf.numberOfChannels;
+}
+function partPower(bank, song, inst, k) {
+  if (inst === "loop") { const b = bank["loops/" + song.brk], L = LOOPS[song.brk]; if (!b || !L) return 0; b.power ??= {}; return (b.power[k] ??= hitPower(b.buf, loopAt(b, L, LOOP_PARTS.indexOf(k)) + L.one[k][0], L.one[k][1]) * 2.25); }
+  const b = bank[inst]; if (!b?.zones) return 0; b.power ??= {}; if (b.power[k] === undefined) { const all = b.zones.filter((x) => x.k === k), z = all.length ? strength(all, 0.95) : []; b.power[k] = z.length ? z.reduce((s, x) => s + hitPower(b.buf, b.base + x.o, x.d), 0) / z.length : 0; } return b.power[k];
+}
+function match(bank, song, inst, k) {
+  const main = song.tracks.drums.inst, loop = LOOPS[song.brk] && LOOP_PARTS.includes(k); if (inst === main && !loop) return 1;
+  const want = loop ? partPower(bank, song, "loop", k) : partPower(bank, song, main, k), has = partPower(bank, song, inst, k); return want && has ? Math.max(0.1, Math.min(6, Math.sqrt(want / has))) : (INST_GAIN[inst] ?? 1) / (INST_GAIN[main] ?? 1);
+}
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
-  const inst = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, bus = g.strip[e.k ? partOf(e.k) : e.t].in;
+  const first = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, inst = e.lay ? song.layer[e.k ?? e.t] : first; let bus = g.strip[e.k ? partOf(e.k) : e.t].in;
   if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.6; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
   if (silent) return null;
   if (e.k === "brk") return null; // the loop runs by itself, see loopRunner
-  const amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd * (e.t === "bass" ? control(song, "bass", "len") / 100 : 1), punch = control(song, e.k ? partOf(e.k) : e.t, "punch") / 100;
+  if (e.lay) { // the second sound: as loud as the first, whatever recording it comes from
+    const even = ctx.createGain(), low = inst === "sub" || inst === "eight"; even.gain.value = e.k ? 0.85 * match(bank, song, inst, e.k) : (e.t === "bass" && !low ? 1.7 : 0.85) * ((INST_GAIN[inst] ?? 1) / (INST_GAIN[song.tracks[e.t].inst] ?? 1)); if (e.k === "kick") { const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 130; hp.Q.value = 0.6; even.gain.value *= 1.7; even.connect(hp).connect(bus); } else even.connect(bus); bus = even; // two kicks: the second gives the knock, the first keeps the low end
+    if (e.t === "bass" && inst !== "sub" && inst !== "eight" && (first === "sub" || first === "eight")) e = { ...e, n: e.n + 12 }; // a bass guitar on top of a sub sits an octave up
+  }
+  const line = e.t + (e.lay ? "+" : ""), amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd * (e.t === "bass" ? control(song, "bass", "len") / 100 : 1), punch = control(song, e.k ? partOf(e.k) : e.t, "punch") / 100;
   let nodes = [], end;
-  if (mono && voices[e.t]) voices[e.t].kill(t, 0.012);
+  if (mono && voices[line]) voices[line].kill(t, 0.012);
   if (inst === "sub" || inst === "eight") {
     const f = 440 * 2 ** ((e.n - 69 + control(song, "bass", "tune")) / 12), o = ctx.createOscillator(), o2 = ctx.createOscillator(), h = ctx.createGain(), long = inst === "eight", sh = ctx.createWaveShaper();
     o.frequency.setValueAtTime(f * Math.max(1, (long ? 2.2 : 1.15) + punch * (long ? 1.2 : 1.6)), t); o.frequency.exponentialRampToValueAtTime(f, t + (long ? 0.045 : 0.02)); o2.type = "triangle"; o2.frequency.value = f * 2; h.gain.value = long ? 0.16 : 0.1; sh.curve = tanh(long ? 2.2 : 1.3);
@@ -406,9 +423,9 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   } else {
     let b = bank[inst]; if (!b) return null;
     let z, rate = 1, vol;
-    const hit = e.k && song.swap?.[e.k] && !song.parts?.[e.k] && LOOPS[song.brk]?.one[e.k], real = hit && bank["loops/" + song.brk]; // the loop's own kick, snare or hat, played where you put it
+    const hit = e.k && !e.lay && song.swap?.[e.k] && !song.parts?.[e.k] && LOOPS[song.brk]?.one[e.k], real = hit && bank["loops/" + song.brk]; // the loop's own kick, snare or hat, played where you put it
     if (real) { const i = LOOP_PARTS.indexOf(e.k); z = { o: loopAt(real, LOOPS[song.brk], i) - real.base + hit[0], d: hit[1] }; vol = e.v ** 1.25 * 1.5; rate = 2 ** (control(song, e.k, "tune") / 12); b = real; }
-    else if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25; rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
+    else if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25 * (e.lay || (!song.parts?.[e.k] && !(LOOPS[song.brk] && LOOP_PARTS.includes(e.k))) ? 1 : match(bank, song, inst, e.k)); rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
     else { const n = e.n + (e.t === "bass" ? control(song, "bass", "tune") : 0); z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - n) < Math.abs(a.n - n) ? x : a)); rate = 2 ** ((n - z.n) / 12); vol = e.v ** 1.3; }
     const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
     const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, size = e.k ? control(song, partOf(e.k), "len") / 100 : 1, hold = e.k ? (size < 1 ? Math.max(0.012, full * size ** 1.6) : full) : Math.min(full, len), rel = e.k ? (size < 1 ? 0.012 : 0.02) : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
@@ -423,7 +440,8 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   const v = { kill(at, tc) { if (at >= end) return; if (at < t) { end = 0; amp.disconnect(); return; } const p = amp.gain; // a note still waiting to start simply never sounds
     if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(at); else p.cancelScheduledValues(at); p.setTargetAtTime(0, at, tc); nodes.forEach((n) => { try { n.stop(at + tc * 6); } catch {} }); } };
   nodes[0].onended = () => { amp.disconnect(); v.onend?.(); };
-  if (mono) voices[e.t] = v;
+  if (mono) voices[line] = v;
+  if (e.lay) return v;
   if (e.k === "hat" || e.k === "open") { voices.hat?.kill(t, 0.015); voices.hat = e.k === "open" ? v : null; }
   return v;
 }

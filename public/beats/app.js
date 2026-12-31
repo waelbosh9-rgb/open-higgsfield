@@ -42,8 +42,8 @@ const edit = (fn, o) => { const s = structuredClone(song); fn(s); return commit(
 const go = (i) => { if (i < 0 || i >= hist.length) return; at = i; commit(JSON.parse(hist[i]), { history: false }); };
 const title = (s) => `${M.LOOPS[s.brk]?.n ?? M.STYLES[s.style].name}, ${M.KEYS[s.key].replace("b", "♭")} ${M.MODES[s.mode].toLowerCase()}, ${s.bpm} BPM`;
 // Drums and bass only: the room is yours. A player you ask for by name ("with piano") still joins.
-const TUNES = ["keys", "lead", "pad"];
-function bare(s, only, inst = {}) { s.only = only && !TUNES.some((t) => inst[t]); if (only) for (const t of TUNES) Object.assign(s.tracks[t], { on: !!inst[t] || (t === "keys" && ui.chords), solo: false }); return s; }
+const TUNES = ["keys", "lead", "pad"], EXTRA = { keys: "chords", lead: "tune", pad: "layer" }; // the ones you switched on stay on for the next beats
+function bare(s, only, inst = {}) { s.only = only && !TUNES.some((t) => inst[t]); if (only) for (const t of TUNES) Object.assign(s.tracks[t], { on: !!inst[t] || !!ui[EXTRA[t]], solo: false }); return s; }
 function setOnly(only) { ui.only = only; edit((s) => { bare(s, only); if (!only) s.tracks.keys.on = s.tracks.lead.on = true; }); say(only ? "Drums and bass only" : "Chords and melody are back"); }
 // Every hip hop style draws from its own shelf of real loops; words like "drill" or "lo-fi" pick the shelf.
 const GENRES = [...new Set(Object.values(M.LOOPS).map((l) => l.g))], LOOK = { "Boom bap": "bbraw", "Old school": "golden", "Lo-fi": "lofi", "Slow and heavy": "nyslow", Trap: "trap", Drill: "trap" };
@@ -59,7 +59,7 @@ function hiphop(opts, words = "") { // a real loop with a sub bass that lands on
   const typed = opts.style, reggae = typed && M.isReggae(typed); if (reggae || !ui.real) return bare(M.newSong(opts, song), true, opts.inst);
   const g = heardGenre(words) ?? SHELF[typed] ?? (ui.genre || (nextUp && eng.bank["loops/" + nextUp] ? M.LOOPS[nextUp].g : GENRES[Math.floor(Math.random() * GENRES.length)])), want = opts.bpm ?? (song.lock.bpm ? song.bpm : 0), bpm = want > 112 ? Math.round(want / 2) : want, id = pickLoop(g, bpm, song.brk);
   const s = bare(M.newSong({ ...opts, style: typed ?? LOOK[g], mode: opts.mode ?? (song.lock.key ? undefined : "minor"), bpm: bpm || Math.round(M.LOOPS[id].bpm) }, song), true, opts.inst);
-  s.parts = { ...song.parts }; if (!opts.inst?.bass) s.tracks.bass.inst = /Trap|Drill|Slow/.test(g) ? "eight" : "sub";
+  s.parts = { ...song.parts }; s.layer = { ...song.layer }; if (!opts.inst?.bass) s.tracks.bass.inst = /Trap|Drill|Slow/.test(g) ? "eight" : "sub";
   setTimeout(getReady, 900); M.useLoop(s, id); for (const k of M.LOOP_PARTS) if (s.parts[k]) M.own(s, k); return s; // the sounds you chose play the pattern of the new loop
 }
 function getReady() { const all = Object.keys(M.LOOPS).filter((id) => id !== song?.brk && (!ui.genre || M.LOOPS[id].g === ui.genre)); nextUp = all[Math.floor(Math.random() * all.length)]; eng.load("loops/" + nextUp).catch(() => {}); for (const i of ["sub", "eight"]) eng.load(i); }
@@ -79,13 +79,13 @@ function build() {
   sl("feel", [["swing", "Swing", 50, 70], ["loose", "Looseness", 0, 100]]);
   sl("fx", [["tone", "Brightness", 0, 100], ["warmth", "Tape warmth", 0, 100], ["wobble", "Tape wobble", 0, 100], ["vinyl", "Vinyl crackle", 0, 100], ["space", "Room", 0, 100], ["echo", "Dub echo", 0, 100], ["duck", "Kick pump", 0, 100]]);
   const steps = (at) => Array.from({ length: 16 }, (_, i) => `<button ${at(i)} data-i="${i}" class="${i % 4 ? "" : "q"}"></button>`).join("");
-  $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<div class="ln" data-ln="${k}"><button class="lane" data-lane="${k}" aria-pressed="true">${n}</button><div class="pick"><button data-flip="-1" aria-label="Previous ${n} sound">‹</button><select data-lk="${k}" aria-label="${n} sound"></select><button data-flip="1" aria-label="Next ${n} sound">›</button></div><input type="range" min="0" max="100" data-lv="${k}" aria-label="${n} volume"><button data-adj="${k}" aria-expanded="false">Adjust</button><div class="st">${steps(() => `data-l="${k}"`)}</div><div data-panel="${k}" hidden></div></div>`).join("");
+  $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<div class="ln" data-ln="${k}"><button class="lane" data-lane="${k}" aria-pressed="true">${n}</button><div class="pick"><button data-flip="-1" aria-label="Previous ${n} sound">‹</button><select data-lk="${k}" aria-label="${n} sound"></select><button data-flip="1" aria-label="Next ${n} sound">›</button></div><div class="vol" data-vk="${k}"><button data-step="-1" aria-label="${n} quieter">−</button><output></output><button data-step="1" aria-label="${n} louder">+</button></div><button data-adj="${k}" aria-expanded="false">Adjust</button><div class="st">${steps(() => `data-l="${k}"`)}</div><div data-panel="${k}" hidden></div></div>`).join("");
   $("subgrid").innerHTML = Array.from({ length: M.SUB_ROWS }, (_, i) => M.SUB_ROWS - i).map((r) => `<div class="sr"><b data-note="${r}"></b><div class="st">${steps(() => `data-r="${r}"`)}</div></div>`).join("");
   $("brk").innerHTML = `<option value="">None, only my pattern</option>` + GENRES.map((g) => `<optgroup label="${g}">${Object.entries(M.LOOPS).filter(([, l]) => l.g === g).map(([id, l]) => `<option value="${id}">${l.n}, ${Math.round(l.bpm)} BPM</option>`).join("")}</optgroup>`).join("");
   $("genre").innerHTML = `<option value="">Any hip hop</option>` + GENRES.map((g) => `<option>${g}</option>`).join("");
   $("kitall").innerHTML = Object.entries(M.INSTRUMENTS.drums).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
   $("subinst").innerHTML = ["sub", "eight", ...Object.keys(M.INSTRUMENTS.bass).filter((k) => k !== "sub" && k !== "eight")].map((k) => `<option value="${k}">${M.INSTRUMENTS.bass[k]}</option>`).join("");
-  eng.pack.then((p) => { for (const el of $("grid").querySelectorAll("[data-lk]")) { const k = el.dataset.lk; el.innerHTML = `<option value="">Same as the kit</option>` + Object.entries(M.INSTRUMENTS.drums).filter(([id]) => p[id]?.some((z) => z.k === k)).map(([id, n]) => `<option value="${id}">${n}</option>`).join(""); } drawEdit(); }).catch(() => {});
+  eng.pack.then((p) => { packed = p; for (const el of $("grid").querySelectorAll("[data-lk]")) { const k = el.dataset.lk; el.innerHTML = `<option value="">Same as the kit</option>` + Object.entries(M.INSTRUMENTS.drums).filter(([id]) => p[id]?.some((z) => z.k === k)).map(([id, n]) => `<option value="${id}">${n}</option>`).join(""); } drawEdit(); }).catch(() => {});
   $("speeds").innerHTML = SPEEDS.map(([v, n]) => `<button data-bpm="${v}">${n}<small>${v} BPM</small></button>`).join("");
   cells = [...$("grid").querySelectorAll("[data-l]")]; subs = [...$("subgrid").querySelectorAll("[data-r]")];
 }
@@ -113,7 +113,7 @@ function tab(k) {
   for (const b of $("front").querySelectorAll("[data-front]")) press(b, b.dataset.front === k);
   for (const b of $("tabs").children) { if (b.dataset.tab === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   for (const l of document.querySelectorAll(`[data-page="${k}"] .list>div`)) reveal(l);
-  $("club").style.setProperty("--art", `url(photos/${k}.webp)`); $("club").style.setProperty("--ty", (SHOT[k]?.[1] ?? "50% 30%").split(" ")[1]); $("shot").textContent = SHOT[k]?.[0] ?? ""; if (k === "write") drawPad(); if (k === "split") drawSheet(); if (moved && !ui.simple) { scrollTo(0, 0); persist(); }
+  $("club").style.setProperty("--art", `url(photos/${k}.webp)`); $("club").style.setProperty("--ty", (SHOT[k]?.[1] ?? "50% 30%").split(" ")[1]); $("shot").textContent = SHOT[k]?.[0] ?? ""; if (k === "write") drawPad(); if (k === "split") drawSheet(); if (k === "levels" && song) drawLevels(); if (moved && !ui.simple) { scrollTo(0, 0); persist(); }
 }
 // What the listener is hearing, in words: this chord, its notes, the next one.
 function showChord(i) {
@@ -158,7 +158,7 @@ function setCtl(k, c, v) {
   if (k === "loop" && c === "vol") { eng.loop.vol = v; eng.loopVoice?.set(v); $("loopvol").value = v; return; }
   edit((s) => { if (c === "vol" && isTrack(k)) s.tracks[k].vol = v; else if (k === "vinyl") s.fx.vinyl = v; else s.ctl = { ...s.ctl, [k]: { ...s.ctl?.[k], [c]: v } }; }, { history: false });
 }
-const ctlText = (c, v) => (c === "pan" ? (v ? `${v < 0 ? "Left" : "Right"} ${Math.abs(v)}` : "Middle") : c === "tone" ? (v ? `${v < 0 ? "Dark" : "Bright"} ${Math.abs(v)}` : "Normal") : ["low", "mid", "high", "punch"].includes(c) ? (v ? (v > 0 ? "+" : "") + v : "Normal") : c === "tune" ? (v > 0 ? "+" + v : String(v)) : v + "%");
+const ctlText = (c, v) => (c === "pan" ? (v ? `${v < 0 ? "Left" : "Right"} ${Math.abs(v)}` : "Middle") : c === "tone" ? (v ? `${v < 0 ? "Dark" : "Bright"} ${Math.abs(v)}` : "Normal") : ["low", "mid", "high", "punch"].includes(c) ? (v ? (v > 0 ? "+" : "") + v : "Normal") : c === "tune" ? (v > 0 ? "+" + v : String(v)) : c === "vol" ? Math.round((v / 80) * 100) + "%" : v + "%");
 const ctlHtml = (k, c) => { const [n, lo, hi] = M.CONTROLS[c], v = getCtl(k, c); return `<label class="ctl ${c}">${n}<output>${ctlText(c, v)}</output><input type="range" data-a="c-${c}" data-c="${c}" min="${lo}" max="${hi}" value="${v}" aria-label="${n}, ${soundName(k)}"></label>`; };
 const changed = (k) => Object.keys(M.CONTROLS).some((c) => (c !== "vol" || isDrum(k) || k in M.SONG_PARTS) && M.control(song, k, c) !== M.CONTROLS[c][3]);
 let openRow = null, dragging = false;
@@ -270,6 +270,18 @@ function drawGrid() { for (const c of cells) { const v = lvl((M.fromLoop(song, c
 const KNOBS = { drum: ["tune", "len", "punch", "low", "mid", "high", "drive", "room", "echo", "pan"], loop: ["low", "mid", "high", "drive", "room", "echo", "pan"], bass: ["tune", "len", "punch", "low", "mid", "high", "drive"], drums: ["low", "mid", "high", "tone", "drive", "room"], keys: ["low", "mid", "high", "tone", "drive", "room", "echo", "pan"] };
 const NAMED = { bass: { punch: "Punch at the start", low: "Deep sub", mid: "Middle, for small speakers" } };
 let panel = null;
+// Every track in one place: on or off, quieter or louder, and a second sound on top.
+let packed = null;
+function levelKeys() { const used = new Set(quick.filter(isDrum)); return ["drums", "kick", "snare", "hat", ...Object.keys(M.DRUM_PARTS).filter((k) => k !== "brk" && !["kick", "snare", "hat"].includes(k) && used.has(k)), "bass", "keys", "lead", "pad"]; }
+function drawLevels() {
+  for (const el of document.querySelectorAll("[data-vk]")) el.querySelector("output").textContent = ctlText("vol", getCtl(el.dataset.vk, "vol"));
+  if ($("levels").closest("section").hidden) return; const keys = levelKeys(), sig = keys.join() + !!packed;
+  if ($("levels").sig !== sig) { $("levels").sig = sig; const list = (k) => (k === "drums" ? null : isDrum(k) ? Object.entries(M.INSTRUMENTS.drums).filter(([id]) => packed?.[id]?.some((z) => z.k === k)) : Object.entries(M.INSTRUMENTS[k]));
+    $("levels").innerHTML = keys.map((k) => { const n = soundName(k), l = list(k); return `<div class="lv${isDrum(k) ? " part" : ""}"><button class="lane" data-on="${k}">${n}</button><input type="range" min="0" max="150" data-lv="${k}" aria-label="${n} volume"><div class="vol" data-vk="${k}"><button data-step="-1" aria-label="${n} quieter">−</button><output></output><button data-step="1" aria-label="${n} louder">+</button></div>${l ? `<select data-second="${k}" aria-label="Second sound for ${n}"><option value="">+ Add a second sound</option>${l.map(([id, x]) => `<option value="${id}">+ ${x}</option>`).join("")}</select>` : ""}</div>`; }).join(""); return drawLevels(); }
+  for (const b of $("levels").querySelectorAll("[data-on]")) b.setAttribute("aria-pressed", audible(song, b.dataset.on));
+  for (const i of $("levels").querySelectorAll("[data-lv]")) if (document.activeElement !== i) i.value = getCtl(i.dataset.lv, "vol");
+  for (const x of $("levels").querySelectorAll("[data-second]")) { x.value = song.layer?.[x.dataset.second] ?? ""; x.classList.toggle("in", !!x.value); }
+}
 function drawPanel() {
   for (const el of document.querySelectorAll("[data-panel]")) { const k = el.dataset.panel, open = k === panel; if (!open) { if (!el.hidden) { el.hidden = true; el.innerHTML = ""; } continue; }
     if (el.hidden || el.stamp !== k + M.fromLoop(song, k)) { el.hidden = false; el.stamp = k + M.fromLoop(song, k); el.dataset.k = k; el.innerHTML = `<p class="silent" hidden>You have not drawn this drum yet, so you will not hear a change. Tap some steps first.</p><div class="knobs">${(KNOBS[k] ?? (M.fromLoop(song, k) ? KNOBS.loop : KNOBS.drum)).map((c) => { const h = ctlHtml(k, c), n = NAMED[k]?.[c]; return n ? h.replace(M.CONTROLS[c][0], n) : h; }).join("")}</div><div class="row"><button data-reset="${k}">Reset this sound</button></div>`; }
@@ -279,7 +291,7 @@ function drawPanel() {
 }
 function drawEdit() { // sounds and volumes of every drum, the loop, and the bass grid
   if (!song) return; drawPanel(); $("chordhint").hidden = song.tracks.keys.on; press("bassname", song.tracks.bass.on); press("morelanes", ui.lanes); for (const el of $("grid").children) el.hidden = !ui.lanes && ["ghost", "rim", "ride", "perc"].includes(el.dataset.ln) && !song.drums[el.dataset.ln].some(Boolean); press("keepchords", song.lock.keys && song.lock.key); $("brk").value = song.brk ?? ""; $("kitall").value = song.tracks.drums.inst; $("genre").value = ui.genre; $("subinst").value = song.tracks.bass.inst; $("sublen").value = song.sublen ?? "mid"; $("subvol").value = song.tracks.bass.vol;
-  for (const el of $("grid").querySelectorAll("[data-lk]")) { el.value = song.parts?.[el.dataset.lk] ?? ""; const o = el.options[0]; if (o) o.textContent = song.brk && M.LOOP_PARTS.includes(el.dataset.lk) ? "From the loop" : "Same as the kit"; } for (const el of $("grid").querySelectorAll("[data-lv]")) el.value = M.control(song, el.dataset.lv, "vol");
+  for (const el of $("grid").querySelectorAll("[data-lk]")) { el.value = song.parts?.[el.dataset.lk] ?? ""; const o = el.options[0]; if (o) o.textContent = song.brk && M.LOOP_PARTS.includes(el.dataset.lk) ? "From the loop" : "Same as the kit"; } drawLevels();
   const line = M.sketchBass(song); for (const c of subs) { const on = line[half * 16 + +c.dataset.i] === +c.dataset.r; c.dataset.v = on ? 2 : 0; c.setAttribute("aria-label", `Bass note ${c.dataset.r} step ${+c.dataset.i + 1}, ${on ? "on" : "off"}`); }
   for (const b of $("subgrid").querySelectorAll("[data-note]")) b.textContent = song.tracks.keys.on ? ["6", "7", "Root", "2", "3", "4", "5", "6"][+b.dataset.note - 1] : M.KEYS[M.subNote(song, +b.dataset.note) % 12].replace("b", "♭");
 }
@@ -520,10 +532,14 @@ function wire() {
   on("brk", "change", (e) => takeLoop(e.target.value)); flip("brkprev", () => nextLoop(-1)); flip("brknext", () => nextLoop(1));
   on("kitall", "change", (e) => edit((s) => { s.tracks.drums.inst = e.target.value; s.parts = {}; }));
   on("grid", "change", (e) => { const k = e.target.dataset.lk; if (!k) return; edit((s) => { s.parts = { ...s.parts }; if (e.target.value) { s.parts[k] = e.target.value; M.own(s, k); } else { delete s.parts[k]; if (s.swap?.[k]) { s.swap = { ...s.swap, [k]: false }; s.drums[k].fill(0); } } }).then(() => { if (!eng.playing) eng.hit(k, 0.9).catch(() => {}); }); });
-  on("grid", "input", (e) => { if (e.target.dataset.lv) setCtl(e.target.dataset.lv, "vol", +e.target.value); });
-  on("subgrid", "click", (e) => { const c = e.target.closest("[data-r]"); if (!c) return; const r = +c.dataset.r, i = half * 16 + +c.dataset.i; let on; edit((s) => { s.sub = M.sketchBass(song); on = s.sub[i] !== r; s.sub[i] = on ? r : 0; s.sublen ??= "mid"; s.tracks.bass.on = true; }); if (on && !eng.playing) eng.wake().then(() => eng.load(song.tracks.bass.inst)).then(() => eng.note({ t: "bass", n: M.subNote(song, r), v: 0.9, d: 4 }, eng.ctx.currentTime + 0.01, 0.12)).catch(() => {}); });
+  document.querySelector("main").addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (!b) return; const k = b.parentNode.dataset.vk, v = Math.max(0, Math.min(150, getCtl(k, "vol") + b.dataset.step * 8)); setCtl(k, "vol", v); edit(() => {}); say(`${soundName(k)} ${ctlText("vol", v)}`); });
+  $("levels").addEventListener("click", (e) => { const k = e.target.closest("[data-on]")?.dataset.on; if (!k) return; e.stopPropagation(); if (k in EXTRA) { ui[EXTRA[k]] = !song.tracks[k].on; persist(); } setMute(k); });
+  on("levels", "input", (e) => { if (e.target.dataset.lv) setCtl(e.target.dataset.lv, "vol", +e.target.value); });
+  on("levels", "change", (e) => { const k = e.target.dataset.second; if (k) { const v = e.target.value; edit((s) => { s.layer = { ...s.layer }; if (v) s.layer[k] = v; else delete s.layer[k]; if (isTrack(k)) s.tracks[k].on = true; }); say(v ? `${soundName(k)} now has two sounds` : `${soundName(k)} has one sound`); } else if (e.target.dataset.lv) edit(() => {}); });
+  flip("flat", () => { edit((s) => { s.ctl = Object.fromEntries(Object.entries(s.ctl ?? {}).map(([k, c]) => { const { vol, ...rest } = c; return [k, rest]; })); const base = M.newSong({ seed: 1, style: s.style }); for (const t of M.TRACKS) s.tracks[t].vol = base.tracks[t].vol; s.layer = {}; }); say("Levels are back to normal"); });
+  on("subgrid", "click", (e) => { const c = e.target.closest("[data-r]"); if (!c) return; const r = +c.dataset.r, i = half * 16 + +c.dataset.i; let on; edit((s) => { s.sub = M.sketchBass(song); on = s.sub[i] !== r; s.sub[i] = on ? r : 0; s.sublen ??= "mid"; s.mine = true; s.tracks.bass.on = true; }); if (on && !eng.playing) eng.wake().then(() => eng.load(song.tracks.bass.inst)).then(() => eng.note({ t: "bass", n: M.subNote(song, r), v: 0.9, d: 4 }, eng.ctx.currentTime + 0.01, 0.12)).catch(() => {}); });
   flip("morelanes", () => { ui.lanes = !ui.lanes; drawEdit(); persist(); }); flip("bassname", () => setMute("bass"));
-  flip("subnew", () => edit((s) => { const kick = (M.fromLoop(s, "kick") ? M.LOOPS[s.brk].hits.kick : s.drums.kick).map((v, i) => (v ? i : -1)).filter((i) => i >= 0); s.sub = M.subFor(kick, (Math.random() * 1e9) | 0); s.sublen ??= "mid"; s.tracks.bass.on = true; })); flip("subclear", () => edit((s) => { s.sub = Array(32).fill(0); }));
+  flip("subnew", () => edit((s) => { const kick = (M.fromLoop(s, "kick") ? M.LOOPS[s.brk].hits.kick : s.drums.kick).map((v, i) => (v ? i : -1)).filter((i) => i >= 0); s.mine = false; s.sub = M.subFor(kick, (Math.random() * 1e9) | 0); s.sublen ??= "mid"; s.tracks.bass.on = true; })); flip("subclear", () => edit((s) => { s.sub = Array(32).fill(0); }));
   on("sublen", "change", (e) => edit((s) => { s.sub = M.sketchBass(song); s.sublen = e.target.value; })); on("subinst", "change", (e) => edit((s) => { s.tracks.bass.inst = e.target.value; s.tracks.bass.on = true; })); on("subvol", "input", (e) => setCtl("bass", "vol", +e.target.value));
   flip("barA", () => { half = 0; drawGrid(); }); flip("barB", () => { half = 1; drawGrid(); });
   flip("copyAB", () => { edit((s) => { s.groove = null; for (const l in s.drums) M.own(s, l), s.drums[l] = [...s.drums[l].slice(0, 16), ...s.drums[l].slice(0, 16)]; }); }); flip("clearbar", () => edit((s) => { s.groove = null; for (const l in s.drums) M.own(s, l), s.drums[l].fill(0, half * 16, half * 16 + 16); }));

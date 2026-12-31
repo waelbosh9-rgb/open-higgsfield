@@ -30,7 +30,7 @@
   <div class="cell wideonly"><span>Next chord</span><strong id="nextchord"></strong></div>
   <div class="cell"><label for="qloop">Loop <span id="nowloop"></span></label><select id="qloop"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></div>
 </div></div>
-<div id="front" role="group" aria-label="Front page"><button data-front="write">Write</button><button data-front="drums">Edit beat</button><button data-front="chords">Chords</button><button data-front="mine">My beats</button></div>
+<div id="front" role="group" aria-label="Front page"><button data-front="write">Write</button><button data-front="drums">Edit beat</button><button data-front="chords">Chords</button><button data-front="levels">Mix</button><button data-front="mine">My beats</button></div>
 <div hidden><select id="beat"></select><select id="line"></select><select id="comp"></select></div>
 
 <main>
@@ -70,7 +70,7 @@
 <h2 id="h-drums" class="full">Drums and bass</h2>
   <div class="tools" id="source"><div class="pick"><button id="brkprev" aria-label="Previous drum loop">‹</button><select id="brk" aria-label="Drum loop"></select><button id="brknext" aria-label="Next drum loop">›</button></div><span role="group" aria-label="Pattern bar"><button id="barA" aria-pressed="true">Bar A</button><button id="barB" aria-pressed="false">Bar B</button></span><button id="copyAB">Copy A to B</button><button id="clearbar">Clear</button><button id="morelanes" aria-pressed="false">More drums</button><button id="resetall">Reset sounds</button></div>
   <div id="grid"></div>
-  <div class="tools"><button class="lane" id="bassname" aria-pressed="true">Bass</button><select id="subinst" aria-label="Bass sound"></select><select id="sublen" aria-label="Bass note length"><option value="short">Short notes</option><option value="mid">Medium notes</option><option value="long">Long notes</option></select><input id="subvol" type="range" min="0" max="100" aria-label="Bass volume"><button data-adj="bass">Adjust</button><button id="subnew">New line</button><button id="subclear">Clear</button></div>
+  <div class="tools"><button class="lane" id="bassname" aria-pressed="true">Bass</button><select id="subinst" aria-label="Bass sound"></select><select id="sublen" aria-label="Bass note length"><option value="short">Short notes</option><option value="mid">Medium notes</option><option value="long">Long notes</option></select><div class="vol" data-vk="bass"><button data-step="-1" aria-label="Bass quieter">−</button><output></output><button data-step="1" aria-label="Bass louder">+</button></div><input id="subvol" type="range" min="0" max="150" aria-label="Bass volume"><button data-adj="bass">Adjust</button><button id="subnew">New line</button><button id="subclear">Clear</button></div>
   <div data-panel="bass" hidden></div>
   <div id="subgrid" aria-label="Bass notes"></div>
   <div class="full"><label>Kit for all drums<select id="kitall"></select></label></div>
@@ -86,6 +86,11 @@
 <section data-page="bass" class="band" aria-labelledby="h-bass" hidden>
 <div class="head"><div><h2 id="h-bass">Bass</h2><p class="intro">The low notes. They follow the chords.</p></div><div class="row"><button data-roll="bass">New bass part</button><button class="switch" data-on="bass"></button></div></div>
   <div class="cols"><div class="list" data-from="inst-bass"><h3>Bass sounds</h3><div></div></div><div class="list" data-from="line"><h3>Bass lines</h3><div></div></div></div>
+</section>
+
+<section data-page="levels" class="band" aria-labelledby="h-levels" hidden>
+  <div class="head"><h2 id="h-levels">Mix</h2><button id="flat">All back to normal</button></div>
+  <div id="levels"></div>
 </section>
 
 <section data-page="mine" id="mine" class="band" aria-labelledby="h-mine" hidden>

@@ -25,7 +25,9 @@ export const LANES = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: 
 export const PARTS = { kick: { n: "Kick", l: ["kick"] }, snare: { n: "Snare", l: ["snare", "ghost", "rim"] }, cym: { n: "Hats and cymbals", l: ["hat", "open", "ride", "crash"] } };
 const PART_OF = Object.fromEntries(Object.entries(PARTS).flatMap(([p, x]) => x.l.map((l) => [l, p])));
 export const kitFor = (song, lane) => song.parts?.[lane] ?? song.parts?.[PART_OF[lane]] ?? song.tracks.drums.inst;
-export const needs = (song) => [...new Set(TRACKS.filter((t) => song.tracks[t].on).flatMap((t) => (t === "drums" ? [song.tracks.drums.inst, ...Object.values(song.parts ?? {}), ...(LOOPS[song.brk] ? ["loops/" + song.brk] : [])] : [song.tracks[t].inst])))];
+export const needs = (song) => [...new Set(TRACKS.filter((t) => song.tracks[t].on).flatMap((t) => (t === "drums" ? [song.tracks.drums.inst, ...Object.values(song.parts ?? {}), ...(LOOPS[song.brk] ? ["loops/" + song.brk] : []), ...DRUM_LAYERS.map((k) => song.layer?.[k]).filter(Boolean)] : [song.tracks[t].inst, song.layer?.[t]].filter(Boolean))))];
+
+const DRUM_LAYERS = ["kick", "snare", "ghost", "rim", "hat", "open", "ride", "shaker", "perc"];
 export const TRACKS = ["drums", "bass", "keys", "lead", "pad"];
 export const TRACK_NAMES = { drums: "Drums", bass: "Bass", keys: "Chords", lead: "Soloist", pad: "Layer" };
 export const INSTRUMENTS = {
@@ -46,13 +48,13 @@ export const HIPHOP = {
   lead: ["horns", "strings", "sax", "mutetrumpet", "trumpet", "flute", "vibes", "guitar", "rhodes", "piano"],
   pad: ["strings", "rhodes", "wurli", "uprightpiano", "organ", "horns"],
   line: ["bb", "street", "slow", "head", "sync", "pocket", "long", "eight"],
-  comp: ["chop", "toll", "broken", "march", "hold", "push", "stab", "roll"],
+  comp: ["beat", "chop", "toll", "broken", "march", "hold", "push", "stab", "roll"],
   groove: ["Hip hop", "Soul", "Funk"],
 };
 export const isReggae = (style) => /eggae/.test(STYLES[style].group);
 export const fits = (style, kind, k) => (isReggae(style) ? kind !== "groove" || k === "Reggae" : HIPHOP[kind].includes(k));
 export const LINE_NAMES = { bb: "Boom bap loop", street: "Street", slow: "Slow and long", roots: "Roots reggae", ragga: "Ragga", head: "Head-nod", sync: "Syncopated", pocket: "Deep pocket", long: "Long notes", walk2: "Walking, half time", walk: "Walking", bossa: "Bossa", eight: "808 slides" };
-export const COMP_NAMES = { chop: "Sampler chops", toll: "Dark bells", broken: "Rolling notes", march: "Marching", hold: "Held chords", push: "Pushed chords", stab: "Stabs", charl: "Charleston", roll: "Rolled chords", bossa: "Bossa", skank: "Skank", skank2: "Double skank", dub: "Dub skank" };
+export const COMP_NAMES = { beat: "With the kick", chop: "Sampler chops", toll: "Dark bells", broken: "Rolling notes", march: "Marching", hold: "Held chords", push: "Pushed chords", stab: "Stabs", charl: "Charleston", roll: "Rolled chords", bossa: "Bossa", skank: "Skank", skank2: "Double skank", dub: "Dub skank" };
 const LEAD_RANGE = { horns: [55, 77], strings: [60, 82], organ: [60, 82], sax: [50, 74], mutetrumpet: [58, 82], trumpet: [57, 79], flute: [65, 90], vibes: [60, 84], guitar: [55, 79], rhodes: [62, 86], piano: [62, 86], nylon: [55, 79] };
 
 /* ---------- random, repeatable ---------- */
@@ -361,6 +363,19 @@ function pickGroove(style, bpm, seed) {
   return rng(seed).pick(near.length >= 6 ? near : all.slice(0, 8))[0];
 }
 /* ---------- the bass grid ---------- */
+// A line the studio wrote stays on the root and the fifth while chords play, so nothing rubs. Notes you draw are left alone.
+const calm = (song, r) => (r && song.tracks.keys.on && !song.mine ? (r >= 6 ? 7 : 3) : r);
+// Where the kick really lands in this bar: [step, milliseconds off the grid, how hard]
+function kicksIn(song, bar) {
+  const L = LOOPS[song.brk]; if (L && fromLoop(song, "kick")) { const at = (bar % L.bars) * 16, out = []; for (let s = 0; s < 16; s++) if (L.all.kick[at + s]) out.push([s, (Math.max(-30, Math.min(30, L.ms.kick[at + s])) * L.bpm) / song.bpm, L.all.kick[at + s]]); return out; }
+  return song.drums.kick.slice((bar % 2) * 16, (bar % 2) * 16 + 16).map((v, s) => [s, 0, v]).filter((k) => k[2]);
+}
+// Chords that suit the loop: its own swing, the note its kick rings on, and a list that fits the kind of beat.
+const DARK = ["0m 0m 8M 8M", "0m 8M 0m 7n", "0m 0m 5m 5m", "0m 0m 8M 10M", "0m 5m 8M 7n", "0m 0m 3M 10M", "0m 8M 5m 0m"], WARM = ["0m 5m 0m 5m", "0m 8M 5m 7n", "0m 3M 8M 7n", "8M 7n 0m 0m", "0m 5m 10M 3M", "5m 7n 0m 0m"];
+export function matchChords(s, seed = newSeed()) {
+  const L = LOOPS[s.brk]; if (!L) return s; const r = rng(seed), heavy = /Trap|Drill|Slow/.test(L.g); s.jazz = heavy ? 3 : L.g === "Lo-fi" ? 1 : 0; s.rate = 1; s.seeds = { ...s.seeds, chords: seed, keys: seed };
+  s.chords = s.mode === "major" ? makeChords("major", s.jazz, seed, "bbsoul") : parseProg(r.pick(heavy ? DARK : WARM), s.jazz); s.comp = r.pick(heavy ? ["beat", "beat", "hold"] : ["beat", "beat", "beat", "chop"]); return s;
+}
 export const SUB_ROWS = 8; // from two notes of the key below the root to five above it
 // With chords playing, the drawn line moves with them: the root row is always the root of the chord you hear.
 export function subNote(song, row, chord = null) {
@@ -369,7 +384,7 @@ export function subNote(song, row, chord = null) {
 }
 // Turns whatever the bass player does now into a drawing you can change.
 export function sketchBass(song) {
-  const out = Array(32).fill(0); if (song.sub) return [...song.sub];
+  const out = Array(32).fill(0); if (song.sub) return song.sub.map((r) => calm(song, r));
   for (const b of [0, 1]) for (const e of playBar({ ...song, solo: {}, tracks: { ...song.tracks, bass: { ...song.tracks.bass, on: true, solo: false } } }, b)) if (e.t === "bass") { let best = 1, far = 99; for (let r = 1; r <= SUB_ROWS; r++) { const x = Math.abs(mod12(subNote(song, r) - e.n + 6) - 6) + Math.abs(subNote(song, r) - e.n) / 100; if (x < far) { far = x; best = r; } } out[b * 16 + e.s] = best; }
   return out;
 }
@@ -381,7 +396,10 @@ export function subFor(kick, seed) {
   return out;
 }
 export function useLoop(s, id, seed = newSeed()) {
-  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.swap = {}; s.groove = null; s.swing = 50; for (const l in LANES) s.drums[l] = Array(32).fill(0);
+  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.swap = {}; s.groove = null; for (const l in LANES) s.drums[l] = Array(32).fill(0);
+  s.swing = L.swing; s.loose = Math.min(s.loose ?? 6, 6); s.mine = false;
+  if (!s.lock?.key && L.root >= 0) s.key = mod12(L.root + Math.round(12 * Math.log2(s.bpm / L.bpm)));
+  if (!s.lock?.keys) matchChords(s, seed);
   s.sub = subFor(L.hits.kick.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), seed); s.sublen = /Trap|Drill|Slow/.test(L.g) ? "long" : "mid"; return s;
 }
 // Puts a drummer's take in charge of the beat, and sketches it on the step grid so it can be edited from there.
@@ -439,7 +457,7 @@ export function reroll(song, t) {
 }
 export function newChords(song) {
   const s = structuredClone(song), was = JSON.stringify(s.chords);
-  for (let i = 0; i < 9; i++) { s.seeds.chords = newSeed(); s.chords = makeChords(s.mode, s.jazz, s.seeds.chords, s.style); if (JSON.stringify(s.chords) !== was) break; }
+  for (let i = 0; i < 9; i++) { if (LOOPS[s.brk]) { matchChords(s); if (JSON.stringify(s.chords) !== was) break; continue; } s.seeds.chords = newSeed(); s.chords = makeChords(s.mode, s.jazz, s.seeds.chords, s.style); if (JSON.stringify(s.chords) !== was) break; }
   return s;
 }
 export function setJazz(song, jazz) {
@@ -485,7 +503,7 @@ const near = (note, pc) => note + ((mod12(pc - note) + 6) % 12) - 6;
 
 // {t: track, s: step 0-15, o: offset in steps, ms: offset in ms, n: midi | k: drum lane, v: 0-1, d: length in steps}
 // The controls every single sound has. [name, lowest, highest, start, left word, right word]
-export const CONTROLS = { vol: ["Volume", 0, 100, 80], pan: ["Left or right", -100, 100, 0], tone: ["Dark or bright", -100, 100, 0], room: ["Room", 0, 100, 0], echo: ["Echo", 0, 100, 0], tune: ["Pitch", -12, 12, 0],
+export const CONTROLS = { vol: ["Volume", 0, 150, 80], pan: ["Left or right", -100, 100, 0], tone: ["Dark or bright", -100, 100, 0], room: ["Room", 0, 100, 0], echo: ["Echo", 0, 100, 0], tune: ["Pitch", -12, 12, 0],
   low: ["Low end", -100, 100, 0], mid: ["Body", -100, 100, 0], high: ["High end", -100, 100, 0], drive: ["Drive", 0, 100, 0], punch: ["Punch", -100, 100, 0], len: ["Length", 5, 100, 100] };
 export const control = (song, k, c) => { const v = song.ctl?.[k]?.[c], [, lo, hi, d] = CONTROLS[c]; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 // A looped track keeps repeating its own few bars while the rest of the band moves on.
@@ -544,9 +562,9 @@ function playBar(song, bar) {
   if (plays("bass") && song.sub) { // the line drawn on the bass grid
     const half = (bar % 2) * 16, on = song.sub.map((r, i) => (r ? i : -1)).filter((i) => i >= 0);
     for (let s = 0; s < 16; s++) {
-      const r = song.sub[half + s]; if (!r || (drop && s >= 8)) continue;
+      const r = calm(song, song.sub[half + s]); if (!r || (drop && s >= 8)) continue;
       const after = on.find((i) => i > half + s) ?? (on[0] ?? 0) + 32, gap = after - half - s;
-      ev.push({ t: "bass", s, o: swing(s), ms: 0, n: subNote(song, r, song.tracks.keys.on ? chord : null), v: s % 4 ? 0.86 : 0.95, d: Math.min(gap, { short: 1.5, mid: 4, long: 16 }[song.sublen] ?? 4) });
+      const lock = kicksIn(song, bar).find((k) => k[0] === s); ev.push({ t: "bass", s, o: lock ? 0 : swing(s), ms: lock?.[1] ?? 0, n: subNote(song, r, song.tracks.keys.on ? chord : null), v: s % 4 ? 0.86 : 0.95, d: Math.min(gap, { short: 1.5, mid: 4, long: 16 }[song.sublen] ?? 4) });
     }
   } else if (plays("bass")) {
     const r = rng(hash(song.seeds.bass, bar % (song.evolve ? 8 : 4))), bank = BASS[song.line], pat = S.riff && song.line in RIFFS ? bank[(hash(song.seeds.bass, 3) % (bank.length / 2)) * 2 + (bar % 2)] : bank[hash(song.seeds.bass, bar % 2, r() < 0.25 ? 1 : 0) % bank.length];
@@ -566,17 +584,22 @@ function playBar(song, bar) {
 
   const voices = voicings(song);
   if (plays("keys")) {
-    const r = rng(hash(song.seeds.keys, bar % 4)), bank = COMP[song.comp];
+    const r = rng(hash(song.seeds.keys, bar % 4)), bank = COMP[song.comp] ?? COMP.hold;
     let pat = S.riff && bank.length % 2 === 0 ? bank[(hash(song.seeds.keys, 3) % (bank.length / 2)) * 2 + (bar % 2)] : bank[hash(song.seeds.keys, bar % (song.evolve ? 4 : 2)) % bank.length];
     if (song.rate === 2 && !S.riff && bar % 2 === 1 && pat.length === 1) pat = [[8, 7, 0.5, 1]];
-    for (const [s, d, v, rollBy, one] of pat) {
+    const lead = song.comp === "beat" ? kicksIn(song, bar) : null;
+    if (lead) { // on the kicks that matter: the first of the bar, and up to two more with room around them, never on top of the snare
+      const pickd = []; for (const [s, ms, v] of [[0, lead.find((k) => k[0] === 0)?.[1] ?? 0, 1], ...lead]) if (!pickd.length || (s - pickd.at(-1)[0] >= 5 && s !== 12 && v > 0.5 && pickd.length < 3)) pickd.push([s, ms]);
+      pat = pickd.map(([s, ms], i) => [s, (pickd[i + 1]?.[0] ?? 16) - s - (i === pickd.length - 1 ? 0.4 : 0.8), i ? 0.66 : 0.84, 0, undefined, ms]);
+    }
+    for (const [s, d, v, rollBy, one, on] of pat) {
       if (drop && s >= 8) continue;
       const all = voices[ci], notes = one === undefined ? all : [all[(one % 10) % all.length] + (one >= 10 ? 12 : 0)];
       if (song.tracks.keys.inst.startsWith("skank")) { // up-stroke: three high strings, top one first
         const top = [...new Set(all.map((n) => (n < 55 ? n + 12 : n > 78 ? n - 12 : n)))].sort((a, b) => b - a).slice(0, 3);
         top.forEach((n, i) => ev.push({ t: "keys", s, o: swing(s), ms: late * 0.5 + i * 7 + jit(800 + s, 6), n, v: v * (0.94 + r() * 0.1), d: Math.min(d, 2), rr: s >> 2 })); continue;
       }
-      notes.forEach((n, i) => ev.push({ t: "keys", s, o: swing(s), ms: late + (rollBy ? i * 14 * rollBy : i * 3) + jit(800 + s, 8), n, v: v * (i === notes.length - 1 ? 1 : 0.82) * (0.93 + r() * 0.12), d }));
+      notes.forEach((n, i) => ev.push({ t: "keys", s, o: on === undefined ? swing(s) : 0, ms: (on ?? late) + (rollBy ? i * 14 * rollBy : i * 3) + jit(800 + s, 8), n, v: v * (i === notes.length - 1 ? 1 : 0.82) * (0.93 + r() * 0.12), d }));
     }
   }
   if (plays("pad") && /eggae/.test(S.group) && song.tracks.pad.inst === "organ") { // the bubble: left, right, left, and rest on the beat
@@ -588,6 +611,11 @@ function playBar(song, bar) {
     const quiet = mix && mix.lead < 1, block = Math.floor(bar / 4), dens = quiet ? 0 : song.dens;
     if (S.hook) { if (mix ? !quiet : song.dens || block % 2 === 0) for (const e of hookPhrase(song, bar)) ev.push({ t: "lead", s: e.s, o: swing(e.s), ms: 8 * L, n: e.n, v: e.v, d: e.d }); }
     else if (!quiet || block % 2 === 1) for (const e of leadPhrase(song, block * 4, dens)) if (e.bar === bar % 4) ev.push({ t: "lead", s: e.s, o: e.g ? swing(e.s) - 0.35 : swing(e.s), ms: 18 * L + 4 + jit(900 + e.s, 8), n: e.n, v: e.v, d: e.d });
+  }
+  for (const [k, inst] of Object.entries(song.layer ?? {})) { // a second sound that plays exactly what the first one plays
+    if (!inst) continue;
+    if (fromLoop(song, k) && plays("drums")) { const at = (bar % real.bars) * 16; for (let s = 0; s < (drop ? 8 : 16); s++) if (real.all[k][at + s]) ev.push({ t: "drums", s, o: 0, ms: (real.ms[k][at + s] * real.bpm) / song.bpm, k, v: real.all[k][at + s], rr: s, lay: true }); }
+    else ev.push(...ev.filter((e) => !e.lay && (e.k ?? e.t) === k).map((e) => ({ ...e, lay: true })));
   }
   return ev.filter((e) => e.t !== "drums" || heard(e.k));
 }
