@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "qwen-tts": {
+      "command": "uv",
+      "args": ["run", "--script", "tools/qwen-tts/server.py"]
+    },
+    "openvoice": {
+      "command": "uv",
+      "args": ["run", "--script", "tools/openvoice/server.py"]
+    }
+  }
+}
