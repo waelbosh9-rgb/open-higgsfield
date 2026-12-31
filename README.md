@@ -68,6 +68,26 @@ Next.js 16 App Router on Vercel · React 19 · plain CSS · Zustand · pnpm
   hairline, in the strip the composer already reserves.
 - **Empty states** that hand you a starter prompt instead of a blank grid.
 
+### Clips (`/clips`)
+
+- **Any source.** Paste links from YouTube, Twitch, TikTok, Facebook or any site
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) reads, or drop in a file.
+- **Finds the moments.** Sudden volume, movement, laughter, fast talking and
+  YouTube's own "most replayed" curve. With a Claude key, Claude also reads the
+  transcript and picks moments that make sense on their own.
+- **Any language, dialect or country.** Titles, descriptions and hashtags come in
+  the way the people in the video speak, or in any dialect you name.
+- **Cut to publish.** 1080×1920, subject-following crop, burned word-by-word
+  captions in any script, sound at −14 LUFS.
+- **Enhance voice.** One click takes out noise and lifts the voice: ElevenLabs
+  voice isolation with a key, a built-in cleaner without one.
+- **Publishing.** YouTube upload, Facebook Page reel, TikTok inbox draft. Twitch is
+  a source only; its API takes no uploads.
+- **Rights.** Publishing stays locked until you say the video is yours, permitted
+  or Creative Commons (checked against the site). Re-encoding or cropping does not
+  change who owns a video, and this studio does not try to hide it from copyright
+  checks.
+
 ### State and errors
 
 - **History persists** in IndexedDB in this browser (60 records). Favorites are
@@ -117,6 +137,27 @@ HF_API_BASE_URL=                      # generation API origin, server only
 OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
 ```
 
+### Clip studio
+
+On your own computer, with [ffmpeg](https://ffmpeg.org/download.html) and
+[yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) installed:
+
+```bash
+pnpm clips          # http://localhost:3000/clips, reachable from this computer only
+```
+
+On a server, use the `Dockerfile`. It needs a disk at `/data` and a password:
+
+```bash
+docker build -t clips .
+docker run -p 3000:3000 -e CLIPS_PASSWORD=choose-one -v clips:/data clips
+```
+
+More processors mean more clips cut at once. The clip studio needs a long-running
+server with a disk, so it stays closed on serverless hosts such as Vercel; the rest
+of the studio runs there as before. Keys for Claude, ElevenLabs and the publishing
+platforms go in Settings inside `/clips`, or in the environment (`.env.example`).
+
 ### Commands
 
 | Command | What it does |
@@ -124,6 +165,9 @@ OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
 | `pnpm dev` | Dev server on port 3000 |
 | `pnpm build` | Production build |
 | `pnpm start` | Serve the production build |
+| `pnpm clips` | Dev server with the clip studio open, this computer only |
+| `pnpm test` | Tests of the clip studio |
+| `pnpm typecheck` | Type-check |
 | `pnpm brand` | Rebuild the icons and OG card in `public/` |
 
 ---
@@ -132,10 +176,14 @@ OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
 
 ```
 src/
-  app/          /  is the full-viewport studio and the only page
+  app/          /  is the full-viewport studio
+                /clips is the clip studio, /api/clips its server
                 /api/blob issues upload tokens
                 base.css owns the document canvas
   generation/   generate requests, server actions, API mapping, catalog, stores
+  clips/        engine/ picks, frames and captions (pure functions)
+                server/ fetches, listens, renders and publishes
+                ui/ the page
   openhiggsfield/
                 the studio surface: composer, gallery, viewer, model picker,
                 settings, asset picker, selection bar — and openhiggsfield.css

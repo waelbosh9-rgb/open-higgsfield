@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { VIEWS, VIEW_LABELS, type GalleryView } from "./data";
@@ -118,6 +119,12 @@ export function Topbar({
             );
           })}
         </div>
+      </div>
+
+      <div className="ohf-bar ohf-enter-1">
+        <Link href="/clips" prefetch={false} className="ohf-tab" title="Cut clips from a long video">
+          Clips
+        </Link>
       </div>
 
       {/* Generations run on the visitor's own platform key, so this both states

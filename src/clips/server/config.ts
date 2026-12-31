@@ -1,0 +1,104 @@
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import path from "node:path";
+
+import { SECRET_FIELDS, type SecretField } from "../types.ts";
+
+export const DATA_DIR = path.resolve(
+  /* turbopackIgnore: true */ process.env.CLIPS_DATA_DIR || path.join(process.cwd(), "data", "clips"),
+);
+export const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
+export const FFPROBE = process.env.FFPROBE_PATH || "ffprobe";
+export const YTDLP = process.env.YTDLP_PATH || "yt-dlp";
+
+/** Longest source accepted. A day-long stream would fill the disk first. */
+export const MAX_SOURCE_SECONDS = 6 * 60 * 60;
+export const MAX_UPLOAD_BYTES = 20 * 1024 ** 3;
+
+/** Processors this process may really use. In a container Node counts the whole
+    host, which would start far more work than the plan allows. */
+function processors(): number {
+  try {
+    const [quota, period] = readFileSync("/sys/fs/cgroup/cpu.max", "utf8").trim().split(" ").map(Number);
+    if (quota && period) return Math.max(1, Math.min(availableParallelism(), Math.round(quota / period)));
+  } catch {
+    /* Not a Linux container. */
+  }
+  return availableParallelism();
+}
+const CORES = processors();
+
+/** Clips cut at once. x264 scales poorly past a few threads at this size, so a
+    big machine is used by cutting more clips side by side. */
+export const RENDER_SLOTS = Math.max(
+  1,
+  Number(process.env.CLIPS_RENDER_SLOTS) || Math.min(12, Math.max(2, Math.floor(CORES / 3))),
+);
+export const RENDER_THREADS = Math.max(2, Math.floor(CORES / RENDER_SLOTS));
+export const PROJECT_SLOTS = Math.max(1, Number(process.env.CLIPS_PROJECT_SLOTS) || 2);
+
+const ENV_NAMES: Record<SecretField, string> = {
+  anthropicApiKey: "ANTHROPIC_API_KEY",
+  elevenlabsApiKey: "ELEVENLABS_API_KEY",
+  youtubeClientId: "YOUTUBE_CLIENT_ID",
+  youtubeClientSecret: "YOUTUBE_CLIENT_SECRET",
+  tiktokClientKey: "TIKTOK_CLIENT_KEY",
+  tiktokClientSecret: "TIKTOK_CLIENT_SECRET",
+  facebookAppId: "FACEBOOK_APP_ID",
+  facebookAppSecret: "FACEBOOK_APP_SECRET",
+  siteCookies: "CLIPS_SITE_COOKIES",
+};
+
+export function ensureDir(dir: string): string {
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export function writeJson(file: string, value: unknown, mode = 0o600): void {
+  ensureDir(path.dirname(file));
+  const temp = `${file}.${randomBytes(4).toString("hex")}.tmp`;
+  writeFileSync(temp, JSON.stringify(value), { mode });
+  renameSync(temp, file);
+}
+
+export function readJson<T>(file: string): T | null {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+const secretsFile = () => path.join(DATA_DIR, "secrets.json");
+
+/** A value set in the environment wins over one saved from the settings panel. */
+export function secret(field: SecretField): string | null {
+  const fromEnv = process.env[ENV_NAMES[field]]?.trim();
+  if (fromEnv) return fromEnv;
+  return readJson<Partial<Record<SecretField, string>>>(secretsFile())?.[field]?.trim() || null;
+}
+
+export function saveSecrets(input: Record<string, unknown>): void {
+  const current = readJson<Partial<Record<SecretField, string>>>(secretsFile()) ?? {};
+  for (const field of SECRET_FIELDS) {
+    const value = input[field];
+    if (typeof value !== "string") continue;
+    if (value.trim()) current[field] = value.trim();
+    else delete current[field];
+  }
+  writeJson(secretsFile(), current);
+}
+
+/** yt-dlp takes cookies as a file, and rewrites the file it is given. */
+export function cookiesFile(): string | null {
+  const text = secret("siteCookies");
+  if (!text) return null;
+  const file = path.join(ensureDir(DATA_DIR), "cookies.txt");
+  const body = text.startsWith("# ") ? text : `# Netscape HTTP Cookie File\n${text}`;
+  if (!existsSync(file) || !readFileSync(file, "utf8").startsWith(body)) {
+    writeFileSync(file, `${body}\n`, { mode: 0o600 });
+    chmodSync(file, 0o600);
+  }
+  return file;
+}

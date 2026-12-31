@@ -1,0 +1,121 @@
+import { randomBytes } from "node:crypto";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import path from "node:path";
+
+import type { Clip, Project, Transcript } from "../types.ts";
+import { DATA_DIR, ensureDir, readJson, writeJson } from "./config.ts";
+
+/* One folder per project, one JSON file in it. The map is the live copy and the
+   file is what survives a restart. It hangs off globalThis because the dev
+   server loads this module once per route. */
+
+interface Entry {
+  project: Project;
+  abort: AbortController;
+}
+
+const shared = globalThis as typeof globalThis & { __clipsStore?: Map<string, Entry> };
+
+export function newId(): string {
+  return randomBytes(8).toString("hex");
+}
+
+export function isId(value: string): boolean {
+  return /^[0-9a-f]{16}$/.test(value);
+}
+
+const root = () => path.join(DATA_DIR, "projects");
+
+export function projectDir(id: string): string {
+  if (!isId(id)) throw new Error("Bad project id");
+  return path.join(root(), id);
+}
+
+function entries(): Map<string, Entry> {
+  if (shared.__clipsStore) return shared.__clipsStore;
+  const map = new Map<string, Entry>();
+  shared.__clipsStore = map;
+  if (!existsSync(root())) return map;
+  for (const id of readdirSync(root())) {
+    if (!isId(id)) continue;
+    const project = readJson<Project>(path.join(root(), id, "project.json"));
+    if (!project) continue;
+    /* Work in flight died with the old process. Saying so beats a progress bar
+       that never moves again. */
+    if (project.stage !== "ready" && project.stage !== "failed") {
+      project.stage = "failed";
+      project.error = "The server restarted during this video. Press Try again.";
+    }
+    for (const clip of project.clips) {
+      if (clip.status === "queued" || clip.status === "rendering") {
+        clip.status = "failed";
+        clip.error = "The server restarted during this cut. Cut it again.";
+      }
+      for (const publication of clip.publications) {
+        if (publication.state !== "uploading") continue;
+        publication.state = "failed";
+        publication.note = "The server restarted during the upload. Check the platform before sending it again.";
+      }
+    }
+    map.set(id, { project, abort: new AbortController() });
+  }
+  return map;
+}
+
+export function listProjects(): Project[] {
+  return [...entries().values()].map((e) => e.project).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export function getProject(id: string): Project | null {
+  return entries().get(id)?.project ?? null;
+}
+
+export function getClip(project: Project, clipId: string): Clip | null {
+  return project.clips.find((clip) => clip.id === clipId) ?? null;
+}
+
+export function abortSignal(id: string): AbortSignal {
+  const entry = entries().get(id);
+  if (!entry) throw new Error("This project was deleted");
+  return entry.abort.signal;
+}
+
+export function addProject(project: Project): void {
+  ensureDir(projectDir(project.id));
+  entries().set(project.id, { project, abort: new AbortController() });
+  save(project);
+}
+
+export function save(project: Project): void {
+  /* A deleted project must not write its folder back into existence. */
+  if (entries().get(project.id)?.project !== project) return;
+  writeJson(path.join(projectDir(project.id), "project.json"), project);
+}
+
+export function removeProject(id: string): void {
+  const entry = entries().get(id);
+  if (!entry) return;
+  entry.abort.abort();
+  entries().delete(id);
+  rmSync(projectDir(id), { recursive: true, force: true, maxRetries: 3 });
+}
+
+export function saveTranscript(id: string, transcript: Transcript): void {
+  writeJson(path.join(projectDir(id), "transcript.json"), transcript);
+}
+
+export function loadTranscript(id: string): Transcript | null {
+  return readJson<Transcript>(path.join(projectDir(id), "transcript.json"));
+}
+
+export function sourceFile(id: string): string | null {
+  const dir = projectDir(id);
+  if (!existsSync(dir)) return null;
+  const name = readdirSync(dir).find((file) => /^source\.(mp4|mkv|webm|mov|m4v|avi|ts|flv)$/.test(file));
+  return name ? path.join(dir, name) : null;
+}
+
+export function clipFile(id: string, clipId: string, kind: "mp4" | "jpg"): string {
+  if (!isId(clipId)) throw new Error("Bad clip id");
+  return path.join(projectDir(id), `${clipId}.${kind}`);
+}
