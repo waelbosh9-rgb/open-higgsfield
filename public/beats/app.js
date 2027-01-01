@@ -1,19 +1,21 @@
 import * as M from "./music.js";
 import { READY } from "./ready.js";
+import { arabic, ARABIC, plainAr, rhymeAr, syllablesAr, tr, understand } from "./ar.js";
 import { Engine, toMp3, toWav, toWav24, toZip } from "./engine.js";
 
 const $ = (id) => document.getElementById(id), KEY = "sixteens:v1", clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch { return false; } } };
 const SAMPLE = "Late train humming with the rain on the glass\nGot a pocket full of pages and a dream built to last\nBassline walking while I'm chasing the past\nEvery quiet little minute put a flame to the match";
+const SAMPLE_AR = "ماشي بالليل والنيل قدامي\nكاتب حروفي وشايل أحلامي\nالبيت شغّال والدنيا أمامي\nمن أول بار لآخر كلامي", isSample = (t) => t === SAMPLE || t === SAMPLE_AR;
 const eng = new Engine();
-let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true, only: true, front: "write", genre: "", real: true, chords: false, recent: [], heard: [], lent: [], keepsounds: false, kind: "", want: ["mix", "stems", "midi", "midis"] }, half = 0, sel = -1, saveTimer;
+let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true, only: true, front: "write", genre: "", real: true, chords: false, recent: [], heard: [], lent: [], keepsounds: false, lang: "", kind: "", want: ["mix", "stems", "midi", "midis"] }, half = 0, sel = -1, saveTimer;
 
 /* ---------- themes ---------- */
 // A theme is a set of colours (in style.css) and the picture at the top. The colours change at once, on every page.
 const THEMES = {
   legends: { n: "2Pac and Biggie", bar: "#e7b23c" },
-  studio: { n: "Record studio", bar: "#1a120c", pic: "split" }, club: { n: "Night club", bar: "#070f15", pic: "beat" }, york: { n: "New York night", bar: "#0b0d10", pic: "write" }, purple: { n: "Purple tape", bar: "#110a1c", pic: "save" }, west: { n: "West coast", bar: "#170c10", pic: "time" }, machine: { n: "Drum machine", bar: "#dcd7ca", pic: "drums" },
+  sudan: { n: "Sudan", bar: "#1c0f08", pic: "meroe" }, studio: { n: "Record studio", bar: "#1a120c", pic: "split" }, club: { n: "Night club", bar: "#070f15", pic: "beat" }, york: { n: "New York night", bar: "#0b0d10", pic: "write" }, purple: { n: "Purple tape", bar: "#110a1c", pic: "save" }, west: { n: "West coast", bar: "#170c10", pic: "time" }, machine: { n: "Drum machine", bar: "#dcd7ca", pic: "drums" },
 };
 function dress(k) {
   if (!THEMES[k]) k = "legends"; const t = THEMES[k], at = (SHOT[t.pic]?.[1] ?? "50% 30%"); ui.theme = k; document.body.dataset.theme = k; document.querySelector("meta[name=theme-color]").content = t.bar;
@@ -23,18 +25,22 @@ function dress(k) {
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set({ song, ui }), 250); };
 addEventListener("pagehide", () => { if (song) store.set({ song, ui }); });
 const say = (t) => { $("tagline").textContent = t; };
+// A beat can come from a code somebody sent, so nothing in it is trusted: only names the app knows, and numbers inside their limits.
+const own = (o, k) => (typeof k === "string" || typeof k === "number" ? Object.hasOwn(o, k) : false), num = (x, a, b) => typeof x === "number" && x >= a && x <= b, whole = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, steps = (l, a, b) => Array.isArray(l) && l.length === 32 && l.every((x) => num(x, a, b));
+const FIELDS = ["v", "style", "groove", "parts", "mute", "ctl", "solo", "seeds", "key", "mode", "bpm", "swing", "loose", "jazz", "rate", "comp", "line", "dens", "form", "evolve", "drops", "fx", "lock", "tracks", "drums", "chords", "only", "brk", "swap", "mix", "sub", "sublen", "mine", "layer", "loops", "modern", "rolls", "slide", "five", "hand", "title"];
 function validSong(s) {
   try {
-    if (!s || !M.STYLES[s.style] || !M.FORMS[s.form] || !M.MODES[s.mode] || !(s.key >= 0 && s.key < 12) || !(s.bpm >= 50 && s.bpm <= 190) || !s.chords.length || s.chords.length > 8) return false;
-    if (s.chords.some((c) => !M.QUALITIES[c.q] || !(c.r >= 0 && c.r < 12)) || M.TRACKS.some((t) => !M.INSTRUMENTS[t][s.tracks[t].inst] || !(s.tracks[t].vol >= 0)) || Object.keys(M.LANES).some((l) => s.drums[l].length !== 32)) return false;
-    const base = M.newSong({ seed: 1, style: s.style }); for (const k in base.fx) if (!(s.fx[k] >= 0 && s.fx[k] <= 100)) return false;
-    if (s.title != null && typeof s.title !== "string") return false;
-    if (s.groove != null && !M.GROOVES[s.groove] || Object.values(s.parts ?? {}).some((k) => !M.INSTRUMENTS.drums[k])) return false;
-    if (Object.entries(s.layer ?? {}).some(([k, i]) => !(M.TRACKS.includes(k) ? M.INSTRUMENTS[k] : M.INSTRUMENTS.drums)[i])) return false;
-    if (s.sub != null && !(Array.isArray(s.sub) && s.sub.length === 32 && s.sub.every((r) => r >= 0 && r <= M.SUB_ROWS))) return false;
-    if (Object.values(s.mix ?? {}).some((id) => !M.LOOPS[id])) return false;
-    if ((s.modern && !M.MODERN[s.modern]) || [s.rolls, s.slide].some((l) => l != null && !(Array.isArray(l) && l.length === 32 && l.every((x) => Number.isFinite(x) && Math.abs(x) <= 24)))) return false;
-    M.renderBar(s, 0); return true;
+    if (!s || typeof s !== "object" || Object.keys(s).some((k) => !FIELDS.includes(k))) return false;
+    if (!own(M.STYLES, s.style) || !own(M.FORMS, s.form) || !own(M.MODES, s.mode) || !whole(s.key, 0, 11) || !num(s.bpm, 50, 190) || !Array.isArray(s.chords) || !s.chords.length || s.chords.length > 8) return false;
+    if (s.chords.some((c) => !own(M.QUALITIES, c.q) || !whole(c.r, 0, 11)) || M.TRACKS.some((t) => !own(M.INSTRUMENTS[t], s.tracks[t].inst) || !num(s.tracks[t].vol, 0, 150)) || Object.keys(s.tracks).some((t) => !M.TRACKS.includes(t)) || Object.keys(M.LANES).some((l) => !steps(s.drums[l], 0, 1)) || Object.keys(s.drums).some((l) => !own(M.LANES, l))) return false;
+    const base = M.newSong({ seed: 1, style: s.style }); for (const k in base.fx) if (!num(s.fx[k], 0, 100)) return false;
+    if (![1, 2].includes(s.rate) || ![0, 1, 2, 3].includes(s.jazz) || !num(s.swing, 50, 75) || !num(s.loose, 0, 100) || ![0, 1, 2].includes(s.dens) || !own(M.COMP_NAMES, s.comp) || !own(M.LINE_NAMES, s.line) || Object.values(s.seeds).some((x) => !Number.isFinite(x))) return false;
+    if (s.title != null && (typeof s.title !== "string" || s.title.length > 80)) return false; if (s.sublen != null && !["short", "mid", "long"].includes(s.sublen)) return false;
+    if ((s.groove != null && !whole(s.groove, 0, M.GROOVES.length - 1)) || Object.values(s.parts ?? {}).some((k) => !own(M.INSTRUMENTS.drums, k))) return false;
+    if (Object.entries(s.layer ?? {}).some(([k, i]) => !own(M.TRACKS.includes(k) ? M.INSTRUMENTS[k] : M.INSTRUMENTS.drums, i))) return false;
+    if ((s.brk != null && !own(M.LOOPS, s.brk) && !/^(lofi[56]|boomb6)$/.test(s.brk)) || Object.values(s.mix ?? {}).some((id) => !own(M.LOOPS, id)) || (s.sub != null && !steps(s.sub, 0, M.SUB_ROWS)) || (s.modern != null && !own(M.MODERN, s.modern)) || (s.rolls != null && !steps(s.rolls, 0, 9)) || (s.slide != null && !steps(s.slide, -12, 12))) return false;
+    if (s.five != null && !(Array.isArray(s.five) && s.five.length === 5 && s.five.every((x) => whole(x, 0, 11)))) return false; if (Object.values(s.ctl ?? {}).some((c) => Object.entries(c ?? {}).some(([k, v]) => !own(M.CONTROLS, k) || !Number.isFinite(v)))) return false;
+    M.renderBar(s, 0); M.renderBar(s, 1); return true;
   } catch { return false; }
 }
 // Show the change now; if a new instrument is still downloading, its old one covers until it lands.
@@ -66,7 +72,7 @@ function setOnly(only) { ui.only = only; if (only) for (const t of TUNES) ui[EXT
 // Every hip hop style draws from its own shelf of real loops; words like "drill" or "lo-fi" pick the shelf.
 const GENRES = [...new Set(Object.values(M.LOOPS).map((l) => l.g))], LOOK = { "Boom bap": "bbraw", "Old school": "golden", "Lo-fi": "lofi", "Slow and heavy": "nyslow", Trap: "trap", Drill: "trap" };
 const SHELF = { bbraw: "Boom bap", bbsoul: "Boom bap", boombap: "Boom bap", nystreet: "Boom bap", nyanthem: "Old school", nyslow: "Slow and heavy", golden: "Old school", lofi: "Lo-fi", drunk: "Lo-fi", trap: "Trap" };
-const heardModern = (t) => [[/drill/, "drill"], [/rage|hyper/, "rage"], [/plug/, "plugg"], [/jersey|club/, "jersey"], [/detroit|flint/, "detroit"], [/melodic|guitar trap|emo/, "melodic"], [/cloud|ethereal/, "cloud"], [/south|crunk|bounce|atl/, "south"], [/west|cali|hyphy|g.?funk/, "west"], [/dark street|grimy|gritty/, "street"], [/memphis|phonk|cowbell/, "memphis"], [/trap|atlanta|808|modern|new school/, "trap"]].find(([re]) => re.test(t.toLowerCase()))?.[1];
+const heardModern = (t) => [[/khartoum|sudani? boom/, "khartoum"], [/tum ?tum/, "tumtum"], [/zan+i?g/, "zanig"], [/nile|nubi/, "nile"], [/sudan/, "sudani"], [/drill/, "drill"], [/rage|hyper/, "rage"], [/plug/, "plugg"], [/jersey|club/, "jersey"], [/detroit|flint/, "detroit"], [/melodic|guitar trap|emo/, "melodic"], [/cloud|ethereal/, "cloud"], [/south|crunk|bounce|atl/, "south"], [/west|cali|hyphy|g.?funk/, "west"], [/dark street|grimy|gritty/, "street"], [/memphis|phonk|cowbell/, "memphis"], [/trap|atlanta|808|modern|new school/, "trap"]].find(([re]) => re.test(t.toLowerCase()))?.[1];
 const heardGenre = (t) => [[/drill/, "Drill"], [/trap|atlanta|808/, "Trap"], [/lo-?fi|chill/, "Lo-fi"], [/old.?school|80s|golden/, "Old school"], [/slow|south|memphis|gangsta|west/, "Slow and heavy"], [/boom.?bap|90s|new york|hip.?hop|rap/, "Boom bap"]].find(([re]) => re.test(t.toLowerCase()))?.[1];
 let nextUp = null; // the next beat is chosen and loaded while this one plays, so it starts at once: { id, mix }
 // A loop does not come back until most of the others have had their turn. Two beats in three borrow the kick or the hats of another real loop.
@@ -105,7 +111,7 @@ function fresh(opts = {}, words) {
 const kindOf = (b) => M.MODERN[b[1]]?.n ?? M.LOOPS[b[1]].g, KINDS = [...new Set(READY.map(kindOf))];
 function drawReady() {
   $("kinds").innerHTML = ["", ...KINDS].map((k) => `<button data-kind="${esc(k)}" aria-pressed="${k === ui.kind}">${k || "All"}</button>`).join("");
-  $("ready").innerHTML = READY.map((b, i) => [b, i]).filter(([b]) => !ui.kind || kindOf(b) === ui.kind).map(([b, i]) => `<button data-beat="${i}"><b>${esc(b[0])}</b><small>${kindOf(b)}, ${b[6]}${b[3] ? ", chords" : " BPM"}</small></button>`).join(""); markReady();
+  $("ready").innerHTML = READY.map((b, i) => [b, i]).filter(([b]) => !ui.kind || kindOf(b) === ui.kind).map(([b, i]) => `<button data-beat="${i}"><b>${esc(b[0])}</b><small>${kindOf(b)}, ${b[6]}${M.MODERN[b[1]]?.group ? ", melody" : b[3] ? ", chords" : " BPM"}</small></button>`).join(""); markReady();
 }
 const markReady = () => { for (const b of $("ready").children) { const on = READY[b.dataset.beat][0] === song?.title; if ((b.getAttribute("aria-pressed") === "true") !== on) press(b, on); } };
 // The very same beat every time. Everything can still be changed afterwards.
@@ -132,7 +138,7 @@ function build() {
   $("grid").innerHTML = Object.entries(M.LANES).map(([k, n]) => `<div class="ln" data-ln="${k}"><button class="lane" data-lane="${k}" aria-pressed="true">${n}</button><div class="pick"><button data-flip="-1" aria-label="Previous ${n} sound">‹</button><select data-lk="${k}" aria-label="${n} sound"></select><button data-flip="1" aria-label="Next ${n} sound">›</button></div><div class="vol" data-vk="${k}"><button data-step="-1" aria-label="${n} quieter">−</button><output></output><button data-step="1" aria-label="${n} louder">+</button></div><button data-adj="${k}" aria-expanded="false">Adjust</button><div class="st">${steps(() => `data-l="${k}"`)}</div><div data-panel="${k}" hidden></div></div>`).join("");
   $("subgrid").innerHTML = Array.from({ length: M.SUB_ROWS }, (_, i) => M.SUB_ROWS - i).map((r) => `<div class="sr"><b data-note="${r}"></b><div class="st">${steps(() => `data-r="${r}"`)}</div></div>`).join("");
   $("brk").innerHTML = `<option value="">None, only my pattern</option>` + GENRES.map((g) => `<optgroup label="${g}">${Object.entries(M.LOOPS).filter(([, l]) => l.g === g).map(([id, l]) => `<option value="${id}">${l.n}, ${Math.round(l.bpm)} BPM</option>`).join("")}</optgroup>`).join("");
-  $("genre").innerHTML = `<option value="">Any hip hop</option><optgroup label="Modern">${Object.entries(M.MODERN).map(([k, m]) => `<option value="m:${k}">${m.n}</option>`).join("")}</optgroup><optgroup label="Classic">${GENRES.map((g) => `<option value="${g}">${g}${modernOf(g) ? " loops" : ""}</option>`).join("")}</optgroup>`;
+  $("genre").innerHTML = `<option value="">Any hip hop</option><optgroup label="Sudanese">${Object.entries(M.MODERN).filter(([, m]) => m.group).map(([k, m]) => `<option value="m:${k}">${m.n}</option>`).join("")}</optgroup><optgroup label="Modern">${Object.entries(M.MODERN).filter(([, m]) => !m.group).map(([k, m]) => `<option value="m:${k}">${m.n}</option>`).join("")}</optgroup><optgroup label="Classic">${GENRES.map((g) => `<option value="${g}">${g}${modernOf(g) ? " loops" : ""}</option>`).join("")}</optgroup>`;
   $("kitall").innerHTML = `<option value="">From the loop</option>` + Object.entries(M.INSTRUMENTS.drums).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
   $("subinst").innerHTML = ["sub", "eight", "hard808", "drill808", ...Object.keys(M.INSTRUMENTS.bass).filter((k) => !["sub", "eight", "hard808", "drill808"].includes(k))].map((k) => `<option value="${k}">${M.INSTRUMENTS.bass[k]}</option>`).join("");
   eng.pack.then((p) => { packed = p; for (const el of $("grid").querySelectorAll("[data-lk]")) { const k = el.dataset.lk; el.innerHTML = `<option value="">Same as the kit</option>` + Object.entries(M.INSTRUMENTS.drums).filter(([id]) => p[id]?.some((z) => z.k === k)).map(([id, n]) => `<option value="${id}">${n}</option>`).join(""); } drawEdit(); }).catch(() => {});
@@ -255,7 +261,7 @@ async function saveSound(k) {
   try { const buf = await eng.render(s, n, { only: isDrum(k) ? "drums" : k, onProgress: (p) => msg(`Making ${name.toLowerCase()}, ${Math.round(p * 100)}%`) }); await saveFile(`${fileName()}-${name.toLowerCase().replace(/\W+/g, "-")}.wav`, new Blob([toWav(buf)], { type: "audio/wav" })); msg(`${name} saved, ${n} ${n === 1 ? "bar" : "bars"}.`); }
   catch (e) { msg(e?.code === "declined" ? "Not saved." : e?.message ? `${name} was not saved. ${e.message}` : `${name} was not saved. Try again.`); } finally { saving = false; drawSheet(); }
 }
-const SHOT = {"beat": ["Grandmaster Flash, Meltdown Festival, 2014. Photo: Victor Frankowski / Southbank Centre, CC BY 2.0", "50% 24%"], "time": ["DJ Gruff on the decks. Photo: Cecily bang, CC BY-SA 4.0", "50% 50%"], "drums": ["J Dilla's Akai MPC3000, Smithsonian. Photo: Smithsonian Institution, CC0", "50% 42%"], "bass": ["Damian Marley, Boardmasters, 2022. Photo: Raph_PH, CC BY 2.0", "50% 16%"], "chords": ["Grandmaster Flash, Positivus Festival, 2017. Photo: Krists Luhaers, CC BY 2.0", "50% 60%"], "melody": ["Wu-Tang Clan, Glastonbury, 2019. Photo: Simoncromptonreid, CC BY-SA 4.0", "50% 22%"], "write": ["Nas, 80/35 festival, 2016. Photo: Max Goldberg, CC BY 2.0", "50% 30%"], "split": ["Radio studio, Overpelt, 1985. Photo: Xpeditionevents, CC BY-SA 4.0", "50% 40%"], "mix": ["Grandmaster Flash, Positivus Festival, 2017. Photo: Krists Luhaers, CC BY 2.0", "50% 24%"], "save": ["RZA, Øyafestivalen, 2013. Photo: Jørund Føreland Pedersen, CC BY-SA 3.0", "50% 22%"]};
+const SHOT = {"meroe": ["Pyramids of Meroë, Sudan, 2005. Photo: Fabrizio Demartis, CC BY-SA 2.0", "50% 62%"], "beat": ["Grandmaster Flash, Meltdown Festival, 2014. Photo: Victor Frankowski / Southbank Centre, CC BY 2.0", "50% 24%"], "time": ["DJ Gruff on the decks. Photo: Cecily bang, CC BY-SA 4.0", "50% 50%"], "drums": ["J Dilla's Akai MPC3000, Smithsonian. Photo: Smithsonian Institution, CC0", "50% 42%"], "bass": ["Damian Marley, Boardmasters, 2022. Photo: Raph_PH, CC BY 2.0", "50% 16%"], "chords": ["Grandmaster Flash, Positivus Festival, 2017. Photo: Krists Luhaers, CC BY 2.0", "50% 60%"], "melody": ["Wu-Tang Clan, Glastonbury, 2019. Photo: Simoncromptonreid, CC BY-SA 4.0", "50% 22%"], "write": ["Nas, 80/35 festival, 2016. Photo: Max Goldberg, CC BY 2.0", "50% 30%"], "split": ["Radio studio, Overpelt, 1985. Photo: Xpeditionevents, CC BY-SA 4.0", "50% 40%"], "mix": ["Grandmaster Flash, Positivus Festival, 2017. Photo: Krists Luhaers, CC BY 2.0", "50% 24%"], "save": ["RZA, Øyafestivalen, 2013. Photo: Jørund Føreland Pedersen, CC BY-SA 3.0", "50% 22%"]};
 /* splitting a finished song into its parts */
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, spell = (s) => (s < 50 ? `about ${Math.max(5, Math.ceil(s / 5) * 5)} seconds` : `about ${Math.ceil(s / 60)} ${Math.ceil(s / 60) === 1 ? "minute" : "minutes"}`);
 const small = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)) || (navigator.deviceMemory ?? 8) < 8;
@@ -386,18 +392,22 @@ const dictReady = fetch("rhymes.json").then((r) => r.json()).then((list) => {
   words = list.slice(280, 4200).map((l) => l.split(" ")[0]).filter((w) => w.length > 3 && !/(ing|ed|ly|s)$/.test(w)); drawPad(); find();
 }).catch(() => { $("rhymes").textContent = "The rhyme dictionary did not load. Reload the page to try again."; });
 const norm = (w) => w.toLowerCase().replace(/’/g, "'").replace(/^'+|'+$/g, "");
-function look(w) { w = norm(w); return dict.get(w) ?? (/in'?$/.test(w) ? dict.get(w.replace(/in'?$/, "ing")) : null) ?? dict.get(w.replace(/'s$/, "")) ?? null; }
-function syll(w) { const e = look(w); if (e) return (e.code.match(/[A-O]/g) ?? []).length; if (/^\d+$/.test(w)) return w.length; const m = w.toLowerCase().replace(/[^a-z]/g, "").replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").match(/[aeiouy]{1,2}/g); return m ? m.length : 1; }
+// Arabic words make their own entry from their letters, so any word has a rhyme colour and a syllable count, in dialect too.
+let arWords = [], arSame = new Map(), arClose = new Map(), arAsked = null;
+const arabicWords = () => (arAsked ??= fetch("rhymes-ar.json").then((r) => r.json()).then((l) => { arWords = l; for (const w of l) { const k = rhymeAr(w); if (!k) continue; (arSame.get(k[0]) ?? arSame.set(k[0], []).get(k[0])).push(w); (arClose.get(k[1]) ?? arClose.set(k[1], []).get(k[1])).push(w); } find(true); }).catch(() => { arAsked = null; }));
+const SMALL_AR = new Set("من في على الى عن مع ما لا يا و او ان هو هي انا انت نحن هم دا دي ده هذا هذه كل لو لم لن قد بس كان".split(" "));
+function look(w) { if (ARABIC.test(w)) { const p = plainAr(w), k = rhymeAr(p); return k && p.length > 2 && !SMALL_AR.has(p) ? { w: p, s: "ar" + k[0] } : null; } w = norm(w); return dict.get(w) ?? (/in'?$/.test(w) ? dict.get(w.replace(/in'?$/, "ing")) : null) ?? dict.get(w.replace(/'s$/, "")) ?? null; }
+function syll(w) { if (ARABIC.test(w)) return syllablesAr(w); const e = look(w); if (e) return (e.code.match(/[A-O]/g) ?? []).length; if (/^\d+$/.test(w)) return w.length; const m = w.toLowerCase().replace(/[^a-z]/g, "").replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").match(/[aeiouy]{1,2}/g); return m ? m.length : 1; }
 const SMALL = new Set("the a an and or but of to in on at is it i i'm my me you your we he she they with for from that this so as be was are if up do no not its it's by".split(" "));
-const TINT = ["#ff5a36", "#2f9bff", "#e8a800", "#c04be0", "#00a88f", "#ff7fae"], WORD = /[A-Za-z0-9’']+/g, HEAD = /^\s*(\[.*\])?\s*$/;
+const TINT = ["#ff5a36", "#2f9bff", "#e8a800", "#c04be0", "#00a88f", "#ff7fae"], WORD = /[A-Za-z0-9’'\u0621-\u0652\u0670-\u06D3]+/g, HEAD = /^\s*(\[.*\])?\s*$/;
 let bars = [];
 function drawPad() {
   const lines = $("lyrics").value.split("\n"), fam = new Map(); let n = 0, total = 0; bars = [];
-  if (ui.colour && dict.size) lines.forEach((l, i) => { for (const w of l.match(WORD) ?? []) { const e = look(w); if (!e || SMALL.has(norm(w))) continue; const f = fam.get(e.s) ?? fam.set(e.s, []).get(e.s); f.push([i, e.w]); } });
+  if (ui.colour && (dict.size || ARABIC.test($("lyrics").value))) lines.forEach((l, i) => { for (const w of l.match(WORD) ?? []) { const e = look(w); if (!e || SMALL.has(norm(w))) continue; const f = fam.get(e.s) ?? fam.set(e.s, []).get(e.s); f.push([i, e.w]); } });
   const col = new Map(); let c = 0; for (const [k, l] of fam) if (l.some(([i, w]) => l.some(([j, x]) => x !== w && Math.abs(i - j) <= 4))) col.set(k, TINT[c++ % 6]);
   $("mirror").innerHTML = lines.map((l, i) => {
     const skip = HEAD.test(l); let s = 0; if (!skip) { bars.push(i); n++; }
-    const html = l.replace(/[A-Za-z0-9’']+|[&<>"]/g, (w) => { if (w.length === 1 && /[&<>"]/.test(w)) return esc(w); if (!skip) s += syll(w); const e = !SMALL.has(norm(w)) && look(w), t = e && col.get(e.s); return t ? `<span style="--c:${t}">${esc(w)}</span>` : esc(w); });
+    const html = l.replace(/[A-Za-z0-9’'\u0621-\u0652\u0670-\u06D3]+|[&<>"]/g, (w) => { if (w.length === 1 && /[&<>"]/.test(w)) return esc(w); if (!skip) s += syll(w); const e = !SMALL.has(norm(w)) && look(w), t = e && col.get(e.s); return t ? `<span style="--c:${t}">${esc(w)}</span>` : esc(w); });
     total += s; return `<div data-n="${skip ? "" : n}" data-s="${skip ? "" : s}">${html || "\u200b"}</div>`;
   }).join("");
   $("count").textContent = n ? `${n} ${n === 1 ? "line" : "lines"}, about ${Math.round(total / n)} syllables a line` : "One line per bar. The number on the right counts syllables.";
@@ -407,10 +417,15 @@ function markLine(bar) {
   const i = ui.follow && bars.length ? bars[Math.floor(bar / ui.perline) % bars.length] : -1; if (i === lineNo) return;
   const d = $("mirror").children; d[lineNo]?.classList.remove("on"); d[i]?.classList.add("on"); lineNo = i;
 }
-function caretWord() { const t = $("lyrics"), l = t.value.slice(0, t.selectionStart).match(/[A-Za-z’']+(?=[^A-Za-z]*$)/); return l ? norm(l[0]) : ""; }
+function caretWord() { const t = $("lyrics"), l = t.value.slice(0, t.selectionStart).match(/[A-Za-z’'\u0621-\u0652\u0670-\u06D3]+(?=[^A-Za-z\u0621-\u0652\u0670-\u06D3]*$)/); return l ? norm(l[0]) : ""; }
 let lastFind = "";
 function find(force) {
-  const w = norm($("rword").value.trim()); if (!dict.size || (w === lastFind && !force)) return; lastFind = w; const e = look(w), box = $("rhymes");
+  const typed = $("rword").value.trim(); if (ARABIC.test(typed)) {
+    if (typed === lastFind && !force) return; lastFind = typed; arabicWords(); const box = $("rhymes"), p = plainAr(typed), k = rhymeAr(p), seen = new Set([p]), take = (l, n) => { const o = []; for (const x of l ?? []) { const y = plainAr(x).replace(/^(وال|بال|فال|ال|و|ب|ل|ف)(?=.{3})/, ""); if (!seen.has(y) && !p.endsWith(y) && o.length < n) { seen.add(y); o.push(x); } } return o; };
+    if (!k) { box.innerHTML = ""; return; } const a = take(arSame.get(k[0]), 32), b = take(arClose.get(k[1]), 24);
+    box.innerHTML = [["Perfect", a], ["Slant", b]].filter((g) => g[1].length).map(([n, l]) => `<section><h3>${n}</h3><div>${l.map((x) => `<button type="button">${esc(x)}</button>`).join("")}</div></section>`).join("") || `<p>Nothing close to “${esc(typed)}”. Try its last syllable as a word.</p>`; return;
+  }
+  const w = norm(typed); if (!dict.size || (w === lastFind && !force)) return; lastFind = w; const e = look(w), box = $("rhymes");
   if (!w) { box.innerHTML = `<p>Rhymes appear as you write. Tap one to drop it into your line.</p>`; return; }
   if (!e) { box.innerHTML = `<p>No pronunciation for “${esc(w)}”. Try a word that sounds the same.</p>`; return; }
   const seen = new Set([e.w, w]), take = (l, n, ok = () => true) => { const o = []; for (const x of l ?? []) if (!seen.has(x.w) && !x.w.includes("'") && x.code !== e.code && ok(x) && o.length < n) { seen.add(x.w); o.push(x.w); } return o; };
@@ -418,7 +433,7 @@ function find(force) {
   const multi = v.length > 1 ? take([...dict.values()], 16, (x) => vs(x.code).endsWith(two) && loose(x.t).slice(-1) === e.s.slice(-1)) : [], b = take(slant.get(e.s), 20);
   box.innerHTML = [["Perfect", a], ["Multi-syllable", multi], ["Slant", b]].filter((g) => g[1].length).map(([n, l]) => `<section><h3>${n}</h3><div>${l.map((x) => `<button type="button">${x}</button>`).join("")}</div></section>`).join("") || `<p>Nothing close to “${esc(w)}”. Try its last syllable as a word.</p>`;
 }
-function dropWord() { if (words.length) { $("word").textContent = words[(Math.random() * words.length) | 0]; $("word").classList.add("live"); } }
+function dropWord() { if (ui.lang === "ar") { arabicWords().then(() => { const l = arWords.slice(300, 4500).filter((w) => w.length > 3 && w.length < 8); if (l.length) { $("word").textContent = l[(Math.random() * l.length) | 0]; $("word").classList.add("live"); } }); return; } if (words.length) { $("word").textContent = words[(Math.random() * words.length) | 0]; $("word").classList.add("live"); } }
 
 /* ---------- transport ---------- */
 let waking = false;
@@ -465,7 +480,7 @@ const clean = (t) => t.replace(/♭/g, "b").replace(/♯/g, "#").replace(/[\\/:*
 let getting = null;
 function drawGet() {
   const s = song, n = +$("getlen").value, list = soundsIn(s, Math.min(16, n)), w = ui.want, secs = (n * 240) / s.bpm, parts = []; for (const b of $("want").children) { press(b, w.includes(b.dataset.want)); b.disabled = !!getting; }
-  if (document.activeElement !== $("getname")) $("getname").value = nameOf(s); $("getname").disabled = !!getting; $("getabout").textContent = `${s.bpm} BPM, ${keyName(s).replace("b ", "♭ ")}`; if (w.includes("mix")) parts.push("the full beat in WAV"); if (w.includes("mp3")) parts.push("an MP3"); if (w.includes("stems")) parts.push(`${list.length} instruments in WAV`); if (w.includes("midi")) parts.push("one MIDI with everything"); if (w.includes("midis")) parts.push(`${list.length} MIDI files`); if (w.includes("words")) parts.push("your lyrics");
+  if (document.activeElement !== $("getname")) $("getname").value = s.title ?? (ui.lang === "ar" ? tr(nameOf(s)) : null) ?? nameOf(s); $("getname").disabled = !!getting; $("getabout").textContent = `${s.bpm} BPM, ${keyName(s).replace("b ", "♭ ")}`; if (w.includes("mix")) parts.push("the full beat in WAV"); if (w.includes("mp3")) parts.push("an MP3"); if (w.includes("stems")) parts.push(`${list.length} instruments in WAV`); if (w.includes("midi")) parts.push("one MIDI with everything"); if (w.includes("midis")) parts.push(`${list.length} MIDI files`); if (w.includes("words")) parts.push("your lyrics");
   $("getlist").innerHTML = parts.length ? `You get ${parts.join(", ").replace(/, ([^,]*)$/, parts.length > 1 ? " and $1" : ", $1")}. ${clock(secs)} long.${w.includes("stems") || w.includes("midis") ? `<br>Instruments: ${list.map((k) => soundName(k)).join(", ")}.` : ""}` : "Choose at least one."; $("getgo").disabled = !parts.length || !!getting; $("getlen").disabled = $("allstudio").disabled = !!getting; $("getstop").hidden = $("getbar").hidden = !getting;
 }
 async function getFiles() {
@@ -492,7 +507,7 @@ async function getFiles() {
   } catch (e) { msg(e?.code === "stopped" ? "Stopped. Nothing was saved." : e?.code === "declined" ? "Not saved." : /memory|alloc|length/i.test(e?.message ?? "") ? "This is too long for this device. Choose fewer bars." : e?.message || "It did not work. Try fewer bars."); } finally { getting = null; drawGet(); }
 }
 const encode = (s) => btoa(JSON.stringify({ ...s, drums: Object.fromEntries(Object.entries(s.drums).map(([k, v]) => [k, v.map((x) => Math.round(x * 20).toString(36).slice(-1)).join("")])) }));
-const decode = (c) => { const s = JSON.parse(atob(c.trim())); s.drums = Object.fromEntries(Object.entries(s.drums).map(([k, v]) => [k, [...v].map((x) => Math.min(1, parseInt(x, 36) / 20))])); return s; };
+const decode = (c) => { if (c.length > 60000) throw Error("too long"); const s = JSON.parse(atob(c.trim()), (k, v) => (k === "__proto__" || k === "constructor" ? undefined : v)); s.drums = Object.fromEntries(Object.entries(s.drums).map(([k, v]) => [k, [...v].map((x) => Math.min(1, parseInt(x, 36) / 20))])); return s; };
 async function copy(text, id, ok) { try { await navigator.clipboard.writeText(text); $(id).textContent = ok; } catch { $(id).textContent = "Copying was blocked by the browser."; } }
 
 /* ---------- takes ---------- */
@@ -526,10 +541,10 @@ function remember(s, lyrics, name) {
 }
 // Opens the words of a saved beat. What you were writing goes to "Beats you made lately", so nothing is lost.
 function openWords(b) {
-  const now = ui.lyrics; if (now.trim() && now !== SAMPLE && now !== b.lyrics && !ui.saved.some((x) => x.lyrics === now)) remember(song, now); $("lyrics").value = ui.lyrics = b.lyrics ?? ""; drawPad(); persist(); return now !== ui.lyrics && now.trim() && now !== SAMPLE;
+  const now = ui.lyrics; if (now.trim() && !isSample(now) && now !== b.lyrics && !ui.saved.some((x) => x.lyrics === now)) remember(song, now); $("lyrics").value = ui.lyrics = b.lyrics ?? ""; drawPad(); persist(); return now !== ui.lyrics && now.trim() && !isSample(now);
 }
 const when = (t) => { const m = Math.round((Date.now() - t) / 60000); return !t ? "" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(); };
-const wordsBtn = (b, i, kind) => (b.lyrics?.trim() && b.lyrics !== SAMPLE ? `<button data-m="${kind}" data-i="${i}" data-a="words" aria-label="Open the words of ${esc(b.name)}">Words</button>` : "");
+const wordsBtn = (b, i, kind) => (b.lyrics?.trim() && !isSample(b.lyrics) ? `<button data-m="${kind}" data-i="${i}" data-a="words" aria-label="Open the words of ${esc(b.name)}">Words</button>` : "");
 function drawMine() {
   const about = (b) => (/BPM$/.test(b.name) ? "" : b.song ? `${b.song.bpm} BPM, ${M.KEYS[b.song.key]?.replace("b", "♭")} ${M.MODES[b.song.mode]?.toLowerCase()}` : "");
   const row = (b, i, kind) => { const btn = (a, t, more = "") => `<button data-m="${kind}" data-i="${i}" data-a="${a}"${more}>${t}</button>`; return `<div>${btn("play", "▶", ` aria-label="Play ${esc(b.name)}"`)}<span><b>${esc(b.name)}</b><small>${[about(b), when(b.at), b.lyrics?.trim().split("\n")[0].slice(0, 44)].filter(Boolean).map(esc).join(", ")}</small></span><div class="do">${kind === "saved" ? btn("name", "Rename") : btn("keep", "Save")}${btn("get", "Download", ` aria-label="Download ${esc(b.name)}"`)}${wordsBtn(b, i, kind)}${kind === "saved" ? btn("del", "Delete", ` aria-label="Delete ${esc(b.name)}"`) : ""}</div></div>`; };
@@ -542,7 +557,7 @@ function drawLibrary() { drawMine(); $("library").innerHTML = ui.saved.length ? 
 function wire() {
   const on = (id, ev, fn) => $(id).addEventListener(ev, fn), flip = (id, fn) => on(id, "click", () => fn());
   flip("play", toggle); flip("more", () => view(!ui.simple)); flip("new", () => { fresh(); if (!eng.playing) toggle(); }); flip("undo", () => go(at - 1)); flip("redo", () => go(at + 1));
-  on("vibeform", "submit", (e) => { e.preventDefault(); $("vibe").blur(); const text = $("vibe").value.trim(), { opts, got } = M.readVibe(text); const g = heardGenre(text); fresh(opts, text); if (g && !got.length) got.push(g.toLowerCase()); if (song.modern) got.splice(0, got.length, M.MODERN[song.modern].n, ...got.filter((x) => x !== M.STYLES.trap.name && !/^(trap|drill)$/.test(x))); if (text) say(got.length ? "Heard: " + got.join(", ") : "Nothing I know in there, so here is a fresh one. Try a style, tempo, key or instrument."); if (!eng.playing) toggle(); });
+  on("vibeform", "submit", (e) => { e.preventDefault(); $("vibe").blur(); const text = $("vibe").value.trim(), said = understand(text), { opts, got } = M.readVibe(said); const g = heardGenre(said); fresh(opts, said); if (g && !got.length) got.push(g.toLowerCase()); if (song.modern) got.splice(0, got.length, M.MODERN[song.modern].n, ...got.filter((x) => x !== M.STYLES.trap.name && !/^(trap|drill)$/.test(x))); if (text) say(got.length ? "Heard: " + got.join(", ") : "Nothing I know in there, so here is a fresh one. Try a style, tempo, key or instrument."); if (!eng.playing) toggle(); });
   on("styles", "click", (e) => { const s = e.target.dataset.style; if (s) fresh({ style: s }); });
   on("key", "change", (e) => edit((s) => { s.key = +e.target.value; })); on("mode", "change", (e) => { const s = structuredClone(song); s.mode = e.target.value; commit(M.newChords(s)); });
   on("jazz", "change", (e) => commit(M.setJazz(song, +e.target.value))); on("rate", "change", (e) => edit((s) => { s.rate = +e.target.value; }));
@@ -638,6 +653,7 @@ function wire() {
   on("ready", "click", (e) => { const b = e.target.closest("[data-beat]"); if (b) playReady(+b.dataset.beat); }); flip("starbeat", () => keep());
   flip("anybeat", () => { const l = [...$("ready").children].filter((b) => READY[b.dataset.beat][0] !== song.title); some(l)?.click(); document.querySelector("#ready [aria-pressed=true]")?.scrollIntoView({ block: "center", behavior: "smooth" }); });
   on("kinds", "click", (e) => { const b = e.target.closest("[data-kind]"); if (b) { ui.kind = b.dataset.kind; persist(); drawReady(); } });
+  flip("lang", () => speak(ui.lang === "ar" ? "en" : "ar"));
   flip("credits", () => { tab("credits"); scrollTo(0, 0); }); flip("creditsback", () => tab("look"));
   flip("morelanes", () => { ui.lanes = !ui.lanes; drawEdit(); persist(); }); flip("bassname", () => setMute("bass"));
   flip("subnew", () => edit((s) => { const kick = (M.fromLoop(s, "kick") ? M.loopOf(s, "kick").hits.kick : s.drums.kick).map((v, i) => (v ? i : -1)).filter((i) => i >= 0); s.mine = false; s.sub = M.subFor(kick, (Math.random() * 1e9) | 0); s.sublen ??= "mid"; s.tracks.bass.on = true; })); flip("subclear", () => edit((s) => { s.sub = Array(32).fill(0); }));
@@ -652,7 +668,7 @@ function wire() {
   flip("metro", () => { ui.metro = eng.metronome = !ui.metro; press("metro", ui.metro); persist(); }); flip("countin", () => { ui.countin = eng.countIn = !ui.countin; press("countin", ui.countin); persist(); });
   on("vol", "input", (e) => { ui.vol = +e.target.value; if (eng.g) eng.g.out.gain.setTargetAtTime((ui.vol / 100) ** 1.5, eng.ctx.currentTime, 0.02); persist(); });
   // writing
-  const L = $("lyrics"); L.addEventListener("input", () => { ui.lyrics = L.value; drawPad(); persist(); const w = caretWord(); if (w && dict.has(w)) { $("rword").value = w; find(); } }); L.addEventListener("click", () => { const w = caretWord(); if (w) { $("rword").value = w; find(); } });
+  const L = $("lyrics"); L.addEventListener("input", () => { ui.lyrics = L.value; drawPad(); persist(); const w = caretWord(); if (w && (dict.has(w) || (ARABIC.test(w) && w.length > 2))) { $("rword").value = w; find(); } }); L.addEventListener("click", () => { const w = caretWord(); if (w) { $("rword").value = w; find(); } });
   on("rword", "input", () => find()); let caret = null; L.addEventListener("blur", () => { caret = L.selectionStart; });
   on("rhymes", "click", (e) => { if (e.target.tagName !== "BUTTON") return; const i = caret ?? L.value.length, pre = L.value.slice(0, i), add = (pre && !/\s$/.test(pre) ? " " : "") + e.target.textContent; L.value = pre + add + L.value.slice(i); caret = i + add.length; ui.lyrics = L.value; L.focus({ preventScroll: true }); L.setSelectionRange(caret, caret); drawPad(); persist(); });
   flip("follow", () => { ui.follow = !ui.follow; press("follow", ui.follow); lineNo = -2; drawPad(); persist(); }); flip("colour", () => { ui.colour = !ui.colour; press("colour", ui.colour); drawPad(); persist(); }); on("perline", "change", (e) => { ui.perline = +e.target.value; persist(); });
@@ -676,7 +692,7 @@ function wire() {
       const done = (yes = true) => { if (over) return; over = true; const n = f.value.trim(); if (yes && n && n !== (b.song.title ?? b.name.split(",")[0])) { const was = title(b.song); b.name = n; b.song = { ...b.song, title: n }; if (title(song) === was) edit((s) => { s.title = n; }, { history: false }); say(`Renamed to ${n}`); } drawLibrary(); persist(); };
       f.addEventListener("blur", () => done()); f.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); done(); } if (k.key === "Escape") done(false); }); }
     if (a === "get") { if (!validSong(b.song)) return say("That beat could not be read."); if (title(song) !== title(b.song) || JSON.stringify(song.drums) !== JSON.stringify(b.song.drums)) { remember(song); commit({ ...structuredClone(b.song), lock: { ...song.lock } }, { hush: true }); } openGet(); say(`Ready to download ${b.name}`); }
-    if (a === "play") { if (!validSong(b.song)) return say("That beat could not be read."); const was = song; commit({ ...structuredClone(b.song), lock: { ...song.lock } }, { hush: true }); remember(was); if (m === "saved" && b.lyrics && b.lyrics !== ui.lyrics && (!ui.lyrics.trim() || ui.lyrics === SAMPLE)) { $("lyrics").value = ui.lyrics = b.lyrics; drawPad(); } say(`Playing ${b.name}`); if (!eng.playing) toggle(); }
+    if (a === "play") { if (!validSong(b.song)) return say("That beat could not be read."); const was = song; commit({ ...structuredClone(b.song), lock: { ...song.lock } }, { hush: true }); remember(was); if (m === "saved" && b.lyrics && b.lyrics !== ui.lyrics && (!ui.lyrics.trim() || isSample(ui.lyrics))) { $("lyrics").value = ui.lyrics = b.lyrics; drawPad(); } say(`Playing ${b.name}`); if (!eng.playing) toggle(); }
   });
   on("library", "click", (e) => { const i = +e.target.dataset.i, a = e.target.dataset.a; if (a === "del") { const [b] = ui.saved.splice(i, 1); remember(b.song, b.lyrics, b.name); drawLibrary(); persist(); } if (a === "load") { const b = ui.saved[i]; if (!validSong(b.song)) return say("That beat could not be read."); const kept = b.lyrics && openWords(b); remember(song); commit({ ...structuredClone(b.song), lock: { ...song.lock } }, { hush: true }); say(`Loaded ${b.name}${kept ? ". The words you had are in My beats" : ""}`); } });
   flip("share", () => copy(encode(song), "sharemsg", "Copied. Anyone with this page can paste it to hear the same beat."));
@@ -696,11 +712,17 @@ function editor() {
   const same = (x) => x.r === c.r && x.q === c.q, types = [...new Set([...M.CLEAN, c.q])];
   box.innerHTML = `<div><p>Chords that fit your key</p><div class="row">${M.fitting(song).map((x, i) => `<button data-a="fit" data-i="${i}" aria-pressed="${same(x)}">${M.chordName(song, x)}</button>`).join("")}</div></div><label>Any root<select id="croot" data-c="r">${M.KEYS.map((k, i) => `<option value="${i}" ${i === root ? "selected" : ""}>${k.replace("b", "♭")}</option>`).join("")}</select></label><label>Any type<select id="cq" data-c="q">${types.map((k) => `<option value="${k}" ${k === c.q ? "selected" : ""}>${M.QUALITIES[k].n || "major"}</option>`).join("")}</select></label><button data-a="del" ${song.chords.length < 2 ? "disabled" : ""}>Remove</button>`;
 }
+// English or Arabic. The beat, the words and the saved beats stay exactly as they are.
+function speak(l, first) {
+  ui.lang = l; const ar = l === "ar"; if (isSample(ui.lyrics)) { $("lyrics").value = ui.lyrics = ar ? SAMPLE_AR : SAMPLE; $("rword").value = (ui.lyrics.match(WORD) ?? [""]).at(-1); }
+  arabic(false); if (!first) { for (const el of document.querySelectorAll("select")) el.rev = (el.rev ?? 0) + 1; lists(); } arabic(ar); if (ar) arabicWords();
+  const b = $("lang"); b.textContent = ar ? "English" : "عربي"; b.lang = ar ? "en" : "ar"; drawPad(); find(true); if (!first) { persist(); say(title(song)); }
+}
 function start(d) {
   const s = { ...store.get(), ...(d?.song ? d : {}) }; Object.assign(ui, s.ui); s.song = M.upgrade(s.song); if (!s.ui?.heard && s.song?.lock) for (const k of ["drums", "bass", "keys", "lead"]) delete s.song.lock[k]; // old taps on "Keep" that never did anything must not freeze the beat now
   ui.saved = ui.saved.map((b) => ({ ...b, song: M.upgrade(b.song) })); build(); wire(); dress(ui.theme);
   $("lyrics").value = ui.lyrics; $("perline").value = ui.perline; $("drill").value = ui.drill; $("vol").value = ui.vol; press("follow", ui.follow); press("colour", ui.colour); press("metro", ui.metro); press("countin", ui.countin); eng.metronome = ui.metro; eng.countIn = ui.countin;
-  const mine = validSong(s.song) ? s.song : M.useLoop(bare(M.newSong({ style: "bbraw", seed: 3, mode: "minor", bpm: 88, inst: { bass: "sub" } }), true), "boomb3", 5); commit(mine.only === undefined && ui.only ? bare(mine, true) : mine); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); drawLibrary(); drawSplit(); eng.onState(); view(ui.simple !== false); setTimeout(getReady, 2500); requestAnimationFrame(frame);
+  const mine = validSong(s.song) ? s.song : M.useLoop(bare(M.newSong({ style: "bbraw", seed: 3, mode: "minor", bpm: 88, inst: { bass: "sub" } }), true), "boomb3", 5); commit(mine.only === undefined && ui.only ? bare(mine, true) : mine); drawPad(); $("rword").value = norm((ui.lyrics.match(WORD) ?? [""]).at(-1)); find(true); speak(ui.lang || (/^ar/i.test(navigator.language) ? "ar" : "en"), true); drawLibrary(); drawSplit(); eng.onState(); view(ui.simple !== false); setTimeout(getReady, 2500); requestAnimationFrame(frame);
 }
 window.studio = { eng, tab, get song() { return song; }, M, toWav };
 window.claude?.hot?.snapshot?.(() => ({ song, ui }));

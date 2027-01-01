@@ -8,7 +8,7 @@ export { GROOVES };
 // Every drum that can be heard, and the one name that mutes or solos it.
 import { LOOPS } from "./loops.js";
 export { LOOPS };
-export const DRUM_PARTS = { brk: "Drum loop", kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", crash: "Crash", tom: "Toms", shaker: "Shaker", perc: "Conga" };
+export const DRUM_PARTS = { brk: "Drum loop", kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", crash: "Crash", tom: "Toms", shaker: "Shaker", perc: "Hand drums" };
 export const partOf = (k) => (k.startsWith("tom") ? "tom" : k);
 const drumHeard = (song) => { const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]); return (k) => (k === "brk" ? !only.length || only.some((x) => LOOP_PARTS.includes(x)) : !song.mute?.[partOf(k)] && (!only.length || only.includes(partOf(k)))); };
 // A real loop is stored as three recordings that run together. Each can be stopped, or taken over by your own pattern.
@@ -22,7 +22,7 @@ export const SONG_PARTS = { "s-vocals": "Song voice", "s-drums": "Song drums", "
 export const LOADED = ["loop", ...Object.keys(SONG_PARTS)];
 export const anySolo = (song) => TRACKS.some((t) => song.tracks[t].solo) || LOADED.some((k) => song.solo?.[k]);
 export const forgetLoaded = (song, keep = []) => { if (!LOADED.some((k) => !keep.includes(k) && (song.mute?.[k] || song.solo?.[k] || song.ctl?.[k]))) return song; const s = { ...song, mute: { ...song.mute }, solo: { ...song.solo }, ctl: { ...song.ctl } }; for (const k of LOADED) if (!keep.includes(k)) { delete s.mute[k]; delete s.solo[k]; delete s.ctl[k]; } return s; };
-export const LANES = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", shaker: "Shaker", perc: "Conga" };
+export const LANES = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: "Rim", hat: "Hi-hat", open: "Open hat", ride: "Ride", shaker: "Shaker", perc: "Hand drums" };
 // "Build your own kit": which drums each picker swaps out.
 export const PARTS = { kick: { n: "Kick", l: ["kick"] }, snare: { n: "Snare", l: ["snare", "ghost", "rim"] }, cym: { n: "Hats and cymbals", l: ["hat", "open", "ride", "crash"] } };
 const PART_OF = Object.fromEntries(Object.entries(PARTS).flatMap(([p, x]) => x.l.map((l) => [l, p])));
@@ -33,21 +33,21 @@ const DRUM_LAYERS = ["kick", "snare", "ghost", "rim", "hat", "open", "ride", "sh
 export const TRACKS = ["drums", "bass", "keys", "lead", "pad"];
 export const TRACK_NAMES = { drums: "Drums", bass: "Bass", keys: "Chords", lead: "Soloist", pad: "Layer" };
 export const INSTRUMENTS = {
-  drums: { "kit-studio": "Studio kit", "kit-seventies": "Big seventies kit", "kit-jazz": "Jazz club kit", "kit-brush": "Jazz brushes", "kit-sampler": "90s sampler kit", "kit-break": "Dusty funk break kit", "kit-dusty": "Warm boom bap kit", "kit-tight": "Tight cracking kit", "kit-ny": "New York street kit", "kit-slow": "Slow motion kit", "kit-reggae": "Roots reggae kit", "kit-rockers": "Rockers reggae kit", "kit-dance": "Dancehall kit", "kit-808": "808 machine", "kit-modern": "Modern trap kit", "kit-lofi": "Soft lo-fi kit", "kit-trap": "Hard trap kit", "kit-drill": "Drill kit", "kit-rage": "Rage kit", "kit-memphis": "Memphis cowbell kit" },
+  drums: { "kit-studio": "Studio kit", "kit-seventies": "Big seventies kit", "kit-jazz": "Jazz club kit", "kit-brush": "Jazz brushes", "kit-sampler": "90s sampler kit", "kit-break": "Dusty funk break kit", "kit-dusty": "Warm boom bap kit", "kit-tight": "Tight cracking kit", "kit-ny": "New York street kit", "kit-slow": "Slow motion kit", "kit-reggae": "Roots reggae kit", "kit-rockers": "Rockers reggae kit", "kit-dance": "Dancehall kit", "kit-808": "808 machine", "kit-modern": "Modern trap kit", "kit-lofi": "Soft lo-fi kit", "kit-trap": "Hard trap kit", "kit-drill": "Drill kit", "kit-rage": "Rage kit", "kit-memphis": "Memphis cowbell kit", "kit-sudan": "Sudanese kit" },
   bass: { ebass: "Jazz Bass, fingers", brightbass: "Bright bass guitar", roundbass: "Round bass guitar", flatbass: "Flatwound reggae bass", upright: "Upright bass", sneakybass: "Late night double bass", ergobass: "Electric upright", fmbass: "90s keyboard bass", sub: "Sub bass", eight: "808 bass", hard808: "Hard 808", drill808: "Long drill 808" },
   keys: { piano: "Steinway grand", uprightpiano: "Upright piano", oldpiano: "Old honky-tonk piano", cp80: "Electric grand", rhodes: "Rhodes 1977", wurli: "Wurlitzer", skank: "Skank, two guitars", skankpiano: "Skank, guitars and piano", skankmute: "Skank, muted", guitar: "Clean guitar", nylon: "Nylon guitar", organ: "Rotary organ", vibes: "Vibraphone" },
-  lead: { horns: "Horn section", strings: "String section", sax: "Tenor sax", mutetrumpet: "Muted trumpet", trumpet: "Trumpet", flute: "Flute", vibes: "Vibraphone", guitar: "Clean guitar", rhodes: "Rhodes 1977", piano: "Steinway piano", nylon: "Nylon guitar", organ: "Rotary organ" },
+  lead: { horns: "Horn section", strings: "String section", sax: "Tenor sax", mutetrumpet: "Muted trumpet", trumpet: "Trumpet", flute: "Flute", vibes: "Vibraphone", guitar: "Clean guitar", rhodes: "Rhodes 1977", piano: "Steinway piano", nylon: "Nylon guitar", organ: "Rotary organ", oud: "Oud", tanbur: "Tanbur", accordion: "Accordion" },
   pad: { strings: "String section", organ: "Rotary organ", rhodes: "Rhodes 1977", wurli: "Wurlitzer", uprightpiano: "Upright piano", horns: "Horn section" },
 };
 export const SHELVES = { // how the pickers group them
-  drums: { "Real drum kits": 4, "Boom bap and rap": 6, Reggae: 3, "Machines and lo-fi": 3, Modern: 4 }, bass: { "Bass guitars": 4, "Upright basses": 3, Synth: 5 }, keys: { Pianos: 4, "Electric pianos": 2, "Reggae chop": 3, "Guitars, organ, vibes": 4 },
+  drums: { "Real drum kits": 4, "Boom bap and rap": 6, Reggae: 3, "Machines and lo-fi": 3, Modern: 5 }, bass: { "Bass guitars": 4, "Upright basses": 3, Synth: 5 }, keys: { Pianos: 4, "Electric pianos": 2, "Reggae chop": 3, "Guitars, organ, vibes": 4 },
 };
 // What belongs in a hip hop beat. Hip hop styles only offer these; reggae styles offer everything.
 export const HIPHOP = {
-  drums: ["kit-studio", "kit-seventies", "kit-sampler", "kit-break", "kit-dusty", "kit-tight", "kit-ny", "kit-slow", "kit-808", "kit-modern", "kit-lofi", "kit-trap", "kit-drill", "kit-rage", "kit-memphis"],
+  drums: ["kit-studio", "kit-seventies", "kit-sampler", "kit-break", "kit-dusty", "kit-tight", "kit-ny", "kit-slow", "kit-808", "kit-modern", "kit-lofi", "kit-trap", "kit-drill", "kit-rage", "kit-memphis", "kit-sudan"],
   bass: ["ebass", "roundbass", "upright", "sneakybass", "fmbass", "sub", "eight", "hard808", "drill808"],
   keys: ["piano", "uprightpiano", "oldpiano", "rhodes", "wurli", "guitar", "vibes"],
-  lead: ["horns", "strings", "sax", "mutetrumpet", "trumpet", "flute", "vibes", "guitar", "rhodes", "piano"],
+  lead: ["horns", "strings", "sax", "mutetrumpet", "trumpet", "flute", "vibes", "guitar", "rhodes", "piano", "oud", "tanbur", "accordion"],
   pad: ["strings", "rhodes", "wurli", "uprightpiano", "organ", "horns"],
   line: ["bb", "street", "slow", "head", "sync", "pocket", "long", "eight"],
   comp: ["beat", "chop", "toll", "broken", "march", "hold", "push", "stab", "roll"],
@@ -57,7 +57,7 @@ export const isReggae = (style) => /eggae/.test(STYLES[style].group);
 export const fits = (style, kind, k) => (isReggae(style) ? kind !== "groove" || k === "Reggae" : HIPHOP[kind].includes(k));
 export const LINE_NAMES = { bb: "Boom bap loop", street: "Street", slow: "Slow and long", roots: "Roots reggae", ragga: "Ragga", head: "Head-nod", sync: "Syncopated", pocket: "Deep pocket", long: "Long notes", walk2: "Walking, half time", walk: "Walking", bossa: "Bossa", eight: "808 slides" };
 export const COMP_NAMES = { beat: "With the kick", chop: "Sampler chops", toll: "Dark bells", broken: "Rolling notes", march: "Marching", hold: "Held chords", push: "Pushed chords", stab: "Stabs", charl: "Charleston", roll: "Rolled chords", bossa: "Bossa", skank: "Skank", skank2: "Double skank", dub: "Dub skank" };
-const LEAD_RANGE = { horns: [55, 77], strings: [60, 82], organ: [60, 82], sax: [50, 74], mutetrumpet: [58, 82], trumpet: [57, 79], flute: [65, 90], vibes: [60, 84], guitar: [55, 79], rhodes: [62, 86], piano: [62, 86], nylon: [55, 79] };
+const LEAD_RANGE = { oud: [46, 67], tanbur: [52, 72], accordion: [59, 79], horns: [55, 77], strings: [60, 82], organ: [60, 82], sax: [50, 74], mutetrumpet: [58, 82], trumpet: [57, 79], flute: [65, 90], vibes: [60, 84], guitar: [55, 79], rhodes: [62, 86], piano: [62, 86], nylon: [55, 79] };
 
 /* ---------- random, repeatable ---------- */
 export function hash(...n) {
@@ -408,6 +408,45 @@ export const MODERN = {
   street: { n: "Dark street", bpm: [78, 92], swing: 55, kit: ["kit-ny", "kit-dusty", "kit-tight", "kit-slow"], bass: ["sub", "eight"], rolls: 0, slide: 0.1, comp: ["chop", "toll", "beat", "stab"], keys: ["piano", "oldpiano", "uprightpiano", "rhodes"],
     kick: ["X......X..X.....|X......X..X..x..", "X.X.......X.....|X.X....x..X.....", "X..X...X..X.....|X..X......X.X...", "X......x.XX.....|X..x.....XX.....", "XX.....X..X.....|XX.....X..x...X.", "X.....XX........|X.....XX..X.....", "X..x......XX....|X..x...x..X....."], snare: ["....X.......X...|....X.......X...", "....X.......X...|....X..o....X..o", "....X..o.o..X...|....X.......X..."], hat: [H8, "x.x.x.xxx.x.x.x.", "x.xxx.x.x.xxx.x.", "x...x...x...x...", "................"], open: ["................", "..............x.", "......x........."], ghost: ["................", ".......o.o......", ".o.....o.......o"] },
 };
+// Sudanese beats: hip hop underneath, and on top the hand drums, the claps and a tune on the five-note scale.
+// hand: what the hand drums play, twelve pulses a bar (two times six-eight) or sixteen. D deep, T bright, k soft, S slap. clap: the clapping.
+// These are patterns in the spirit of those rhythms, written for 9HOP, not copies of a recording.
+const SUDAN = {
+  sudani: { n: "Sudani trap", group: "Sudanese", bpm: [132, 146], kit: ["kit-sudan", "kit-trap"], bass: ["eight", "drill808"], rolls: 0.45, slide: 0.3, lead: ["oud", "oud", "tanbur", "accordion"],
+    kick: ["X.........X.....|X..x......X.....", "X......X........|X......X..x.....", "X..x......X..x..|X.........X.....", "X.....X...X.....|X.....X.....x..."], snare: ["........X.......|........X......."], hat: [H8, "x.xxx.x.x.x.xxx.", "x.x.x.x.xxx.x.x."], open: ["................", "..............x."],
+    hand: ["D..k..T...k.T...|D..k..T.k.T.T.k.", "D.....T.D...T.k.|D...k.T.D.T.T...", "..k.T...D.k.T...|..k.T.k.D...T.T."], clap: ["................", "....c.......c...", "......c.......c."] },
+  tumtum: { n: "Tumtum hip hop", group: "Sudanese", bpm: [88, 104], swing: 66, kit: ["kit-sudan"], bass: ["sub", "eight"], rolls: 0, slide: 0.15, lead: ["accordion", "oud", "accordion", "strings"],
+    kick: ["X.......X.......|X.....x.X.......", "X.......X.....x.|X.......X.x.....", "X.....X.X.......|X.....X.X.....x."], snare: ["....X.......X...|....X.......X..."], hat: ["x...x...x...x...", H8, "..x...x...x...x."],
+    hand: ["D.kT.kD.kT.k|D.kT.kD.DT.T", "D.TD.TD.TDkT|D.TD.TDkTD.T", "D..T.TD..TkT|D..T.TD.kT.T", "DkT.kTDkT.kT|DkT.kTD.T.TT"], clap: ["c..c..c..c..", "..c..c..c..c", "c.c.c.c.c.c."] },
+  zanig: { n: "Zanig bounce", group: "Sudanese", bpm: [118, 132], kit: ["kit-sudan", "kit-dance"], bass: ["eight", "hard808"], rolls: 0.2, slide: 0.1, lead: ["accordion", "organ", "tanbur"],
+    kick: ["X...X...X...X...|X...X...X...X...", "X..X..X.X..X..X.|X..X..X.X..X..X.", "X...X..XX...X.x.|X...X..XX...X..."], snare: ["....X.......X...|....X.......X..x", "...x..X....x..X.|...x..X....x..X."], hat: ["..x...x...x...x.", "x.xxx.xxx.xxx.xx", "xxxxxxxxxxxxxxxx"],
+    hand: ["D.TkD.T.DkT.D.TT|D.TkD.T.DkT.DTTT", "DkTkDkTkDkTkDTkT|DkTkDkTkDkTTDTTT", "D..TD.T.D..TD.Tk|D..TD.T.DT.TD.TT"], clap: ["c...c...c...c...", "..c...c...c...c.", "c..c..c...c.c..."] },
+  khartoum: { n: "Khartoum boom bap", group: "Sudanese", bpm: [82, 94], swing: 60, kit: ["kit-dusty", "kit-ny", "kit-sudan"], bass: ["sub", "upright"], rolls: 0, slide: 0, lead: ["oud", "strings", "oud", "sax", "tanbur"],
+    kick: ["X......X..X.....|X......X..X..x..", "X.X.......X.....|X.X....x..X.....", "X..X...X..X.....|X..X......X.X...", "X.....XX........|X.....XX..X....."], snare: ["....X.......X...|....X.......X...", "....X..o....X...|....X.......X..o"], hat: [H8, "x.x.x.xxx.x.x.x.", "x...x...x...x..."],
+    hand: ["............|..........TT", "D.....T.....|D.....T.k.T.", "..kT....kT..|..kT....kT.T"], clap: ["............"] },
+  nile: { n: "Nile drill", group: "Sudanese", bpm: [140, 146], kit: ["kit-drill", "kit-sudan"], bass: ["drill808", "eight"], rolls: 0.45, slide: 0.5, lead: ["tanbur", "oud", "tanbur", "flute"],
+    kick: ["X.........x.....|X.....x.........", "X..x............|X.....x...x.....", "X.....x...x.....|..x...X........."], snare: ["........X.......|............X...", "......x.....X...|......x.....X..."], hat: [TRES, "x..x..x.x..xx.x.", "x..xx.x.x..x..xx"],
+    hand: ["D..T..D.T..T..k.|D..T..D.T.kT..T.", "D.....T...k.T...|D..k..T.....T.k.", "..T..T..D..T..T.|..T..T..D.kT..TT"], clap: ["................", "c..c..c.c..c..c."] },
+};
+Object.assign(MODERN, SUDAN);
+// Five-note scales heard in Sudanese songs, and the mode of the app each one sits in.
+const FIVE = [[[0, 3, 5, 7, 10], "minor"], [[0, 2, 4, 7, 9], "major"], [[0, 2, 5, 7, 9], "major"], [[0, 2, 5, 7, 10], "minor"]];
+// [pulse, length] in twelve or sixteen pulses a bar, two bars long
+const CALLS = { 12: [[[0, 2], [2, 1], [3, 3], [6, 2], [8, 1], [9, 3], [12, 2], [14, 1], [15, 2], [17, 1], [18, 6]], [[0, 3], [3, 2], [5, 1], [6, 3], [9, 3], [12, 1], [13, 1], [14, 1], [15, 3], [18, 6]], [[1, 1], [2, 1], [3, 3], [6, 1], [7, 1], [8, 1], [9, 3], [12, 2], [14, 1], [15, 3], [18, 5]]],
+  16: [[[0, 3], [3, 3], [6, 2], [8, 3], [11, 3], [14, 2], [16, 3], [19, 3], [22, 2], [24, 7]], [[0, 2], [2, 1], [3, 3], [6, 2], [8, 6], [16, 2], [18, 1], [19, 3], [22, 2], [24, 7]], [[2, 2], [4, 2], [6, 2], [8, 4], [12, 4], [18, 2], [20, 2], [22, 2], [24, 7]], [[0, 4], [4, 2], [6, 2], [8, 2], [10, 2], [12, 4], [16, 2], [18, 2], [20, 4], [24, 8]]] };
+function sudanTune(song, bar) { // a call and its answer: the first line goes up and stays open, the second comes home
+  const S = MODERN[song.modern], r = rng(hash(song.seeds.lead, 5)), div = S.hand[0].split("|")[0].length, [lo, hi] = LEAD_RANGE[song.tracks.lead.inst] ?? [55, 76], scale = []; for (let n = lo; n <= hi; n++) if (song.five.includes(mod12(n - song.key))) scale.push(n);
+  const line = Math.floor((bar % 16) / 2), part = [0, 1, 0, 2, 3, 1, 0, 2][line], a = r.pick(CALLS[div]), b = r.pick(CALLS[div]), cell = part === 3 ? b : a, q = rng(hash(song.seeds.lead, 40 + part)), home = scale.reduce((x, n, i) => (mod12(n - song.key) === 0 && Math.abs(i - scale.length * 0.4) < Math.abs(x - scale.length * 0.4) ? i : x), 99), start = part === 3 ? 3 : q.pick([0, 1, 2]), out = [];
+  let at = Math.min(scale.length - 2, home + start), dir = part === 2 ? -1 : 1;
+  cell.forEach(([p, d], i) => {
+    const last = i === cell.length - 1; if (i) { if (q() < 0.28) dir = -dir; at += dir * (q() < 0.75 ? 1 : 2); if (at > scale.length - 1 || at < 0) { dir = -dir; at = Math.max(0, Math.min(scale.length - 1, at + dir * 2)); } }
+    if (last) at = part === 1 ? Math.min(scale.length - 1, home + 2) : home; // the answer ends on the home note
+    if (Math.floor(p / div) !== bar % 2) return; const u = 16 / div, s = (p % div) * u, n = scale[at] ?? scale[0], pluck = /oud|tanbur|guitar|nylon/.test(song.tracks.lead.inst);
+    if (pluck && d * u >= 5) { const k = Math.min(8, Math.floor(d * u)); for (let j = 0; j < k; j++) out.push({ s: s + j, n, v: j ? 0.42 + 0.05 * (j % 2) : 0.85, d: 1.1 }); } // a long note on strings is played by trembling
+    else { if (q() < 0.22 && i && scale[at + 1]) out.push({ s: Math.max(0, s - 0.35), n: scale[at + 1], v: 0.45, d: 0.4 }); out.push({ s, n, v: p % (div / 4) === 0 ? 0.85 : 0.68, d: d * u * 0.94 }); }
+  });
+  return out.filter((e) => e.s < 16);
+}
 // A roll packs several hits into one or two steps: [how many, over how many steps].
 const ROLL = { 2: [2, 1], 3: [3, 1], 4: [4, 1], 6: [6, 2], 5: [3, 2], 8: [8, 2] };
 export function makeRolls(s, much, seed = newSeed()) { // hi-hat rolls lead into a clap or a new bar, and never fill everything
@@ -424,6 +463,11 @@ export function useModern(s, name, seed = newSeed(), fixed = {}) {
   // the 808 follows the kick; some notes slide up an octave, or into the next note
   s.sub = subFor(s.drums.kick.map((v, i) => (v > 0.4 ? i : -1)).filter((i) => i >= 0), seed + 3); s.sublen = name === "jersey" || S.bpm[1] < 110 ? "mid" : "long"; s.slide = s.sub.map((n, i) => (n && i % 16 && r() < S.slide ? (n === 3 ? r.pick([12, 12, 7, -5]) : 12) : 0));
   if (!s.lock?.keys) { s.jazz = 3; s.rate = S.bpm[1] < 110 ? 1 : 2; s.seeds = { ...s.seeds, chords: seed, keys: seed }; s.chords = s.mode === "major" ? makeChords("major", 3, seed, "bbsoul") : parseProg(r.pick(DARK), 3); s.comp = r.pick(S.comp ?? ["toll", "toll", "hold", "broken", "roll", "beat"]); s.tracks.keys.inst = r.pick(S.keys ?? ["piano", "vibes", "guitar", "rhodes", "oldpiano", "uprightpiano"]); }
+  s.five = null; s.hand = 0; if (S.hand) { // Sudanese: the tune is part of the beat
+    const [five, mode] = r.pick(FIVE); s.five = five; s.hand = r.int(0, 999); if (!s.lock?.key) s.mode = mode; s.tracks.lead.inst = r.pick(S.lead); s.tracks.lead.on = true; s.only = true; s.seeds.lead = seed;
+    s.sub = s.sub.map((n) => (n >= 6 ? 7 : n ? 3 : 0)); s.slide = s.slide.map((x) => (x ? 12 : 0)); // the bass stays on the home note and its fifth, which every five-note scale has
+    if (!s.lock?.keys) { s.chords = parseProg(s.mode === "major" ? r.pick(["0M 0M 5M 0M", "0M 7M 0M 0M", "0M 9m 0M 7M"]) : r.pick(["0m 0m 7n 0m", "0m 10M 0m 0m", "0m 5m 0m 0m"]), 3); s.comp = r.pick(["hold", "toll", "stab"]); }
+  }
   return s;
 }
 // A ready-made beat is a name and a few numbers; the same numbers always give the same beat. [name, style or loop, seed, chords 0 or 1, loop that lends the hats, loop that lends the kick]
@@ -454,7 +498,7 @@ export function subFor(kick, seed) {
 // Which loops can lend this one a kick or hats: same kind of beat, close in speed and swing, and a pattern that is really different.
 export function lenders(id, k) { const L = LOOPS[id], pat = (x) => x.hits[k].map((v) => (v ? 1 : 0)).join(""); return Object.keys(LOOPS).filter((o) => { const x = LOOPS[o], r = L.bpm / x.bpm; return o !== id && x.g === L.g && r > 0.84 && r < 1.19 && Math.abs(x.swing - L.swing) <= 4 && pat(x) !== pat(L); }); }
 export function useLoop(s, id, seed = newSeed(), mix = {}) {
-  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.mix = { ...mix }; s.modern = s.rolls = s.slide = null; s.swap = {}; s.groove = null; for (const l in LANES) s.drums[l] = Array(32).fill(0);
+  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.mix = { ...mix }; s.modern = s.rolls = s.slide = s.five = null; s.swap = {}; s.groove = null; for (const l in LANES) s.drums[l] = Array(32).fill(0);
   s.swing = L.swing; s.loose = Math.min(s.loose ?? 6, 6); s.mine = false;
   if (!s.lock?.key && L.root >= 0) s.key = mod12(L.root + Math.round(12 * Math.log2(s.bpm / L.bpm)));
   if (!s.lock?.keys) matchChords(s, seed);
@@ -462,7 +506,7 @@ export function useLoop(s, id, seed = newSeed(), mix = {}) {
 }
 // Puts a drummer's take in charge of the beat, and sketches it on the step grid so it can be edited from there.
 export function useGroove(s, i) {
-  s.brk = null; s.swap = {}; s.modern = s.rolls = s.slide = null; s.groove = i; if (i === null) return s; const g = GROOVES[i]; s.swing = Math.max(50, Math.min(68, g.w));
+  s.brk = null; s.swap = {}; s.modern = s.rolls = s.slide = s.five = null; s.groove = i; if (i === null) return s; const g = GROOVES[i]; s.swing = Math.max(50, Math.min(68, g.w));
   for (const l in LANES) s.drums[l] = Array(32).fill(0);
   for (const h of hitsOf(g)) if (h.s < 32 && s.drums[h.k]) s.drums[h.k][h.s] = Math.round(Math.max(0.3, Math.min(1, h.v)) * 20) / 20;
   return s;
@@ -622,6 +666,11 @@ function playBar(song, bar) {
     });
   }
 
+  const hands = MODERN[song.modern]?.hand; // the hand drums and the clapping have their own pulse, so they are not on the step grid
+  if (plays("drums") && hands) {
+    const q = rng(song.hand ?? 0), play = (bank, lane) => { const two = bank.split("|"), line = two[bar % two.length], u = 16 / line.length; [...line].forEach((c, i) => { if (c === "." || (drop && i * u >= 8)) return; const s = Math.floor(i * u + 0.001), z = "DTkS".indexOf(c), v = { D: 0.9, T: 0.72, k: 0.42, S: 0.9, c: 0.62 }[c]; ev.push({ t: "drums", s, o: i * u - s, ms: jit(1500 + i, 7), k: lane, v: Math.min(1, v * (1 + jit(1600 + i, 0.25))), rr: z < 0 ? hash(bar, i) : z }); }); };
+    const a = q.pick(hands), b = q.pick(MODERN[song.modern].clap); if (sec.at % 8 === 7 && song.evolve) play(hands[(hands.indexOf(a) + 1) % hands.length], "perc"); else play(a, "perc"); play(b, "rim");
+  }
   const ci = chordIndex(song, bar), chord = song.chords[ci], next = song.chords[chordIndex(song, bar + 1)], Q = QUALITIES[chord.q];
   const root = chordRoot(song, chord), late = 10 * L;
   if (plays("bass") && song.sub) { // the line drawn on the bass grid
@@ -674,7 +723,8 @@ function playBar(song, bar) {
 
   if (plays("lead") && !drop) {
     const quiet = mix && mix.lead < 1, block = Math.floor(bar / 4), dens = quiet ? 0 : song.dens;
-    if (S.hook) { if (mix ? !quiet : song.dens || block % 2 === 0) for (const e of hookPhrase(song, bar)) ev.push({ t: "lead", s: e.s, o: swing(e.s), ms: 8 * L, n: e.n, v: e.v, d: e.d }); }
+    if (song.five) for (const e of sudanTune(song, bar)) { const s = Math.floor(e.s + 0.001); ev.push({ t: "lead", s, o: e.s - s, ms: 4 + jit(900 + Math.round(e.s * 3), 7), n: e.n, v: e.v, d: e.d }); }
+    else if (S.hook) { if (mix ? !quiet : song.dens || block % 2 === 0) for (const e of hookPhrase(song, bar)) ev.push({ t: "lead", s: e.s, o: swing(e.s), ms: 8 * L, n: e.n, v: e.v, d: e.d }); }
     else if (!quiet || block % 2 === 1) for (const e of leadPhrase(song, block * 4, dens)) if (e.bar === bar % 4) ev.push({ t: "lead", s: e.s, o: e.g ? swing(e.s) - 0.35 : swing(e.s), ms: 18 * L + 4 + jit(900 + e.s, 8), n: e.n, v: e.v, d: e.d });
   }
   for (const [k, inst] of Object.entries(song.layer ?? {})) { // a second sound that plays exactly what the first one plays

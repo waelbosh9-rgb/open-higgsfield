@@ -144,6 +144,22 @@ All CC0 1.0, from Freesound, built with `scripts/beats/build-modern.py`. Drums n
 | Distorted 808 | dantheman5491 | https://freesound.org/s/47928/ |
 | Drill 808 bass (JH) | Johnnie_Holiday | https://freesound.org/s/679775/ |
 
+## Sudanese kit, oud, tanbur and accordion sound
+
+Built with `scripts/beats/build-sudan.py`. The tanbur sound is a plucked gut-string harp, damped like a lyre; the accordion sound is harmonica reeds in two rows. The rhythms and tunes are written for 9HOP in the spirit of the music, not taken from a recording.
+
+| Sound | Source | Licence |
+| --- | --- | --- |
+| Darbuka, frame drum, group and solo claps, tambourine, folk harp, harmonica | [VCSL](https://github.com/sgossner/VCSL), Versilian Studios | CC0 1.0 |
+| Oud | [g2](https://freesound.org/s/172682/), [a2](https://freesound.org/s/172683/), [c3](https://freesound.org/s/172684/) by hammondman | CC0 1.0 |
+
+## Arabic
+
+| Used for | Source | Licence |
+| --- | --- | --- |
+| Arabic rhymes (`rhymes-ar.json`) | [FrequencyWords](https://github.com/hermitdave/FrequencyWords), Hermit Dave, from OpenSubtitles 2018; shortened, with everyday Sudanese words added | CC BY-SA 4.0, and so is the shortened list |
+| Letters | [Cairo](https://fonts.google.com/specimen/Cairo) and [Lalezar](https://fonts.google.com/specimen/Lalezar) | SIL Open Font License 1.1 |
+
 ## Photographs
 
 All from Wikimedia Commons, scaled down and shown cropped with dark edges. Files under a ShareAlike licence stay under that licence. Nobody shown endorses this app.
@@ -152,6 +168,7 @@ All from Wikimedia Commons, scaled down and shown cropped with dark edges. Files
 | --- | --- | --- | --- |
 | `photos/pac.webp` | [Tupac Shakur, United States passport photo, 1995](https://commons.wikimedia.org/wiki/File:Tupac_Shakur_passport_photo.png) | United States Department of State | Public domain |
 | `photos/big.webp` | [Biggie Smalls, portrait made of letters](https://commons.wikimedia.org/wiki/File:Biggie_Smalls_typographic_illustration.jpg) | urban_data | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
+| `photos/meroe.webp` | [Pyramids of Meroë, Sudan, 2005](https://commons.wikimedia.org/wiki/File:Sudan_Meroe_Pyramids_30sep2005_2.jpg) | Fabrizio Demartis | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) |
 | `photos/beat.webp` | [Grandmaster Flash, Meltdown Festival, 2014](https://commons.wikimedia.org/wiki/File:Grandmaster_Flash_-_James_Lavelle%27s_Meltdown_Festival_2014.jpg) | Victor Frankowski / Southbank Centre | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
 | `photos/time.webp` | [DJ Gruff on the decks](https://commons.wikimedia.org/wiki/File:DJ_Gruff.jpg) | Cecily bang | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `photos/drums.webp` | [J Dilla's Akai MPC3000, Smithsonian](https://commons.wikimedia.org/wiki/File:MPC_3000_Limited_Edition.jpg) | Smithsonian Institution | [CC0](http://creativecommons.org/publicdomain/zero/1.0/) |

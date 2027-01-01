@@ -3,7 +3,7 @@
 import { anySolo, control, DRUM_PARTS, kitFor, LOADED, LOOP_PARTS, loopOf, LOOPS, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
-const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, "kit-trap": 0.85, "kit-drill": 0.85, "kit-rage": 0.85, "kit-memphis": 0.85, hard808: 0.5, drill808: 0.55, guitar: 1.35, nylon: 1.25 };
+const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, "kit-trap": 0.85, "kit-drill": 0.85, "kit-rage": 0.85, "kit-memphis": 0.85, "kit-sudan": 0.85, oud: 1.5, tanbur: 1.5, accordion: 1.9, hard808: 0.5, drill808: 0.55, guitar: 1.35, nylon: 1.25 };
 // How much each recording needs opening up on top (dB above 1.6 kHz) and underneath (dB below 110 Hz).
 const TOP = { rhodes: 13, cp80: 9, vibes: 4, organ: 5, wurli: 5, uprightpiano: 4, piano: 3, oldpiano: 2, upright: 5, sneakybass: 6, flatbass: 4, sax: 3, skank: 2, "kit-reggae": 4, "kit-dance": 5, "kit-dusty": 3, "kit-ny": 3, "kit-slow": 3, "kit-modern": 5, "kit-808": 6, "kit-lofi": 2 }, LOW = { brightbass: 5, ergobass: 5, roundbass: 5, fmbass: 3, "kit-studio": 5, "kit-rockers": 3, "kit-reggae": 2, "kit-jazz": 2 };
 const isLow = (i) => /^(sub|eight|hard808|drill808)$/.test(i);
@@ -274,7 +274,7 @@ function buildGraph(ctx, kind = "mix") {
 /* ---------- mastering ---------- */
 // Tone, gentle glue, loudness, then a limiter that catches the peaks. Each beat gets its own settings, see Engine.master.
 // In a modern beat the 808 carries the low end, so a heavy kick steps down to let it through.
-const KICK = { "kit-modern": 0.58, "kit-rage": 0.5, "kit-drill": 0.72, "kit-memphis": 0.6, "kit-808": 0.5, "kit-slow": 0.7, "kit-dance": 0.65 };
+const KICK = { "kit-modern": 0.58, "kit-rage": 0.5, "kit-drill": 0.72, "kit-memphis": 0.6, "kit-sudan": 0.85, "kit-808": 0.5, "kit-slow": 0.7, "kit-dance": 0.65 };
 const STUDIO = { crush: 0.42, grit: 0.16, room: 0.42, duck: 0.5, wide: 0.16 };
 const EQ = [["lowshelf", 58, 0.7], ["peaking", 90, 0.9], ["peaking", 195, 0.9], ["peaking", 560, 0.7], ["peaking", 2100, 0.7], ["peaking", 5800, 0.9], ["highshelf", 9500, 0.7]];
 const BANDS = [25, 60, 120, 300, 1000, 4000, 9000, 16000], BALANCE = [-7, -5, -9, -6.5, -11.5, -15, -17], LOUD = -9.8, PLAIN = { eq: [0, 0, 0, 0, 0, 0, 0], gain: 2.6 };

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <title>9HOP beat studio</title>
@@ -13,14 +13,15 @@
 </head>
 <body data-theme="legends" class="simple">
 <header class="band" id="club">
-  <div id="hero" aria-hidden="true"><i></i><b>9HOP</b><i></i></div>
-  <form id="vibeform"><button class="hot">Generate new beat</button><label for="vibe">What kind of beat? You can leave it empty.</label><div class="join"><select id="genre" aria-label="Hip hop style"></select><input id="vibe" autocomplete="off" placeholder="dark trap, 70 bpm"></div></form>
+  <div id="hero" aria-hidden="true" dir="ltr"><i></i><b>9HOP</b><i></i></div>
+  <button id="lang" lang="ar" data-raw>عربي</button>
+  <form id="vibeform"><button class="hot">Generate new beat</button><label for="vibe">What kind of beat? You can leave it empty.</label><div class="join"><select id="genre" aria-label="Hip hop style"></select><input id="vibe" dir="auto" autocomplete="off" placeholder="dark trap, 70 bpm"></div></form>
   <div class="top">
     <h1>9HOP</h1>
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
     <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button><button id="install" class="hot" hidden>Install the app</button><button id="getit" data-front="get">Download</button><button id="themes" data-front="look">Themes</button><button id="more">More options</button></div>
   </div>
-  <nav id="tabs" aria-label="Pages"><button data-tab="beat">Beat</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="split">Split a song</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
+  <nav id="tabs" aria-label="Pages"><button data-tab="beat">Style</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="split">Split a song</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
   <p id="shot" hidden></p>
 </header>
 <div id="now" class="band" role="region" aria-label="Playing now"><div>
@@ -103,7 +104,7 @@
 
 <section data-page="get" class="band" aria-labelledby="h-get" hidden>
   <h2 id="h-get">Download</h2>
-  <div id="getwho"><label for="getname">Name of the beat</label><input id="getname" maxlength="50" autocomplete="off" enterkeyhint="done"><span id="getabout"></span></div>
+  <div id="getwho"><label for="getname">Name of the beat</label><input id="getname" dir="auto" maxlength="50" autocomplete="off" enterkeyhint="done"><span id="getabout"></span></div>
   <div id="want" role="group" aria-label="What to put in the file">
     <button data-want="mix"><b>Full beat</b><small>WAV, mixed and mastered</small></button>
     <button data-want="stems"><b>Instruments apart</b><small>One WAV for each sound</small></button>
@@ -127,9 +128,9 @@
 
 <section data-page="credits" class="band" aria-labelledby="h-credits" hidden>
   <div class="head"><h2 id="h-credits">Credits</h2><button id="creditsback">Back</button></div>
-  <p>Played by free libraries: Virtuosity Drums, VCSL, VSCO 2, FreePats pianos and Karoryfer drums, basses and guitars (all CC0); Splendid Grand Piano by Akai (public domain); DrumGizmo DRSKit (CC BY 4.0); jRhodes3d by Jeff Learman (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); FluidR3 GM by Frank Wen (CC BY 3.0) for the nylon guitar. Drummers’ takes from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Rhymes from CMUdict (BSD) and SymSpell word lists (MIT). Song splitting by Spleeter (Deezer, MIT) and HTDemucs (Meta, MIT), run by ONNX Runtime (Microsoft, MIT). MP3 by LAME via lamejs (LGPL). Samples were trimmed, levelled and in some kits processed. Beats you make are yours to use, credits appreciated.</p>
+  <p>Played by free libraries: Virtuosity Drums, VCSL, VSCO 2, FreePats pianos and Karoryfer drums, basses and guitars (all CC0); Splendid Grand Piano by Akai (public domain); DrumGizmo DRSKit (CC BY 4.0); jRhodes3d by Jeff Learman (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); FluidR3 GM by Frank Wen (CC BY 3.0) for the nylon guitar. Drummers’ takes from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Rhymes from CMUdict (BSD) and SymSpell word lists (MIT). Arabic words from FrequencyWords by Hermit Dave, built on OpenSubtitles (CC BY-SA 4.0). Darbuka, frame drum, claps, harp and reeds from VCSL (CC0); oud notes by hammondman (CC0). Song splitting by Spleeter (Deezer, MIT) and HTDemucs (Meta, MIT), run by ONNX Runtime (Microsoft, MIT). MP3 by LAME via lamejs (LGPL). Samples were trimmed, levelled and in some kits processed. Beats you make are yours to use, credits appreciated.</p>
   <p>The two portraits on gold, turned into black ink: <a href="https://commons.wikimedia.org/wiki/File:Tupac_Shakur_passport_photo.png">2Pac, United States passport photo</a>, public domain, and <a href="https://commons.wikimedia.org/wiki/File:Biggie_Smalls_typographic_illustration.jpg">Biggie, portrait made of letters</a>, urban_data, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. The families and estates of these artists have no link with 9HOP.</p>
-  <p>Photographs from Wikimedia Commons, cropped, darkened at the edges, and free under the licence named: <a href="https://commons.wikimedia.org/wiki/File:Grandmaster_Flash_-_James_Lavelle%27s_Meltdown_Festival_2014.jpg">Grandmaster Flash, Meltdown Festival, 2014</a>, Victor Frankowski / Southbank Centre, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:DJ_Gruff.jpg">DJ Gruff on the decks</a>, Cecily bang, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:MPC_3000_Limited_Edition.jpg">J Dilla&#x27;s Akai MPC3000, Smithsonian</a>, Smithsonian Institution, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. <a href="https://commons.wikimedia.org/wiki/File:Boardmasters2022_(10_of_246)_(52301480419).jpg">Damian Marley, Boardmasters, 2022</a>, Raph_PH, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-292_(35873074531).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Wu_Tang_Clan_West_Holts_Stage_Glastonbury_2019_012.jpg">Wu-Tang Clan, Glastonbury, 2019</a>, Simoncromptonreid, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Nas_80-35_Fest_2016_-_27943853600.jpg">Nas, 80/35 festival, 2016</a>, Max Goldberg, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Live_studio.jpg">Radio studio, Overpelt, 1985</a>, Xpeditionevents, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-281_(35873093461).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:RZA_from_the_Wu-Tang_Clan_at_%C3%98yafestivalen_2013.jpg">RZA, Øyafestivalen, 2013</a>, Jørund Føreland Pedersen, <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a>. The artists and photographers do not endorse this app.</p>
+  <p>Photographs from Wikimedia Commons, cropped, darkened at the edges, and free under the licence named: <a href="https://commons.wikimedia.org/wiki/File:Sudan_Meroe_Pyramids_30sep2005_2.jpg">Pyramids of Meroë, Sudan, 2005</a>, Fabrizio Demartis, <a href="https://creativecommons.org/licenses/by-sa/2.0">CC BY-SA 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Grandmaster_Flash_-_James_Lavelle%27s_Meltdown_Festival_2014.jpg">Grandmaster Flash, Meltdown Festival, 2014</a>, Victor Frankowski / Southbank Centre, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:DJ_Gruff.jpg">DJ Gruff on the decks</a>, Cecily bang, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:MPC_3000_Limited_Edition.jpg">J Dilla&#x27;s Akai MPC3000, Smithsonian</a>, Smithsonian Institution, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. <a href="https://commons.wikimedia.org/wiki/File:Boardmasters2022_(10_of_246)_(52301480419).jpg">Damian Marley, Boardmasters, 2022</a>, Raph_PH, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-292_(35873074531).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Wu_Tang_Clan_West_Holts_Stage_Glastonbury_2019_012.jpg">Wu-Tang Clan, Glastonbury, 2019</a>, Simoncromptonreid, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Nas_80-35_Fest_2016_-_27943853600.jpg">Nas, 80/35 festival, 2016</a>, Max Goldberg, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Live_studio.jpg">Radio studio, Overpelt, 1985</a>, Xpeditionevents, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:POS17_@Kristsll-281_(35873093461).jpg">Grandmaster Flash, Positivus Festival, 2017</a>, Krists Luhaers, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:RZA_from_the_Wu-Tang_Clan_at_%C3%98yafestivalen_2013.jpg">RZA, Øyafestivalen, 2013</a>, Jørund Føreland Pedersen, <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a>. The artists and photographers do not endorse this app.</p>
 </section>
 
 <section data-page="mine" id="mine" class="band" aria-labelledby="h-mine" hidden>
@@ -169,11 +170,11 @@
     <div>
       <div class="head"><div><h2 id="hw">Your bars</h2><p class="intro">One line is one bar: four beats. Count 1, 2, 3, 4 and land your rhyme on 4.</p></div>
         <div class="row"><button id="follow" aria-pressed="true">Follow the beat</button><button id="colour" aria-pressed="true">Colour rhymes</button><label class="inline">Line length <select id="perline"><option value="1">1 bar</option><option value="2">2 bars</option></select></label></div></div>
-      <div id="pad"><div id="mirror" aria-hidden="true"></div><textarea id="lyrics" spellcheck="false" aria-label="Lyrics, one line per bar"></textarea></div>
+      <div id="pad"><div id="mirror" aria-hidden="true" dir="auto"></div><textarea id="lyrics" spellcheck="false" dir="auto" aria-label="Lyrics, one line per bar"></textarea></div>
       <div class="row foot"><span id="count"></span><button id="copyl">Copy lyrics</button><button id="clearl">Clear</button></div>
     </div>
     <aside>
-      <h2>Rhymes for <input id="rword" aria-label="Word to rhyme" autocomplete="off" placeholder="type a word"></h2>
+      <h2>Rhymes for <input id="rword" dir="auto" aria-label="Word to rhyme" autocomplete="off" placeholder="type a word"></h2>
       <div id="rhymes"></div>
       <h2>Freestyle drill</h2>
       <div class="row">

@@ -21,6 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /** The studio in its own full-screen app. Every file is inside the app, so it needs no internet. */
 public class Main extends Activity {
   static final String HOST = "sixteens.app.local", HOME = "https://" + HOST + "/index.html";
+  // Only what is inside the app may run or load.
+  static final String POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' blob: data:; manifest-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'";
   static long lastStop = -120000;
   WebView web; FrameLayout box; ValueCallback<Uri[]> picking; PermissionRequest asking;
 
@@ -38,12 +40,13 @@ public class Main extends Activity {
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
         Uri u = r.getUrl(); if (!HOST.equals(u.getHost())) return null;
-        String p = u.getPath().substring(1), type = type(p); Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-cache");
+        String p = u.getPath().substring(1), type = type(p); Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-cache"); h.put("X-Content-Type-Options", "nosniff"); if (type.equals("text/html") || type.equals("text/javascript")) h.put("Content-Security-Policy", POLICY);
         try { return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, 200, "OK", h, getAssets().open("studio/" + p)); }
         catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", h, new ByteArrayInputStream(new byte[0])); }
       }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         if (HOST.equals(r.getUrl().getHost())) return false;
+        if (!"https".equals(r.getUrl().getScheme())) return true; // web links open in the browser, anything else goes nowhere
         try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (ActivityNotFoundException e) { /* nothing on this phone opens it */ }
         return true;
       }
@@ -51,7 +54,7 @@ public class Main extends Activity {
         long now = SystemClock.elapsedRealtime(); boolean again = now - lastStop < 120000; lastStop = now; box.removeView(v); v.destroy(); web = null;
         if (!again) { Toast.makeText(Main.this, d.didCrash() ? "The studio stopped. Opening it again." : "The phone ran out of memory. Try a shorter part of the song.", Toast.LENGTH_LONG).show(); recreate(); return true; }
         // Twice in a row: say what to do instead of opening it for ever.
-        TextView t = new TextView(Main.this); t.setText("The studio keeps stopping on this phone.\n\nUpdate \u201cAndroid System WebView\u201d and Chrome in the Play Store, then open Sixteens again."); t.setTextColor(0xfff7eddb); t.setTextSize(18); t.setPadding(60, 120, 60, 60); box.addView(t); return true;
+        TextView t = new TextView(Main.this); t.setText("The studio keeps stopping on this phone.\n\nUpdate \u201cAndroid System WebView\u201d and Chrome in the Play Store, then open 9HOP again."); t.setTextColor(0xfff7eddb); t.setTextSize(18); t.setPadding(60, 120, 60, 60); box.addView(t); return true;
       }
     });
     web.setWebChromeClient(new WebChromeClient() {
@@ -87,14 +90,16 @@ public class Main extends Activity {
   class Saver {
     final Map<String, OutputStream> open = new ConcurrentHashMap<>();
     @JavascriptInterface public String begin(String name, String type) {
+      name = name == null ? "9HOP" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").trim(); if (name.isEmpty() || name.startsWith(".")) name = "9HOP " + name; if (name.length() > 120) name = name.substring(0, 80) + name.substring(name.length() - 40); if (open.size() > 3) return "";
       try {
-        ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(MediaStore.MediaColumns.MIME_TYPE, type); v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Sixteens"); v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(MediaStore.MediaColumns.MIME_TYPE, type); v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/9HOP"); v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v); open.put(u.toString(), new BufferedOutputStream(getContentResolver().openOutputStream(u))); return u.toString();
       } catch (Exception e) { return ""; }
     }
-    @JavascriptInterface public boolean write(String id, String part) { try { open.get(id).write(Base64.decode(part, Base64.DEFAULT)); return true; } catch (Exception e) { OutputStream o = open.remove(id); try { if (o != null) o.close(); } catch (IOException x) { /* already failing */ } getContentResolver().delete(Uri.parse(id), null, null); return false; } }
+    @JavascriptInterface public boolean write(String id, String part) { if (id == null || !open.containsKey(id)) return false; try { open.get(id).write(Base64.decode(part, Base64.DEFAULT)); return true; } catch (Exception e) { OutputStream o = open.remove(id); try { if (o != null) o.close(); } catch (IOException x) { /* already failing */ } getContentResolver().delete(Uri.parse(id), null, null); return false; } }
     @JavascriptInterface public void end(String id) {
-      try { open.remove(id).close(); ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update(Uri.parse(id), v, null, null); runOnUiThread(() -> Toast.makeText(Main.this, "Saved in Download, Sixteens", Toast.LENGTH_LONG).show()); } catch (Exception e) { /* nothing to finish */ }
+      if (id == null || !open.containsKey(id)) return;
+      try { open.remove(id).close(); ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update(Uri.parse(id), v, null, null); runOnUiThread(() -> Toast.makeText(Main.this, "Saved in Download, 9HOP", Toast.LENGTH_LONG).show()); } catch (Exception e) { /* nothing to finish */ }
     }
   }
 }

@@ -68,8 +68,9 @@ final class Studio: UIViewController, WKUIDelegate, WKNavigationDelegate, WKURLS
 
     // MARK: links, microphone, memory
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = action.request.url, url.scheme == "https" else { return decisionHandler(.allow) }
-        UIApplication.shared.open(url)
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        if url.scheme == "sixteens" && url.host == "app" || url.scheme == "blob" { return decisionHandler(.allow) }
+        if url.scheme == "https" { UIApplication.shared.open(url) } // web links open in Safari, anything else goes nowhere
         decisionHandler(.cancel)
     }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
