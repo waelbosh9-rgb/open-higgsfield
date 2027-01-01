@@ -125,8 +125,9 @@ test("a piece whose sound starts late is still placed by the picture's clock", a
   const dir = mkdtempSync("/tmp/clips-late-");
   const signal = AbortSignal.timeout(60_000);
   await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=20:c=pink:seed=3:a=0.5", "-ar", "48000", `${dir}/whole.wav`]);
+  await run("ffmpeg", ["-v", "error", "-ss", "3", "-t", "12", "-i", `${dir}/whole.wav`, `${dir}/part.wav`]);
   /* Three seconds of picture before the sound comes in, as YouTube sends it. */
-  await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-t", "15", "-i", "color=s=64x64:r=10", "-itsoffset", "3", "-ss", "3", "-t", "12", "-i", `${dir}/whole.wav`, "-map", "0:v", "-map", "1:a", "-c:a", "flac", `${dir}/piece.mkv`]);
+  await run("ffmpeg", ["-v", "error", "-f", "lavfi", "-t", "15", "-i", "color=s=64x64:r=10", "-itsoffset", "3", "-i", `${dir}/part.wav`, "-map", "0:v", "-map", "1:a", "-c:a", "flac", `${dir}/piece.mkv`]);
   const found = findOffset(await samples(`${dir}/piece.mkv`, 0, 15, signal), await samples(`${dir}/whole.wav`, 8, 5, signal));
   assert.ok(found.score > 0.6, String(found.score));
   assert.ok(Math.abs(found.at / ALIGN_RATE - 8) < 0.06, String(found.at / ALIGN_RATE));
