@@ -14,7 +14,7 @@ export type CaptionStyle = (typeof CAPTION_STYLES)[number];
 export const RIGHTS = ["mine", "licensed", "cc", "unsure"] as const;
 export type Rights = (typeof RIGHTS)[number];
 
-export const PLATFORMS = ["youtube", "tiktok", "facebook"] as const;
+export const PLATFORMS = ["youtube", "instagram", "tiktok", "facebook"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PRIVACY = ["private", "unlisted", "public"] as const;
@@ -71,6 +71,8 @@ export interface ProjectOptions {
   /** Clean and lift the voice while cutting. */
   enhance: boolean;
   rights: Rights;
+  /** Only listen; someone else, such as Claude in a chat, picks the moments. */
+  listenOnly?: boolean;
 }
 
 export const DEFAULT_OPTIONS: ProjectOptions = {
@@ -244,3 +246,44 @@ export const SECRET_FIELDS = [
   "siteCookies",
 ] as const;
 export type SecretField = (typeof SECRET_FIELDS)[number];
+
+export type PostState = "planned" | "preparing" | "posting" | "done" | "failed" | "missed";
+
+/** One clip going out at one moment, to one or more platforms. */
+export interface Post {
+  id: string;
+  projectId: string;
+  clipId: string;
+  platforms: Platform[];
+  privacy: Privacy;
+  at: number;
+  state: PostState;
+  note: string | null;
+}
+
+/** The standing plan. While `keepFilling` is on, new clips take its free times. */
+export interface Plan {
+  startDate: string;
+  days: number;
+  times: string[];
+  timeZone: string;
+  platforms: Platform[];
+  privacy: Privacy;
+  keepFilling: boolean;
+}
+
+/** A post with what the calendar shows of its clip. */
+export interface PostView extends Post {
+  title: string;
+  source: string;
+  poster: boolean;
+}
+
+export interface Calendar {
+  posts: PostView[];
+  plan: Plan | null;
+  /** Clips that are finished, allowed to go out and not planned yet. */
+  waiting: number;
+  /** Finished clips held back until their right of use is stated. */
+  locked: number;
+}

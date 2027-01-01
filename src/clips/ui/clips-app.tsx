@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState } from "react";
 
-import { KeyIcon, PlusIcon, RetryIcon, TrashIcon } from "@/openhiggsfield/icons";
+import { ClockIcon, KeyIcon, PlusIcon, RetryIcon, TrashIcon } from "@/openhiggsfield/icons";
 
 import type { ProjectSummary } from "../server/views.ts";
 import type { ClipsStatus, Project, Rights, Stage } from "../types.ts";
 import { api, clock, message } from "./api.ts";
+import { CalendarView } from "./calendar.tsx";
 import { ClipCard } from "./clip-card.tsx";
 import { Choice, LanguageChoice, RIGHTS_LABELS } from "./fields.tsx";
 import { NewVideo } from "./new-video.tsx";
@@ -49,6 +50,7 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
   const [active, setActive] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [translating, setTranslating] = useState(false);
+  const [calendar, setCalendar] = useState(false);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
   const found = list?.filter((p) => !words || `${p.source.title}\n${p.source.author ?? ""}\n${p.titles}`.toLowerCase().includes(words));
 
   const open = (id: string | null) => {
+    setCalendar(false);
     setOpenId(id);
     setProject(null);
     setActive(null);
@@ -111,7 +114,8 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
           <Link href="/" className="clp-back">Studio</Link>
           <button type="button" className="ohf-icon-btn" aria-label="Settings" title="Settings" disabled={!status} onClick={() => setSettings(true)}><KeyIcon /></button>
         </div>
-        <button type="button" className="clp-btn clp-new-btn" aria-pressed={openId === null} onClick={() => open(null)}><PlusIcon /> New video</button>
+        <button type="button" className="clp-btn clp-new-btn" aria-pressed={openId === null && !calendar} onClick={() => open(null)}><PlusIcon /> New video</button>
+        <button type="button" className="clp-btn clp-new-btn" aria-pressed={calendar} onClick={() => { open(null); setCalendar(true); }}><ClockIcon /> Calendar</button>
         {(list?.length ?? 0) > 5 && (
           <input className="clp-search" type="search" dir="auto" aria-label="Search your history" placeholder="Search your history" value={search} onChange={(e) => setSearch(e.target.value)} />
         )}
@@ -143,7 +147,9 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
             {notice.text} <button type="button" className="clp-link" onClick={() => setNotice(null)}>Dismiss</button>
           </p>
         )}
-        {openId === null ? (
+        {calendar ? (
+          <CalendarView status={status} onSettings={() => setSettings(true)} onOpen={open} />
+        ) : openId === null ? (
           <NewVideo status={status} onStarted={(ids) => open(ids[0] ?? null)} />
         ) : project ? (
           <>
@@ -178,6 +184,7 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
                 <span>{STAGES[project.stage]}{project.stage === "fetching" && project.progress > 0 ? ` ${Math.round(project.progress * 100)}%` : ""}</span>
               </div>
             )}
+            {project.stage === "ready" && project.clips.length === 0 && project.options.listenOnly && <p className="clp-note">This video has been listened to and waits for Claude to pick the moments in your chat.</p>}
             {project.error && <p className="clp-error" role="alert">{project.error}</p>}
             {(/disk is full/.test(project.error ?? "") || project.clips.some((c) => /disk is full/.test(c.error ?? ""))) && settled(project.stage) && (
               <button type="button" className="clp-btn clp-btn--go"

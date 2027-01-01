@@ -10,6 +10,8 @@ function app(platform: Platform): { id: string; secret: string } {
   const pair = {
     youtube: [secret("youtubeClientId"), secret("youtubeClientSecret")],
     tiktok: [secret("tiktokClientKey"), secret("tiktokClientSecret")],
+    /* Instagram is reached through the same Meta app. */
+    instagram: [secret("facebookAppId"), secret("facebookAppSecret")],
     facebook: [secret("facebookAppId"), secret("facebookAppSecret")],
   }[platform];
   if (!pair[0] || !pair[1]) throw new Error("Add this platform's app keys in Settings first.");
@@ -55,7 +57,10 @@ export function authorizeUrl(platform: Platform, redirectUri: string, state: str
     client_id: id,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: "pages_show_list,pages_read_engagement,pages_manage_posts",
+    scope:
+      platform === "instagram"
+        ? "pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish"
+        : "pages_show_list,pages_read_engagement,pages_manage_posts",
     state,
   });
 }
@@ -138,10 +143,20 @@ export async function finishConnect(
     "Facebook",
     query({ grant_type: "fb_exchange_token", fb_exchange_token: brief.access_token }),
   );
-  const pages = await api<{ data?: { id: string; name: string; access_token: string }[] }>(
+  const pages = await api<{
+    data?: { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } }[];
+  }>(
     "Facebook",
-    `${GRAPH}/me/accounts?${new URLSearchParams({ fields: "id,name,access_token", access_token: long.access_token })}`,
+    `${GRAPH}/me/accounts?${new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", access_token: long.access_token })}`,
   );
+  if (platform === "instagram") {
+    const linked = pages.data?.find((p) => p.instagram_business_account);
+    if (!linked) {
+      throw new Error("No Instagram professional account was found. Make yours a business or creator account, link it to a Facebook Page, and share both when connecting.");
+    }
+    const { id: target, username } = linked.instagram_business_account!;
+    return { name: username ? `@${username}` : linked.name, accessToken: linked.access_token, refreshToken: null, expiresAt: null, target };
+  }
   const page = pages.data?.[0];
   if (!page) throw new Error("No Facebook Page was shared. Connect again and tick the Page to post to.");
   return { name: page.name, accessToken: page.access_token, refreshToken: null, expiresAt: null, target: page.id };

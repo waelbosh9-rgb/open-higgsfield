@@ -138,6 +138,12 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
   /* Once the moments can be found, a preview has done its work. */
   if (project.source.preview) rmSync(file, { force: true });
 
+  if (options.listenOnly) {
+    project.topic = null;
+    stage("cutting");
+    return;
+  }
+
   stage("picking");
   const limits: Limits = {
     count: options.count,

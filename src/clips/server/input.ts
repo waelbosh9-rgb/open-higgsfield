@@ -12,6 +12,7 @@ import {
   RIGHTS,
   type ProjectOptions,
 } from "../types.ts";
+import { isTimeZone } from "../engine/plan.ts";
 import { InputError } from "./guard.ts";
 
 const Options = z
@@ -29,6 +30,7 @@ const Options = z
     audience: z.string().trim().max(60),
     enhance: z.boolean(),
     rights: z.enum(RIGHTS),
+    listenOnly: z.boolean(),
   })
   .partial();
 
@@ -76,6 +78,26 @@ export const ClipPatch = z
   })
   .partial();
 
+const Platforms = z.array(z.enum(PLATFORMS)).min(1, "choose at least one platform").max(PLATFORMS.length);
+export const PlanInput = z.object({
+  startDate: z.string().regex(/^\d{4}-\d\d-\d\d$/, "must look like 2027-01-31").refine((d) => !Number.isNaN(Date.parse(d)), "is not a real date"),
+  days: z.number().int().min(1).max(92),
+  times: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "must look like 18:30")).min(1).max(12),
+  timeZone: z.string().max(60).refine(isTimeZone, "is not a known time zone"),
+  platforms: Platforms,
+  privacy: z.enum(PRIVACY),
+  keepFilling: z.boolean(),
+});
+export const PostPatch = z
+  .object({ at: z.number().int().positive(), platforms: Platforms, privacy: z.enum(PRIVACY) })
+  .partial();
+export const PostInput = z.object({
+  projectId: z.string(),
+  clipId: z.string(),
+  at: z.number().int().positive(),
+  platforms: Platforms,
+  privacy: z.enum(PRIVACY),
+});
 export const TranslateInput = z.object({ language: z.string().trim().max(60) });
 export const PublishInput = z.object({ platform: z.enum(PLATFORMS), privacy: z.enum(PRIVACY) });
 export const ProjectPatch = z.object({ rights: z.enum(RIGHTS) });

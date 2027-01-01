@@ -89,8 +89,14 @@ Next.js 16 App Router on Vercel · React 19 · plain CSS · Zustand · pnpm
   captions in any script, sound at −14 LUFS.
 - **Enhance voice.** One click takes out noise and lifts the voice: ElevenLabs
   voice isolation with a key, a built-in cleaner without one.
-- **Publishing.** YouTube upload, Facebook Page reel, TikTok inbox draft. Twitch is
-  a source only; its API takes no uploads.
+- **Publishing.** YouTube upload, Instagram reel, Facebook Page reel, TikTok inbox
+  draft. Twitch is a source only; its API takes no uploads.
+- **Calendar.** Plan up to twelve posts a day for up to three months. Clips from
+  different videos take turns, and go out by themselves while the server runs.
+- **Run it from Claude.** Settings makes a private address to add to Claude as a
+  custom connector (MCP). Claude can then take a link, read the transcript, make
+  and caption clips, and plan the posts.
+- **History.** Freeing space drops video files only; any clip can be brought back.
 - **Rights.** Publishing stays locked until you say the video is yours, permitted
   or Creative Commons (checked against the site). Re-encoding or cropping does not
   change who owns a video, and this studio does not try to hide it from copyright

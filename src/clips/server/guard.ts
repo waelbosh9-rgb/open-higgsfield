@@ -32,6 +32,15 @@ function countMiss(who: string): void {
   misses.set(who, { count: (misses.get(who)?.count ?? 0) + 1, until: Date.now() + WINDOW });
 }
 
+/** For addresses that are keys themselves: the same limit on wrong ones. */
+export function checkGuesses(request: Request, right: boolean): Response | null {
+  const who = caller(request);
+  if (tooManyMisses(who)) return refuse(429, "Too many wrong addresses. Wait 15 minutes.", { "Retry-After": "900" });
+  if (right) return null;
+  countMiss(who);
+  return refuse(404, "Not found");
+}
+
 export function publicOrigin(request: Request): string {
   const fixed = process.env.CLIPS_PUBLIC_URL?.trim().replace(/\/+$/, "");
   if (fixed) return fixed;

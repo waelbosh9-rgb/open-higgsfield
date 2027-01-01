@@ -178,25 +178,67 @@ export async function toFacebook(account: Account, clip: Clip, file: Blob, priva
   };
 }
 
-/** Starts the upload and returns at once; the clip's record carries the outcome. */
-export function publishClip(project: Project, clip: Clip, platform: Platform, privacy: Privacy): void {
+export async function toInstagram(account: Account, clip: Clip, file: Blob, privacy: Privacy, waitMs = 20_000): Promise<Sent> {
+  if (privacy !== "public") throw new Error("Instagram: reels are always public. Choose Everyone to send this one.");
+  const auth = { access_token: account.accessToken };
+  const json = (body: Record<string, unknown>): RequestInit => ({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...auth, ...body }),
+  });
+  const caption = [...[clip.title, composePost(clip)].filter(Boolean).join("\n\n")].slice(0, 2200).join("");
+  const { id } = await api<{ id: string }>(
+    "Instagram",
+    `${GRAPH}/${account.target}/media`,
+    json({ media_type: "REELS", upload_type: "resumable", caption }),
+  );
+  await api("Instagram", `https://rupload.facebook.com/ig-api-upload/v26.0/${id}`, {
+    method: "POST",
+    headers: { Authorization: `OAuth ${account.accessToken}`, offset: "0", file_size: String(file.size) },
+    body: file,
+    signal: AbortSignal.timeout(LONG),
+  });
+  for (let i = 0; ; i += 1) {
+    const { status_code: state, status } = await api<{ status_code: string; status?: string }>(
+      "Instagram",
+      `${GRAPH}/${id}?${new URLSearchParams({ fields: "status_code,status", ...auth })}`,
+    );
+    if (state === "FINISHED") break;
+    if (state === "ERROR" || state === "EXPIRED") throw new Error(`Instagram: ${status ?? "the video was not accepted"}`);
+    if (i >= 30) throw new Error("Instagram: the video took too long to process.");
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+  const post = await api<{ id: string }>("Instagram", `${GRAPH}/${account.target}/media_publish`, json({ creation_id: id }));
+  /* The post is out by now; a missing link must not make it look failed. */
+  const link = await api<{ permalink?: string }>("Instagram", `${GRAPH}/${post.id}?${new URLSearchParams({ fields: "permalink", ...auth })}`).catch(() => null);
+  return { url: link?.permalink ?? null, note: null };
+}
+
+/** Sends one clip to one platform and waits for the outcome, which is also kept
+    with the clip. Never throws: a refusal is an outcome too. */
+export async function sendClip(project: Project, clip: Clip, platform: Platform, privacy: Privacy): Promise<Publication> {
   const record: Publication = { platform, at: Date.now(), state: "uploading", url: null, note: null };
   clip.publications.push(record);
   save(project);
-  void (async () => {
+  try {
     const account = await freshAccount(platform);
     const file = await openAsBlob(clipFile(project.id, clip.id, "mp4"), { type: "video/mp4" });
-    const sent =
-      platform === "youtube"
-        ? await toYouTube(account, clip, file, privacy)
-        : platform === "tiktok"
-          ? await toTikTok(account, file)
-          : await toFacebook(account, clip, file, privacy);
-    Object.assign(record, { state: "done", ...sent });
-  })()
-    .catch((error: unknown) => {
-      record.state = "failed";
-      record.note = error instanceof Error ? error.message : "The upload failed";
-    })
-    .finally(() => save(project));
+    const send = {
+      youtube: () => toYouTube(account, clip, file, privacy),
+      instagram: () => toInstagram(account, clip, file, privacy),
+      tiktok: () => toTikTok(account, file),
+      facebook: () => toFacebook(account, clip, file, privacy),
+    }[platform];
+    Object.assign(record, { state: "done", ...(await send()) });
+  } catch (error) {
+    record.state = "failed";
+    record.note = error instanceof Error ? error.message : "The upload failed";
+  }
+  save(project);
+  return record;
+}
+
+/** Starts the upload and returns at once. */
+export function publishClip(project: Project, clip: Clip, platform: Platform, privacy: Privacy): void {
+  void sendClip(project, clip, platform, privacy);
 }

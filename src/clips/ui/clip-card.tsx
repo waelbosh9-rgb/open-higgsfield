@@ -10,7 +10,7 @@ import { api, clock, message } from "./api.ts";
 import { CaptionEditor } from "./caption-editor.tsx";
 import { CAPTION_LABELS, Choice, REFRAME_LABELS, Toggle } from "./fields.tsx";
 
-export const PLATFORM_NAMES: Record<Platform, string> = { youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook" };
+export const PLATFORM_NAMES: Record<Platform, string> = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook" };
 
 type Draft = Pick<Clip, "start" | "end" | "hook" | "title" | "description" | "reframe" | "captions" | "showHook" | "enhance"> & {
   tags: string;

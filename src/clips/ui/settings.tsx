@@ -15,6 +15,12 @@ const APPS: Record<Platform, { where: string; id: [SecretField, string]; secret:
     secret: ["youtubeClientSecret", "Client secret"],
     about: "Uploads go to your channel as Shorts. Google keeps them private until it has audited your app.",
   },
+  instagram: {
+    where: "https://developers.facebook.com/apps",
+    id: ["facebookAppId", "App ID"],
+    secret: ["facebookAppSecret", "App secret"],
+    about: "Clips are posted as public reels. Needs a business or creator account linked to a Facebook Page, and uses the same Meta app as Facebook.",
+  },
   tiktok: {
     where: "https://developers.tiktok.com/apps",
     id: ["tiktokClientKey", "Client key"],
@@ -43,8 +49,11 @@ export function Settings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [address, setAddress] = useState<string | null>(null);
+
   useEffect(() => {
     dialog.current?.showModal();
+    api<{ address: string | null }>("/remote").then((r) => setAddress(r.address), () => undefined);
   }, []);
 
   async function save() {
@@ -82,6 +91,13 @@ export function Settings({
       />
     </label>
   );
+  async function remote(method: "POST" | "DELETE") {
+    try {
+      setAddress((await api<{ address: string | null }>("/remote", { method })).address);
+    } catch (caught) {
+      setError(message(caught));
+    }
+  }
   const typed = Object.values(values).some((v) => v?.trim());
   const filled = Object.fromEntries(Object.entries(values).filter(([, v]) => v?.trim()));
 
@@ -103,6 +119,30 @@ export function Settings({
           <h2 id="clp-settings-title">Settings</h2>
           <button type="button" className="ohf-icon-btn" aria-label="Close" onClick={() => dialog.current?.close()}><CloseIcon /></button>
         </header>
+
+        <section>
+          <div className="clp-platform">
+            <h3>Run it from Claude</h3>
+            {address ? (
+              <button type="button" className="clp-btn clp-btn--quiet" onClick={() => void remote("DELETE")}>Turn off</button>
+            ) : (
+              <button type="button" className="clp-btn clp-btn--go" onClick={() => void remote("POST")}>Make my address</button>
+            )}
+          </div>
+          <p className="clp-hint">Give Claude a video link in your normal chat, and it picks the moments, writes the text, translates and plans your month here. No Claude key is needed for this.</p>
+          {address && (
+            <>
+              <code className="clp-code">{address}</code>
+              <ol className="clp-steps">
+                <li>Copy this address.</li>
+                <li>In Claude, open Settings, then Connectors, and add a custom connector.</li>
+                <li>Name it Clip studio, paste the address and save.</li>
+                <li>In a new chat, turn the connector on and send your link.</li>
+              </ol>
+              <p className="clp-hint">Anyone with this address can use your studio and post to your accounts. Keep it private. <button type="button" className="clp-link" onClick={() => void remote("POST")}>Make a new one</button> if it got out.</p>
+            </>
+          )}
+        </section>
 
         <section>
           <h3>Smarter results</h3>
