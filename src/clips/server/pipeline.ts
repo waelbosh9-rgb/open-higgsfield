@@ -36,8 +36,9 @@ const shared = globalThis as typeof globalThis & {
 const queues = (shared.__clipsQueues ??= {
   projects: createLimiter(PROJECT_SLOTS),
   /* Sites hand out a piece at about playing speed, so the pieces are fetched
-     side by side and wait for their turn to be cut. */
-  cuts: createLimiter(Math.max(6, RENDER_SLOTS + 2)),
+     side by side and wait for their turn to be cut. Not more than a few: a
+     server that asks for much at once is soon taken for a robot. */
+  cuts: createLimiter(Math.max(3, RENDER_SLOTS + 1)),
   renders: createLimiter(RENDER_SLOTS),
 });
 

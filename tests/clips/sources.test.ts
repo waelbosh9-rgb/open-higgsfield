@@ -48,7 +48,7 @@ test("scribe words, spaces and events are told apart", () => {
 });
 
 test("a bot check says what to do", () => {
-  assert.match(explainFetchError(new ToolError("x", "ERROR: [youtube] Sign in to confirm you’re not a bot")).message, /cookies/);
+  assert.match(explainFetchError(new ToolError("x", "ERROR: [youtube] Sign in to confirm you’re not a bot")).message, /robot/);
 });
 
 test("a dubbed video is captioned in the language really spoken", () => {
@@ -138,4 +138,11 @@ test("a dropped connection is not called a private video", async () => {
   const no = (text: string) => async () => { throw new ToolError("x", `ERROR: ${text}`); };
   const error = await firstThatWorks([no("Requested format is not available"), no("ffmpeg exited with code 8")], signal, 1).catch((e: unknown) => e);
   assert.match(explainFetchError(error).message, /kept turning this server away/);
+});
+
+test("a bot check is not hammered", async () => {
+  let asked = 0;
+  const check = async () => { asked += 1; throw new ToolError("x", "ERROR: [youtube] Sign in to confirm you’re not a bot"); };
+  await assert.rejects(firstThatWorks([check, check, check], new AbortController().signal, 1));
+  assert.equal(asked, 1);
 });

@@ -113,7 +113,8 @@ const JOINED_STREAM = "b[protocol^=m3u8][height>=720]";
 function isFinal(error: unknown): boolean {
   return (
     !(error instanceof ToolError) ||
-    /private|members-only|removed|unsupported url|does not exist|no space left|not installed|copyright/i.test(
+    /* Asking again right after a bot check only makes it last longer. */
+    /not a bot|sign in to confirm|private|members-only|removed|unsupported url|does not exist|no space left|not installed|copyright/i.test(
       error.stderr + error.message,
     )
   );
@@ -147,7 +148,7 @@ export function explainFetchError(error: unknown): Error {
   if (!(error instanceof ToolError)) return error instanceof Error ? error : new Error(String(error));
   const line = error.stderr.split("\n").reverse().find((l) => l.startsWith("ERROR:"))?.slice(6).trim() ?? "";
   if (/not a bot|sign in to confirm|login required|cookies/i.test(line)) {
-    return new Error("The site asks this server to sign in. Add your cookies in Settings, or upload the video file.");
+    return new Error("The site thinks this server is a robot and refuses downloads for now. Wait a few hours and try again, or upload the video file.");
   }
   if (/HTTP Error (403|429|5\d\d)|forbidden|too many requests|ffmpeg exited|connection (reset|aborted|broken)|incomplete|bad piece|only \d+ seconds/i.test(line)) {
     return new RefusedError("The site kept turning this server away. Wait a few minutes and press Try again, or add cookies in Settings.");
