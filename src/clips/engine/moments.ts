@@ -77,16 +77,31 @@ function peak(values: readonly number[], from: number, to: number): number {
   return best;
 }
 
-/** Replays as peaks above their surroundings. The raw curve climbs towards the
-    end of most videos, over credits and looping players, so its height alone
-    would always pick the last minute. */
+/** Replays as peaks above their surroundings. Many viewers jump to the end, so
+    on a lot of videos the curve climbs from the last scene right through the
+    credits. That climb says nothing about what is in it and is left out. */
 export function replayPeaks(replay: readonly number[], step: number): number[] {
-  const seconds = replay.length * step;
-  const peaks = normalise(surge(replay, step, Math.max(60, seconds * 0.15)));
-  return peaks.map((value, i) => {
-    const at = i / replay.length;
-    return at < 0.01 || at > 0.95 ? value * 0.3 : value;
-  });
+  const total = replay.length;
+  const top = Math.max(...Array.from(replay), 1e-9);
+  let end = total;
+  const tail = Math.floor(total * 0.97);
+  if (Math.max(...replay.slice(tail)) > top * 0.9) {
+    let low = replay[tail]!;
+    end = tail;
+    /* Walk back while it keeps falling; a real bump rises again. */
+    for (let i = tail; i > 0; i -= 1) {
+      const value = replay[i]!;
+      if (value > low + top * 0.06) break;
+      if (value < low - top * 0.01) {
+        low = value;
+        end = i;
+      }
+      if (low < top * 0.2 && end - i > total * 0.03) break;
+    }
+  }
+  const kept = replay.slice(0, end);
+  const peaks = normalise(surge(kept, step, Math.max(60, total * step * 0.15)));
+  return Array.from({ length: total }, (_, i) => (i < total * 0.01 ? 0.3 : 1) * (peaks[i] ?? 0));
 }
 
 interface Rated {
@@ -275,7 +290,8 @@ export function pickFromSignals(
   return rankWindows(signals, transcript, limits).map((window, i) => {
     const { start, end } = snap(window.start, window.end, sentences, limits);
     const inside = sentences.filter((s) => s.start >= start - 0.2 && s.end <= end + 0.5);
-    const line = inside.find((s) => [...s.text].length >= 18)?.text ?? inside[0]?.text ?? "";
+    /* A stray word makes a worse headline than none. */
+    const line = inside.find((s) => [...s.text].length >= 18)?.text ?? inside.find((s) => [...s.text].length >= 8)?.text ?? "";
     const text = inside.map((s) => s.text).join(" ");
     return {
       start,
@@ -284,7 +300,7 @@ export function pickFromSignals(
       reasons: window.reasons,
       hook: shorten(line, 60),
       title: shorten(line || `${sourceTitle} (${i + 1})`, 90),
-      description: shorten(text || sourceTitle, 280),
+      description: shorten(line ? text : sourceTitle, 280),
       hashtags: tagsFrom(text, sourceTitle),
     };
   });

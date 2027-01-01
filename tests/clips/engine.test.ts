@@ -130,14 +130,25 @@ test("padding stops at the neighbouring sentence", () => {
   assert.deepEqual([r.start, r.end], [1.15, 2.4]);
 });
 
-test("a replay peak mid-video beats the climb into the credits", () => {
-  /* The shape YouTube reports for a real ten-minute film. */
-  const curve = Array.from({ length: 1270 }, (_, i) => {
-    const at = i / 1270;
-    const climb = at > 0.79 ? (at - 0.79) * 4.5 : 0;
-    return 0.1 + climb + (i > 380 && i < 400 ? 0.3 : 0);
-  });
+test("the climb into the credits does not count as replays", () => {
+  /* YouTube's curve for Big Buck Bunny: a bump at 30%, then a climb from the
+     last scene to the end of the credits. */
+  const real = [0.22, 0, 0.02, 0.05, 0.03, 0.01, 0.01, 0.03, 0.03, 0.03, 0.01, 0.02, 0.02, 0.03, 0.05, 0.03, 0.02, 0.03, 0.03, 0.04, 0.04, 0.04, 0.05, 0.05, 0.07, 0.07, 0.08, 0.08, 0.09, 0.1, 0.16, 0.11, 0.1, 0.09, 0.09, 0.1, 0.1, 0.1, 0.1, 0.11, 0.12, 0.12, 0.13, 0.13, 0.13, 0.12, 0.13, 0.13, 0.12, 0.13, 0.13, 0.14, 0.15, 0.16, 0.15, 0.14, 0.14, 0.14, 0.15, 0.16, 0.16, 0.14, 0.15, 0.14, 0.14, 0.13, 0.17, 0.15, 0.16, 0.17, 0.18, 0.15, 0.16, 0.15, 0.14, 0.16, 0.16, 0.18, 0.19, 0.23, 0.3, 0.38, 0.44, 0.47, 0.49, 0.53, 0.52, 0.56, 0.59, 0.62, 0.66, 0.71, 0.73, 0.83, 0.85, 0.88, 0.89, 0.91, 0.91, 1];
+  const peaks = replayPeaks(real.flatMap((v) => Array(13).fill(v)), 0.5);
+  const top = Math.floor(peaks.indexOf(Math.max(...peaks)) / 13);
+  assert.equal(top, 30);
+  assert.ok(Math.max(...peaks.slice(80 * 13)) === 0);
+});
+
+test("a peak near the end that is not a climb still counts", () => {
+  const curve = Array.from({ length: 1000 }, (_, i) => (i > 880 && i < 920 ? 1 : 0.1));
   const peaks = replayPeaks(curve, 0.5);
-  const top = peaks.indexOf(Math.max(...peaks));
-  assert.ok(top > 375 && top < 405, String(top));
+  assert.ok(peaks[900]! > 0.9);
+});
+
+test("a stray word is not used as a headline", () => {
+  const transcript: Transcript = { language: "en", words: say("Heat.", 100), events: [], source: "captions" };
+  const [first] = pickFromSignals(flat(300, [98, 104]), transcript, limits, "My film");
+  assert.equal(first!.hook, "");
+  assert.match(first!.title, /^My film/);
 });
