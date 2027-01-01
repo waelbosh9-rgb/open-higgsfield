@@ -527,7 +527,9 @@ function playBar(song, bar) {
   const S = STYLES[song.style], phraseEnd = sec.at % 8 === 7 || sec.at === sec.len - 1, drop = song.drops && sec.at % 8 === 7;
 
   const real = LOOPS[song.brk];
-  if (plays("drums") && real) ev.push({ t: "drums", s: 0, o: 0, ms: 0, k: "brk", v: 1, bar: bar % real.bars, at: bar, d: drop ? 8 : 16 });
+  // What a drummer does at the end of a phrase: the kick drops out, the beat holds its breath, or only the snare is left.
+  const r8 = rng(hash(song.seeds.chords, 91, Math.floor(bar / 8))), big = phraseEnd && sec.at % 16 === 15, gap = !real || drop || !song.evolve ? null : phraseEnd ? r8.pick(big ? [{ kick: [8, 16], hat: [12, 16], low: 8 }, { kick: [12, 16], snare: [14, 16], hat: [14, 16], low: 12 }, { kick: [6, 16], low: 8 }] : [{ kick: [12, 16] }, { hat: [8, 16] }, { kick: [10, 16], hat: [12, 16], low: 10 }, { kick: [14, 16], snare: [14, 16], hat: [14, 16], low: 14 }]) : sec.at % 8 === 3 && r8() < 0.5 ? { hat: [12, 16] } : null;
+  if (plays("drums") && real) ev.push({ t: "drums", s: 0, o: 0, ms: 0, k: "brk", v: 1, bar: bar % real.bars, at: bar, gap, d: drop ? 8 : 16 });
   if (plays("drums")) {
     const half = (bar % 2) * 16, light = mix?.drums === 0.5, f = rng(hash(song.seeds.drums, 77, Math.floor(bar / 8))), roll = !real && S.fill && !GROOVES[song.groove] && song.evolve && phraseEnd && !drop, fill = !real && song.evolve && phraseEnd && !drop && !roll ? f.int(0, 3) : -1;
     if (roll) f.pick([[[12, "snare", 0.85], [13, "tomh", 0.6], [14, "tomh", 0.8], [15, "toml", 0.85]], [[8, "tomh", 0.8], [10, "tomh", 0.6], [11, "tomh", 0.75], [12, "toml", 0.9], [14, "snare", 0.8]], [[13, "snare", 0.5], [14, "snare", 0.7], [15, "snare", 0.95]]]).forEach(([s, k, v], i, a) => ev.push({ t: "drums", s, o: swing(s), ms: 0, k, v, rr: i, x: i === a.length - 1 }));
@@ -566,9 +568,9 @@ function playBar(song, bar) {
   if (plays("bass") && song.sub) { // the line drawn on the bass grid
     const half = (bar % 2) * 16, on = song.sub.map((r, i) => (r ? i : -1)).filter((i) => i >= 0);
     for (let s = 0; s < 16; s++) {
-      const r = calm(song, song.sub[half + s]); if (!r || (drop && s >= 8)) continue;
-      const after = on.find((i) => i > half + s) ?? (on[0] ?? 0) + 32, gap = after - half - s;
-      const lock = kicksIn(song, bar).find((k) => k[0] === s); ev.push({ t: "bass", s, o: lock ? 0 : swing(s), ms: lock?.[1] ?? 0, n: subNote(song, r, song.tracks.keys.on ? chord : null), v: s % 4 ? 0.86 : 0.95, d: Math.min(gap, { short: 1.5, mid: 4, long: 16 }[song.sublen] ?? 4) });
+      const r = calm(song, song.sub[half + s]); if (!r || (drop && s >= 8) || (gap?.low && s >= gap.low)) continue;
+      const after = on.find((i) => i > half + s) ?? (on[0] ?? 0) + 32, room = after - half - s;
+      const lock = kicksIn(song, bar).find((k) => k[0] === s); ev.push({ t: "bass", s, o: lock ? 0 : swing(s), ms: lock?.[1] ?? 0, n: subNote(song, r, song.tracks.keys.on ? chord : null), v: s % 4 ? 0.86 : 0.95, d: Math.min(room, { short: 1.5, mid: 4, long: 16 }[song.sublen] ?? 4) });
     }
   } else if (plays("bass")) {
     const r = rng(hash(song.seeds.bass, bar % (song.evolve ? 8 : 4))), bank = BASS[song.line], pat = S.riff && song.line in RIFFS ? bank[(hash(song.seeds.bass, 3) % (bank.length / 2)) * 2 + (bar % 2)] : bank[hash(song.seeds.bass, bar % 2, r() < 0.25 ? 1 : 0) % bank.length];
@@ -618,7 +620,7 @@ function playBar(song, bar) {
   }
   for (const [k, inst] of Object.entries(song.layer ?? {})) { // a second sound that plays exactly what the first one plays
     if (!inst) continue;
-    if (fromLoop(song, k) && plays("drums")) { const from = loopOf(song, k), at = (bar % from.bars) * 16; for (let s = 0; s < (drop ? 8 : 16); s++) if (from.all[k][at + s]) ev.push({ t: "drums", s, o: 0, ms: (from.ms[k][at + s] * from.bpm) / song.bpm, k, v: from.all[k][at + s], rr: s, lay: true }); }
+    if (fromLoop(song, k) && plays("drums")) { const from = loopOf(song, k), at = (bar % from.bars) * 16; for (let s = 0; s < (drop ? 8 : 16); s++) if (from.all[k][at + s] && !(gap?.[k] && s >= gap[k][0])) ev.push({ t: "drums", s, o: 0, ms: (from.ms[k][at + s] * from.bpm) / song.bpm, k, v: from.all[k][at + s], rr: s, lay: true }); }
     else ev.push(...ev.filter((e) => !e.lay && (e.k ?? e.t) === k).map((e) => ({ ...e, lay: true })));
   }
   return ev.filter((e) => e.t !== "drums" || heard(e.k));
@@ -676,7 +678,7 @@ export function toMidi(song, bars) {
   const tempo = Math.round(6e7 / song.bpm), tracks = [chunk("MTrk", [0, 255, 81, 3, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255, 0, 255, 88, 4, 4, 2, 24, 8, 0, 255, 47, 0])];
   const notes = (b) => renderBar(song, b).filter((e) => !e.lay).flatMap((e) => { // the loop is written out as its kick, snare and hats; a second sound is the same note, so it is left out
     if (e.k !== "brk") return [e]; const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]), out = [];
-    for (const k of LOOP_PARTS) if (fromLoop(song, k) && !song.mute?.[k] && (!only.length || only.includes(k))) for (let s = 0; s < e.d; s++) { const from = loopOf(song, k), at = (e.at % from.bars) * 16 + s, v = from.all[k][at]; if (v) out.push({ t: "drums", s, o: 0, ms: (from.ms[k][at] * from.bpm) / song.bpm, k, v }); } return out; });
+    for (const k of LOOP_PARTS) if (fromLoop(song, k) && !song.mute?.[k] && (!only.length || only.includes(k))) for (let s = 0; s < e.d; s++) { const from = loopOf(song, k), at = (e.at % from.bars) * 16 + s, v = from.all[k][at]; if (v && !(e.gap?.[k] && s >= e.gap[k][0])) out.push({ t: "drums", s, o: 0, ms: (from.ms[k][at] * from.bpm) / song.bpm, k, v }); } return out; });
   const all = []; for (let b = 0; b < bars; b++) for (const e of notes(b)) all.push({ ...e, at: Math.max(0, Math.round((b * 16 + e.s + e.o) * T + e.ms * msT)) });
   TRACKS.forEach((t, i) => {
     const ch = t === "drums" ? 9 : i, m = [];

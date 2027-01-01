@@ -12,7 +12,7 @@ let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, c
 // A theme is a set of colours (in style.css) and the picture at the top. The colours change at once, on every page.
 const THEMES = {
   legends: { n: "2Pac and Biggie", bar: "#e7b23c" },
-  club: { n: "Night club", bar: "#070f15", pic: "beat" }, york: { n: "New York night", bar: "#0b0d10", pic: "write" }, purple: { n: "Purple tape", bar: "#110a1c", pic: "save" }, west: { n: "West coast", bar: "#170c10", pic: "time" }, machine: { n: "Drum machine", bar: "#dcd7ca", pic: "drums" },
+  studio: { n: "Record studio", bar: "#1a120c", pic: "split" }, club: { n: "Night club", bar: "#070f15", pic: "beat" }, york: { n: "New York night", bar: "#0b0d10", pic: "write" }, purple: { n: "Purple tape", bar: "#110a1c", pic: "save" }, west: { n: "West coast", bar: "#170c10", pic: "time" }, machine: { n: "Drum machine", bar: "#dcd7ca", pic: "drums" },
 };
 function dress(k) {
   if (!THEMES[k]) k = "legends"; const t = THEMES[k], at = (SHOT[t.pic]?.[1] ?? "50% 30%"); ui.theme = k; document.body.dataset.theme = k; document.querySelector("meta[name=theme-color]").content = t.bar;
@@ -312,7 +312,7 @@ function drawLevels() {
   for (const el of document.querySelectorAll("[data-vk]")) el.querySelector("output").textContent = ctlText("vol", getCtl(el.dataset.vk, "vol"));
   if ($("levels").closest("section").hidden) return; const keys = levelKeys(), sig = keys.join() + !!packed;
   if ($("levels").sig !== sig) { $("levels").sig = sig; const list = (k) => (k === "drums" ? null : isDrum(k) ? Object.entries(M.INSTRUMENTS.drums).filter(([id]) => packed?.[id]?.some((z) => z.k === k)) : Object.entries(M.INSTRUMENTS[k]));
-    $("levels").innerHTML = keys.map((k) => { const n = soundName(k), l = list(k); return `<div class="lv${isDrum(k) ? " part" : ""}"><button class="lane" data-on="${k}">${n}</button><input type="range" min="0" max="150" data-lv="${k}" aria-label="${n} volume"><div class="vol" data-vk="${k}"><button data-step="-1" aria-label="${n} quieter">−</button><output></output><button data-step="1" aria-label="${n} louder">+</button></div>${l ? `<select data-second="${k}" aria-label="Second sound for ${n}"><option value="">+ Add a second sound</option>${l.map(([id, x]) => `<option value="${id}">+ ${x}</option>`).join("")}</select>` : ""}</div>`; }).join(""); return drawLevels(); }
+    $("levels").innerHTML = keys.map((k) => { const n = soundName(k), l = list(k); return `<div class="lv${isDrum(k) ? " part" : ""}"><button class="lane" data-on="${k}">${n}</button><i class="vu" data-vu="${k}"></i><input type="range" min="0" max="150" data-lv="${k}" aria-label="${n} volume"><div class="vol" data-vk="${k}"><button data-step="-1" aria-label="${n} quieter">−</button><output></output><button data-step="1" aria-label="${n} louder">+</button></div>${l ? `<select data-second="${k}" aria-label="Second sound for ${n}"><option value="">+ Add a second sound</option>${l.map(([id, x]) => `<option value="${id}">+ ${x}</option>`).join("")}</select>` : ""}</div>`; }).join(""); return drawLevels(); }
   for (const b of $("levels").querySelectorAll("[data-on]")) b.setAttribute("aria-pressed", audible(song, b.dataset.on));
   for (const i of $("levels").querySelectorAll("[data-lv]")) if (document.activeElement !== i) i.value = getCtl(i.dataset.lv, "vol");
   for (const x of $("levels").querySelectorAll("[data-second]")) { x.value = song.layer?.[x.dataset.second] ?? ""; x.classList.toggle("in", !!x.value); }
@@ -335,7 +335,7 @@ function drawEdit() { // sounds and volumes of every drum, the loop, and the bas
 let shown = {}, lineNo = -1;
 function frame() {
   requestAnimationFrame(frame);
-  const h = eng.heard();
+  const h = eng.heard(); if (!$("levels").closest("section").hidden && !document.hidden) for (const m of document.querySelectorAll("[data-vu]")) { const v = eng.level(m.dataset.vu).toFixed(2); if (m.v !== v) { m.v = v; m.style.setProperty("--v", v); } }
   if (!h) { if (shown.live && !eng.playing) { for (const e of document.querySelectorAll(".now,.hit,#pos .on,#mirror .on")) e.classList.remove("now", "hit", "on"); shown = {}; lineNo = -1; } return; }
   shown.live = true;
   const b = Math.max(0, h.bar), step = h.beat * 4 + Math.min(3, Math.floor(h.frac * 4)), sec = M.sectionAt(song, b), ci = M.chordIndex(song, b), dots = $("pos").querySelectorAll("i");
