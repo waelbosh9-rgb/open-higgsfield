@@ -33,8 +33,9 @@ const shared = globalThis as typeof globalThis & {
 };
 const queues = (shared.__clipsQueues ??= {
   projects: createLimiter(PROJECT_SLOTS),
-  /* One more than can render, so the next piece downloads meanwhile. */
-  cuts: createLimiter(RENDER_SLOTS + 1),
+  /* Sites hand out a piece at about playing speed, so the pieces are fetched
+     side by side and wait for their turn to be cut. */
+  cuts: createLimiter(Math.max(6, RENDER_SLOTS + 2)),
   renders: createLimiter(RENDER_SLOTS),
 });
 
@@ -355,6 +356,7 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
       let source = project.source;
       if (!file) {
         if (!source.url) throw new Error("The video file is missing. Upload it again.");
+        clip.fetching = true;
         scratch = mkdtempSync(path.join(process.env.CLIPS_TEMP_DIR || tmpdir(), "clips-"));
         const reference = soundTrack(project.id);
         const began = Date.now();
@@ -369,6 +371,7 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
           signal,
         ));
         console.info(`[clips] ${clip.id} fetched ${Math.round(clip.end - clip.start)}s in ${Math.round((Date.now() - began) / 1000)}s`);
+        clip.fetching = false;
         file = section.file;
         seek = section.seek;
         source = { ...source, ...section.picture, duration: source.duration };
@@ -403,6 +406,7 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
       clip.status = "failed";
       clip.error = explain(error);
     } finally {
+      clip.fetching = false;
       if (scratch) rmSync(scratch, { recursive: true, force: true });
     }
     save(project);

@@ -172,6 +172,8 @@ export interface Clip {
   look?: CaptionLook | null;
   edited?: EditedCaptions | null;
   status: ClipStatus;
+  /** The clip's seconds are still being downloaded. */
+  fetching?: boolean;
   progress: number;
   error: string | null;
   /** Bumped per finished render, so a new file is never served from cache. */

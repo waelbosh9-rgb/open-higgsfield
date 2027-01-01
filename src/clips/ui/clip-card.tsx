@@ -139,7 +139,7 @@ export function ClipCard({
         ) : null}
         {working && (
           <div className="clp-cutting" role="status">
-            <span>{clip.status === "queued" ? "Waiting to be cut" : `Cutting ${Math.round(clip.progress * 100)}%`}</span>
+            <span>{clip.status === "queued" || (clip.progress === 0 && !clip.fetching) ? "Waiting to be cut" : clip.fetching ? "Downloading this moment in full quality" : `Cutting ${Math.round(clip.progress * 100)}%`}</span>
             <i style={{ transform: `scaleX(${clip.progress})` }} />
           </div>
         )}
