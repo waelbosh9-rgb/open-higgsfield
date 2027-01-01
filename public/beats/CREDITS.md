@@ -115,6 +115,35 @@ with synthesised sound. The rotary organ, sub bass, 808 bass, 808 kit, trap hats
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+## Modern kits and 808s
+
+All CC0 1.0, from Freesound, built with `scripts/beats/build-modern.py`. Drums not listed come from the modern kit above.
+
+| Sound | By | Link |
+| --- | --- | --- |
+| Trap Kick 2 | muffin3k | https://freesound.org/s/508909/ |
+| Trap Snare 1 | muffin3k | https://freesound.org/s/493966/ |
+| Trap Snare 1 | nbmusic098 | https://freesound.org/s/399747/ |
+| JH Big Trap Snare 1 | Johnnie_Holiday | https://freesound.org/s/697491/ |
+| Clap | PopoMagoo | https://freesound.org/s/612833/ |
+| Fat clap | deleted user | https://freesound.org/s/239906/ |
+| Rim-04 | crosley_bendix | https://freesound.org/s/842881/ |
+| Rim-11 | crosley_bendix | https://freesound.org/s/858022/ |
+| Hat_Open-11 | crosley_bendix | https://freesound.org/s/858000/ |
+| hh cl | jnvrbs | https://freesound.org/s/441056/ |
+| FD808A HiHat open | Uberproduktion | https://freesound.org/s/455638/ |
+| perc_woodenfrog | harrisonlace | https://freesound.org/s/611501/ |
+| Kick Drum | Poligonstudio | https://freesound.org/s/410149/ |
+| Trap Snare | sparkbaby | https://freesound.org/s/582403/ |
+| Welson-Rim__01 | oceansonmars | https://freesound.org/s/823191/ |
+| Hat-Bright | Brandao38 | https://freesound.org/s/504929/ |
+| Thigh Slap Percussion | Pipira_Piraco | https://freesound.org/s/860386/ |
+| BIG ROOM KICK [LOW] | xKPL_Klawz | https://freesound.org/s/265324/ |
+| AI_Snare 20 | AlexIero_1 | https://freesound.org/s/387186/ |
+| Dance Open Hat | Teyloh | https://freesound.org/s/731551/ |
+| Distorted 808 | dantheman5491 | https://freesound.org/s/47928/ |
+| Drill 808 bass (JH) | Johnnie_Holiday | https://freesound.org/s/679775/ |
+
 ## Photographs
 
 All from Wikimedia Commons, scaled down and shown cropped with dark edges. Files under a ShareAlike licence stay under that licence. Nobody shown endorses this app.

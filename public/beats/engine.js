@@ -3,9 +3,10 @@
 import { anySolo, control, DRUM_PARTS, kitFor, LOADED, LOOP_PARTS, loopOf, LOOPS, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
-const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
+const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, "kit-trap": 0.85, "kit-drill": 0.85, "kit-rage": 0.85, "kit-memphis": 0.85, hard808: 0.5, drill808: 0.55, guitar: 1.35, nylon: 1.25 };
 // How much each recording needs opening up on top (dB above 1.6 kHz) and underneath (dB below 110 Hz).
 const TOP = { rhodes: 13, cp80: 9, vibes: 4, organ: 5, wurli: 5, uprightpiano: 4, piano: 3, oldpiano: 2, upright: 5, sneakybass: 6, flatbass: 4, sax: 3, skank: 2, "kit-reggae": 4, "kit-dance": 5, "kit-dusty": 3, "kit-ny": 3, "kit-slow": 3, "kit-modern": 5, "kit-808": 6, "kit-lofi": 2 }, LOW = { brightbass: 5, ergobass: 5, roundbass: 5, fmbass: 3, "kit-studio": 5, "kit-rockers": 3, "kit-reggae": 2, "kit-jazz": 2 };
+const isLow = (i) => /^(sub|eight|hard808|drill808)$/.test(i);
 const SEND = { drums: 0.09, bass: 0, keys: 0.4, lead: 0.6, pad: 0.6 };
 const ECHO = { keys: 0.3, lead: 0.55, pad: 0.12 }; // how much of each player reaches the dub echo
 const PAN = { drums: 0, bass: 0, keys: -0.14, lead: 0.16, pad: 0 };
@@ -53,7 +54,7 @@ export class Engine {
   master(song) {
     const base = newSong({ seed: 1, style: song.style }), s = { ...structuredClone(song), mute: {}, solo: {}, loops: {}, ctl: {}, fx: base.fx, form: "loop", drops: false };
     for (const t of TRACKS) Object.assign(s.tracks[t], { vol: base.tracks[t].vol, on: song.only ? t === "drums" || t === "bass" || song.tracks[t].on : t !== "pad" || song.tracks.pad.on, solo: false });
-    const key = JSON.stringify([s.style, s.brk, s.mix, s.only, s.parts, s.layer, s.groove, s.brk ? 0 : s.seeds, TRACKS.map((t) => [s.tracks[t].inst, s.tracks[t].on])]); // drawing steps or changing speed must not move the loudness
+    const key = JSON.stringify([s.style, s.brk, s.mix, s.modern, s.only, s.parts, s.layer, s.groove, s.brk ? 0 : s.seeds, TRACKS.map((t) => [s.tracks[t].inst, s.tracks[t].on])]); // drawing steps or changing speed must not move the loudness
     if (this.#masters.size > 40) this.#masters.clear();
     if (!this.#masters.has(key)) { const job = this.#measure(s); this.#masters.set(key, job); job.catch(() => this.#masters.delete(key)); }
     return this.#masters.get(key);
@@ -315,7 +316,7 @@ function fft(re, im) {
 const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
 function applyMix(ctx, g, song, t, tau) {
   const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = anySolo(song), mix = STYLES[song.style].mix ?? {};
-  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) * (song.only ? BARE[k] ?? 1 : 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
+  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) * (song.only ? BARE[k] ?? 1 : 1) * (song.modern ? { drums: 1.3, bass: 0.62 }[k] ?? 1 : 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
   to(g.tone.frequency, Math.min(ctx.sampleRate * 0.49, 900 * 2 ** ((x.tone / 100) * 4.4))); const drive = 0.25 + (x.warmth / 100) ** 1.3 * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 1 / drive ** 0.9);
   to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); 
   // Sounds with their own room or echo must be heard even when the shared effect is low, so the return opens and the shared sends shrink to match.
@@ -440,11 +441,12 @@ function match(bank, song, inst, k) {
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   const first = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, inst = e.lay ? song.layer[e.k ?? e.t] : first; let bus = g.strip[e.k ? partOf(e.k) : e.t].in;
   if (e.t === "drums" && e.k === "kick" && song.fx.duck) for (const d of g.duckers) { const p = d.gain, depth = 1 - (song.fx.duck / 100) * 0.6; p.setTargetAtTime(depth, t, 0.006); p.setTargetAtTime(1, t + 0.06, 0.09); }
+  if (e.k === "kick" && !e.lay && !silent && e.v > 0.3) { const p = g.bassRoom.gain; p.setTargetAtTime(1 - STUDIO.duck * 0.8 * e.v, t, 0.003); p.setTargetAtTime(1, t + 0.05, 0.045); } // the knock first, then the 808 underneath it
   if (silent) return null;
   if (e.k === "brk") return null; // the loop runs by itself, see loopRunner
   if (e.lay) { // the second sound: as loud as the first, whatever recording it comes from
-    const even = ctx.createGain(), low = inst === "sub" || inst === "eight"; even.gain.value = e.k ? 0.85 * match(bank, song, inst, e.k) : (e.t === "bass" && !low ? 1.7 : 0.85) * ((INST_GAIN[inst] ?? 1) / (INST_GAIN[song.tracks[e.t].inst] ?? 1)); if (e.k === "kick") { const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 130; hp.Q.value = 0.6; even.gain.value *= 1.7; even.connect(hp).connect(bus); } else even.connect(bus); bus = even; // two kicks: the second gives the knock, the first keeps the low end
-    if (e.t === "bass" && inst !== "sub" && inst !== "eight" && (first === "sub" || first === "eight")) e = { ...e, n: e.n + 12 }; // a bass guitar on top of a sub sits an octave up
+    const even = ctx.createGain(), low = isLow(inst); even.gain.value = e.k ? 0.85 * match(bank, song, inst, e.k) : (e.t === "bass" && !low ? 1.7 : 0.85) * ((INST_GAIN[inst] ?? 1) / (INST_GAIN[song.tracks[e.t].inst] ?? 1)); if (e.k === "kick") { const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 130; hp.Q.value = 0.6; even.gain.value *= 1.7; even.connect(hp).connect(bus); } else even.connect(bus); bus = even; // two kicks: the second gives the knock, the first keeps the low end
+    if (e.t === "bass" && !isLow(inst) && isLow(first)) e = { ...e, n: e.n + 12 }; // a bass guitar on top of a sub sits an octave up
   }
   const line = e.t + (e.lay ? "+" : ""), amp = ctx.createGain(), mono = e.t === "bass" || e.t === "lead", len = (e.d ?? 1) * sd * (e.t === "bass" ? control(song, "bass", "len") / 100 : 1), punch = control(song, e.k ? partOf(e.k) : e.t, "punch") / 100;
   let nodes = [], end;
@@ -452,6 +454,7 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   if (inst === "sub" || inst === "eight") {
     const f = 440 * 2 ** ((e.n - 69 + control(song, "bass", "tune")) / 12), o = ctx.createOscillator(), o2 = ctx.createOscillator(), h = ctx.createGain(), long = inst === "eight", sh = ctx.createWaveShaper();
     o.frequency.setValueAtTime(f * Math.max(1, (long ? 2.2 : 1.15) + punch * (long ? 1.2 : 1.6)), t); o.frequency.exponentialRampToValueAtTime(f, t + (long ? 0.045 : 0.02)); o2.type = "triangle"; o2.frequency.value = f * 2; h.gain.value = long ? 0.16 : 0.1; sh.curve = tanh(long ? 2.2 : 1.3);
+    if (e.slide) { const a = t + Math.min(len * 0.45, 2.2 * sd), b = a + Math.min(len * 0.35, 0.14); for (const [x, m] of [[o, 1], [o2, 2]]) { x.frequency.setValueAtTime(f * m, a); x.frequency.exponentialRampToValueAtTime(f * m * 2 ** (e.slide / 12), b); } }
     o.connect(sh); o2.connect(h).connect(sh); sh.connect(amp); nodes = [o, o2]; end = t + len + 0.12;
     amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(e.v * 0.6, t + 0.006); amp.gain.setTargetAtTime(e.v * (long ? 0.32 : 0.45), t + 0.02, long ? 0.5 : 0.25); amp.gain.setTargetAtTime(0, t + len, 0.03);
     nodes.forEach((n) => { n.start(t); n.stop(end); }); amp.connect(bus);
@@ -460,9 +463,9 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
     let z, rate = 1, vol;
     const hit = e.k && !e.lay && song.swap?.[e.k] && !song.parts?.[e.k] && loopOf(song, e.k)?.one[e.k], real = hit && bank["loops/" + (LOOPS[song.mix?.[e.k]] ? song.mix[e.k] : song.brk)]; // the loop's own kick, snare or hat, played where you put it
     if (real) { const i = LOOP_PARTS.indexOf(e.k); z = { o: loopAt(real, loopOf(song, e.k), i) - real.base + hit[0], d: hit[1] }; vol = e.v ** 1.25 * 1.5 * lend(bank, song, e.k); rate = 2 ** (control(song, e.k, "tune") / 12); b = real; }
-    else if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25 * (e.lay || (!song.parts?.[e.k] && !(LOOPS[song.brk] && LOOP_PARTS.includes(e.k))) ? 1 : match(bank, song, inst, e.k)); rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
+    else if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25 * (e.lay || (!song.parts?.[e.k] && !(LOOPS[song.brk] && LOOP_PARTS.includes(e.k))) ? 1 : match(bank, song, inst, e.k)); rate = 2 ** ((control(song, partOf(e.k), "tune") + (e.p ?? 0)) / 12); }
     else { const n = e.n + (e.t === "bass" ? control(song, "bass", "tune") : 0); z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - n) < Math.abs(a.n - n) ? x : a)); rate = 2 ** ((n - z.n) / 12); vol = e.v ** 1.3; }
-    const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;
+    const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate; if (e.slide && e.t === "bass") { const a = t + Math.min(len * 0.45, 2.2 * sd); src.playbackRate.setValueAtTime(rate, a); src.playbackRate.exponentialRampToValueAtTime(rate * 2 ** (e.slide / 12), a + Math.min(len * 0.35, 0.14)); }
     const wind = e.t === "lead" && /sax|trumpet|flute|horns|strings/.test(inst), full = z.d / rate, size = e.k ? control(song, partOf(e.k), "len") / 100 : 1, hold = e.k ? (size < 1 ? Math.max(0.012, full * size ** 1.6) : full) : Math.min(full, len), rel = e.k ? (size < 1 ? 0.012 : 0.02) : wind ? 0.05 : e.t === "pad" ? 0.25 : 0.09;
     end = Math.min(t + full, t + hold + rel * 5);
     const atk = e.t === "pad" ? 0.09 : wind ? 0.012 : punch < 0 ? 0.001 - punch * 0.02 : 0.001; amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(vol * (1 + Math.max(0, punch) * 0.9), t + atk); if (punch > 0) amp.gain.setTargetAtTime(vol, t + 0.012, 0.018); // punch: a harder first moment, or a softer one
