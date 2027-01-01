@@ -1,6 +1,6 @@
 // The band. Web Audio engine: loads instruments, schedules notes ahead of the clock,
 // mixes, records, and renders the same graph offline for export.
-import { anySolo, control, DRUM_PARTS, kitFor, LOADED, LOOP_PARTS, LOOPS, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
+import { anySolo, control, DRUM_PARTS, kitFor, LOADED, LOOP_PARTS, loopOf, LOOPS, needs, newSong, partOf, renderBar, STYLES, TRACKS } from "./music.js";
 
 const LEVEL = { drums: 0.5, bass: 0.58, keys: 0.85, lead: 0.95, pad: 0.62 };
 const INST_GAIN = { sax: 1.7, ebass: 1.22, sub: 0.6, eight: 0.58, skank: 0.9, skankpiano: 0.75, skankmute: 1.25, flatbass: 0.72, "kit-studio": 1.5, "kit-rockers": 1.3, "kit-reggae": 1.35, "kit-tight": 1.1, "kit-seventies": 1.85, "kit-sampler": 0.8, "kit-brush": 1.35, "kit-jazz": 1.3, "kit-lofi": 1.25, "kit-808": 0.85, "kit-dance": 0.9, "kit-modern": 0.85, guitar: 1.35, nylon: 1.25 };
@@ -37,7 +37,7 @@ export class Engine {
       try {
         const [pack, data] = await Promise.all([this.pack, fetch(this.base + inst + ".mp3").then((r) => { if (!r.ok) throw Error(inst + " " + r.status); return r.arrayBuffer(); })]);
         const dec = this.ctx ?? new OfflineAudioContext(1, 1, 44100), buf = await dec.decodeAudioData(data);
-        if (inst.startsWith("loops/")) { const kept = Object.keys(this.bank).filter((k) => k.startsWith("loops/") && k !== "loops/" + this.song?.brk); while (kept.length > 5) delete this.bank[kept.shift()]; } // loops are big: keep the last few
+        if (inst.startsWith("loops/")) { const kept = Object.keys(this.bank).filter((k) => k.startsWith("loops/") && k !== "loops/" + this.song?.brk && !Object.values(this.song?.mix ?? {}).includes(k.slice(6))); while (kept.length > 6) delete this.bank[kept.shift()]; } // loops are big: keep the last few
         this.bank[inst] = { buf, base: findClick(buf), zones: pack[inst] };
       } finally { delete this.loading[inst]; this.onLoad(); }
     })());
@@ -53,7 +53,7 @@ export class Engine {
   master(song) {
     const base = newSong({ seed: 1, style: song.style }), s = { ...structuredClone(song), mute: {}, solo: {}, loops: {}, ctl: {}, fx: base.fx, form: "loop", drops: false };
     for (const t of TRACKS) Object.assign(s.tracks[t], { vol: base.tracks[t].vol, on: song.only ? t === "drums" || t === "bass" || song.tracks[t].on : t !== "pad" || song.tracks.pad.on, solo: false });
-    const key = JSON.stringify([s.style, s.brk, s.only, s.parts, s.layer, s.groove, s.brk ? 0 : s.seeds, TRACKS.map((t) => [s.tracks[t].inst, s.tracks[t].on])]); // drawing steps or changing speed must not move the loudness
+    const key = JSON.stringify([s.style, s.brk, s.mix, s.only, s.parts, s.layer, s.groove, s.brk ? 0 : s.seeds, TRACKS.map((t) => [s.tracks[t].inst, s.tracks[t].on])]); // drawing steps or changing speed must not move the loudness
     if (this.#masters.size > 40) this.#masters.clear();
     if (!this.#masters.has(key)) { const job = this.#measure(s); this.#masters.set(key, job); job.catch(() => this.#masters.delete(key)); }
     return this.#masters.get(key);
@@ -371,21 +371,21 @@ function loopRunner(ctx, g, bank) {
   let now = null;
   const kill = (at, tc = 0.004) => {
     if (!now) return; const { parts, from } = now; now = null;
-    for (const { src, env, on } of parts) { if (at < from) { env.disconnect(); continue; } const p = env.gain; p.cancelScheduledValues(at); p.setValueAtTime(on ? 1.5 : 0, at); p.linearRampToValueAtTime(0, at + tc); try { src.stop(at + tc + 0.005); } catch {} }
+    for (const { src, env, on, g } of parts) { if (at < from) { env.disconnect(); continue; } const p = env.gain; p.cancelScheduledValues(at); p.setValueAtTime(on ? g : 0, at); p.linearRampToValueAtTime(0, at + tc); try { src.stop(at + tc + 0.005); } catch {} }
   };
-  return { kill, cut() { if (now) now.next = -1; }, step(song, e, step, t) {
-    const L = LOOPS[song.brk], b = bank["loops/" + song.brk]; if (!L || !b || !e || step >= e.d) return kill(t);
-    const total = L.bars * 16, pos = (e.bar * 16 + step) % total, rate = song.bpm / L.bpm;
-    if (now && now.id === song.brk && now.next === pos) {
-      if (now.rate !== rate) { for (const { src } of now.parts) src.playbackRate.setValueAtTime(rate, t); now.rate = rate; }
-      now.parts.forEach((x, i) => { const on = !song.swap?.[LOOP_PARTS[i]]; if (on === x.on) return; x.env.gain.setValueAtTime(x.on ? 1.5 : 0, t); x.env.gain.linearRampToValueAtTime(on ? 1.5 : 0, t + 0.004); x.on = on; });
-      now.next = (pos + 1) % total; return;
+  return { kill, cut() { if (now) now.next = NaN; }, step(song, e, step, t) {
+    const ids = LOOP_PARTS.map((k) => (song.mix?.[k] && bank["loops/" + song.mix[k]] ? song.mix[k] : song.brk)); if (!LOOPS[song.brk] || !bank["loops/" + song.brk] || !e || step >= e.d) return kill(t);
+    const pos = (e.at ?? e.bar) * 16 + step, id = ids.join(); // every part runs in its own loop, all of them on the same clock
+    if (now && now.id === id && ids.every((x) => (now.next - pos) % (LOOPS[x].bars * 16) === 0)) {
+      if (now.bpm !== song.bpm) { now.parts.forEach(({ src }, i) => src.playbackRate.setValueAtTime(song.bpm / LOOPS[ids[i]].bpm, t)); now.bpm = song.bpm; }
+      now.parts.forEach((x, i) => { const on = !song.swap?.[LOOP_PARTS[i]]; if (on === x.on) return; x.env.gain.setValueAtTime(x.on ? x.g : 0, t); x.env.gain.linearRampToValueAtTime(on ? x.g : 0, t + 0.004); x.on = on; });
+      now.next = pos + 1; return;
     }
-    kill(t); const len = (L.bars * 240) / L.bpm;
-    now = { from: t, id: song.brk, rate, next: (pos + 1) % total, parts: LOOP_PARTS.map((k, i) => {
-      const src = ctx.createBufferSource(), env = ctx.createGain(), at = loopAt(b, L, i), on = !song.swap?.[k];
-      src.buffer = b.buf; src.loop = true; src.loopStart = at; src.loopEnd = at + len; src.playbackRate.value = rate; env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(on ? 1.5 : 0, t + (pos % 4 ? 0.004 : 0.0005));
-      src.connect(env).connect(g.strip[k].in); src.start(t, at + (pos / total) * len); src.onended = () => env.disconnect(); return { src, env, on };
+    kill(t);
+    now = { from: t, id, bpm: song.bpm, next: pos + 1, parts: LOOP_PARTS.map((k, i) => {
+      const src = ctx.createBufferSource(), env = ctx.createGain(), L = LOOPS[ids[i]], b = bank["loops/" + ids[i]], len = (L.bars * 240) / L.bpm, total = L.bars * 16, at = loopAt(b, L, i), on = !song.swap?.[k], g1 = 1.5 * lend(bank, song, k);
+      src.buffer = b.buf; src.loop = true; src.loopStart = at; src.loopEnd = at + len; src.playbackRate.value = song.bpm / L.bpm; env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(on ? g1 : 0, t + (pos % 4 ? 0.004 : 0.0005));
+      src.connect(env).connect(g.strip[k].in); src.start(t, at + ((pos % total) / total) * len); src.onended = () => env.disconnect(); return { src, env, on, g: g1 };
     }) };
   } };
 }
@@ -394,13 +394,22 @@ function hitPower(buf, from, secs) {
   const sr = buf.sampleRate, a = Math.max(0, Math.round(from * sr)), n = Math.min(buf.length, a + Math.round(Math.min(secs, 0.25) * sr)), k = 1 - Math.exp((-2 * Math.PI * 70) / sr); let e = 0;
   for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); let lp = 0, was = 0; for (let i = a; i < n; i++) { lp += (d[i] - lp) * k; const hp = d[i] - lp, y = hp + (hp - was) * 1.2; was = hp; e += y * y; } } return e / buf.numberOfChannels;
 }
+// A part lent by another loop comes in as loud as the part it stands in for.
+function lend(bank, song, k) {
+  const id = song.mix?.[k]; if (!id) return 1; const own = { ...song, mix: null }, wantHit = partPower(bank, own, "loop", k), hasHit = partPower(bank, song, "loop", k), want = wholePower(bank, song.brk, k), has = wholePower(bank, id, k);
+  if (!wantHit || !hasHit || !has || want < 1e-5) return 1; return Math.max(0.4, Math.min(2.2, (wantHit / hasHit) ** 0.25 * (want / has) ** 0.25)); // half by its best hit, half by how it sounds over the whole loop
+}
+function wholePower(bank, id, k) {
+  const b = bank["loops/" + id], L = LOOPS[id]; if (!b || !L) return 0; b.whole ??= {}; if (b.whole[k] !== undefined) return b.whole[k];
+  const d = b.buf.getChannelData(0), from = Math.round(loopAt(b, L, LOOP_PARTS.indexOf(k)) * b.buf.sampleRate), n = Math.round(((L.bars * 240) / L.bpm) * b.buf.sampleRate); let e = 0, m = 0; for (let i = from; i < from + n && i < d.length; i += 3) { e += d[i] * d[i]; m++; } return (b.whole[k] = e / Math.max(1, m));
+}
 function partPower(bank, song, inst, k) {
-  if (inst === "loop") { const b = bank["loops/" + song.brk], L = LOOPS[song.brk]; if (!b || !L) return 0; b.power ??= {}; return (b.power[k] ??= hitPower(b.buf, loopAt(b, L, LOOP_PARTS.indexOf(k)) + L.one[k][0], L.one[k][1]) * 2.25); }
+  if (inst === "loop") { const L = loopOf(song, k), b = bank["loops/" + (LOOPS[song.mix?.[k]] ? song.mix[k] : song.brk)]; if (!b || !L) return 0; b.power ??= {}; return (b.power[k] ??= hitPower(b.buf, loopAt(b, L, LOOP_PARTS.indexOf(k)) + L.one[k][0], L.one[k][1]) * 2.25); }
   const b = bank[inst]; if (!b?.zones) return 0; b.power ??= {}; if (b.power[k] === undefined) { const all = b.zones.filter((x) => x.k === k), z = all.length ? strength(all, 0.95) : []; b.power[k] = z.length ? z.reduce((s, x) => s + hitPower(b.buf, b.base + x.o, x.d), 0) / z.length : 0; } return b.power[k];
 }
 function match(bank, song, inst, k) {
   const main = song.tracks.drums.inst, loop = LOOPS[song.brk] && LOOP_PARTS.includes(k); if (inst === main && !loop) return 1;
-  const want = loop ? partPower(bank, song, "loop", k) : partPower(bank, song, main, k), has = partPower(bank, song, inst, k); return want && has ? Math.max(0.1, Math.min(6, Math.sqrt(want / has))) : (INST_GAIN[inst] ?? 1) / (INST_GAIN[main] ?? 1);
+  const want = loop ? partPower(bank, { ...song, mix: null }, "loop", k) : partPower(bank, song, main, k), has = partPower(bank, song, inst, k); return want && has ? Math.max(0.1, Math.min(6, Math.sqrt(want / has))) : (INST_GAIN[inst] ?? 1) / (INST_GAIN[main] ?? 1);
 }
 function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   const first = e.k ? kitFor(song, e.k) : song.tracks[e.t].inst, inst = e.lay ? song.layer[e.k ?? e.t] : first; let bus = g.strip[e.k ? partOf(e.k) : e.t].in;
@@ -423,8 +432,8 @@ function playNote(ctx, g, bank, song, e, t, sd, voices, silent = false) {
   } else {
     let b = bank[inst]; if (!b) return null;
     let z, rate = 1, vol;
-    const hit = e.k && !e.lay && song.swap?.[e.k] && !song.parts?.[e.k] && LOOPS[song.brk]?.one[e.k], real = hit && bank["loops/" + song.brk]; // the loop's own kick, snare or hat, played where you put it
-    if (real) { const i = LOOP_PARTS.indexOf(e.k); z = { o: loopAt(real, LOOPS[song.brk], i) - real.base + hit[0], d: hit[1] }; vol = e.v ** 1.25 * 1.5; rate = 2 ** (control(song, e.k, "tune") / 12); b = real; }
+    const hit = e.k && !e.lay && song.swap?.[e.k] && !song.parts?.[e.k] && loopOf(song, e.k)?.one[e.k], real = hit && bank["loops/" + (LOOPS[song.mix?.[e.k]] ? song.mix[e.k] : song.brk)]; // the loop's own kick, snare or hat, played where you put it
+    if (real) { const i = LOOP_PARTS.indexOf(e.k); z = { o: loopAt(real, loopOf(song, e.k), i) - real.base + hit[0], d: hit[1] }; vol = e.v ** 1.25 * 1.5 * lend(bank, song, e.k); rate = 2 ** (control(song, e.k, "tune") / 12); b = real; }
     else if (e.k) { let zs = b.zones.filter((x) => x.k === e.k); if (!zs.length) return null; zs = strength(zs, e.v); z = zs[(e.rr ?? 0) % zs.length]; vol = e.v ** 1.25 * (e.lay || (!song.parts?.[e.k] && !(LOOPS[song.brk] && LOOP_PARTS.includes(e.k))) ? 1 : match(bank, song, inst, e.k)); rate = 2 ** (control(song, partOf(e.k), "tune") / 12); }
     else { const n = e.n + (e.t === "bass" ? control(song, "bass", "tune") : 0); z = strength(b.zones, e.v).reduce((a, x) => (Math.abs(x.n - n) < Math.abs(a.n - n) ? x : a)); rate = 2 ** ((n - z.n) / 12); vol = e.v ** 1.3; }
     const src = ctx.createBufferSource(); src.buffer = b.buf; src.playbackRate.value = rate;

@@ -14,7 +14,9 @@ const drumHeard = (song) => { const only = Object.keys(DRUM_PARTS).filter((k) =>
 // A real loop is stored as three recordings that run together. Each can be stopped, or taken over by your own pattern.
 export const LOOP_PARTS = ["kick", "snare", "hat"];
 export const fromLoop = (song, k) => !!LOOPS[song.brk] && LOOP_PARTS.includes(k) && !song.swap?.[k];
-export function own(s, k) { if (fromLoop(s, k)) { s.swap = { ...s.swap, [k]: true }; s.drums[k] = [...LOOPS[s.brk].hits[k]]; } return s; }
+// The kick or the hats of a beat may come from another real loop: song.mix = { hat: "boomb7" }.
+export const loopOf = (song, k) => LOOPS[song.mix?.[k]] ?? LOOPS[song.brk];
+export function own(s, k) { if (fromLoop(s, k)) { s.swap = { ...s.swap, [k]: true }; s.drums[k] = [...loopOf(s, k).hits[k]]; } return s; }
 // The parts a loaded song splits into. They live only while the page is open.
 export const SONG_PARTS = { "s-vocals": "Song voice", "s-drums": "Song drums", "s-bass": "Song bass", "s-other": "Song music" };
 export const LOADED = ["loop", ...Object.keys(SONG_PARTS)];
@@ -25,7 +27,7 @@ export const LANES = { kick: "Kick", snare: "Snare", ghost: "Ghost snare", rim: 
 export const PARTS = { kick: { n: "Kick", l: ["kick"] }, snare: { n: "Snare", l: ["snare", "ghost", "rim"] }, cym: { n: "Hats and cymbals", l: ["hat", "open", "ride", "crash"] } };
 const PART_OF = Object.fromEntries(Object.entries(PARTS).flatMap(([p, x]) => x.l.map((l) => [l, p])));
 export const kitFor = (song, lane) => song.parts?.[lane] ?? song.parts?.[PART_OF[lane]] ?? song.tracks.drums.inst;
-export const needs = (song) => [...new Set(TRACKS.filter((t) => song.tracks[t].on).flatMap((t) => (t === "drums" ? [song.tracks.drums.inst, ...Object.values(song.parts ?? {}), ...(LOOPS[song.brk] ? ["loops/" + song.brk] : []), ...DRUM_LAYERS.map((k) => song.layer?.[k]).filter(Boolean)] : [song.tracks[t].inst, song.layer?.[t]].filter(Boolean))))];
+export const needs = (song) => [...new Set(TRACKS.filter((t) => song.tracks[t].on).flatMap((t) => (t === "drums" ? [song.tracks.drums.inst, ...Object.values(song.parts ?? {}), ...(LOOPS[song.brk] ? ["loops/" + song.brk, ...Object.values(song.mix ?? {}).map((id) => "loops/" + id)] : []), ...DRUM_LAYERS.map((k) => song.layer?.[k]).filter(Boolean)] : [song.tracks[t].inst, song.layer?.[t]].filter(Boolean))))];
 
 const DRUM_LAYERS = ["kick", "snare", "ghost", "rim", "hat", "open", "ride", "shaker", "perc"];
 export const TRACKS = ["drums", "bass", "keys", "lead", "pad"];
@@ -367,7 +369,7 @@ function pickGroove(style, bpm, seed) {
 const calm = (song, r) => (r && song.tracks.keys.on && !song.mine ? (r >= 6 ? 7 : 3) : r);
 // Where the kick really lands in this bar: [step, milliseconds off the grid, how hard]
 function kicksIn(song, bar) {
-  const L = LOOPS[song.brk]; if (L && fromLoop(song, "kick")) { const at = (bar % L.bars) * 16, out = []; for (let s = 0; s < 16; s++) if (L.all.kick[at + s]) out.push([s, (Math.max(-30, Math.min(30, L.ms.kick[at + s])) * L.bpm) / song.bpm, L.all.kick[at + s]]); return out; }
+  const L = loopOf(song, "kick"); if (L && fromLoop(song, "kick")) { const at = (bar % L.bars) * 16, out = []; for (let s = 0; s < 16; s++) if (L.all.kick[at + s]) out.push([s, (Math.max(-30, Math.min(30, L.ms.kick[at + s])) * L.bpm) / song.bpm, L.all.kick[at + s]]); return out; }
   return song.drums.kick.slice((bar % 2) * 16, (bar % 2) * 16 + 16).map((v, s) => [s, 0, v]).filter((k) => k[2]);
 }
 // Chords that suit the loop: its own swing, the note its kick rings on, and a list that fits the kind of beat.
@@ -388,19 +390,21 @@ export function sketchBass(song) {
   for (const b of [0, 1]) for (const e of playBar({ ...song, solo: {}, tracks: { ...song.tracks, bass: { ...song.tracks.bass, on: true, solo: false } } }, b)) if (e.t === "bass") { let best = 1, far = 99; for (let r = 1; r <= SUB_ROWS; r++) { const x = Math.abs(mod12(subNote(song, r) - e.n + 6) - 6) + Math.abs(subNote(song, r) - e.n) / 100; if (x < far) { far = x; best = r; } } out[b * 16 + e.s] = best; }
   return out;
 }
-const MOVES = [[[0, 0, 0, 0, 0], [0, 0, -1, -2, 0]], [[0, 0, 2, 0, -1], [-2, -2, -1, -1, 0]], [[0, 0, -1, 0, 0], [3, 3, 2, 0, 0]], [[0, 2, 0, 0, -1], [0, 2, 3, 2, 0]], [[0, 0, 0, 4, 3], [-2, -2, -2, -1, -1]], [[0, 0, 0, 0, 2], [0, 0, 0, -1, -1]]];
+const MOVES = [[[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], [[0, 0, 0, 2, 0], [0, 0, 0, 3, 4]], [[0, -2, 0, 0, 0], [0, -2, -1, 0, 0]], [[0, 4, 3, 0, 0], [0, 4, 3, 2, 0]], [[0, 0, 3, 3, 2], [2, 2, 0, 0, 0]], [[0, 3, 0, 4, 0], [0, 3, 0, 2, -1]], [[0, 0, -2, -2, 0], [-1, -1, 0, 0, 0]], [[0, 0, 4, 4, 4], [3, 3, 2, 2, -1]], [[0, -1, 0, -1, -2], [0, 2, 3, 2, 0]], [[0, 0, 0, 0, 0], [0, 0, -1, -2, 0]], [[0, 0, 2, 0, -1], [-2, -2, -1, -1, 0]], [[0, 0, -1, 0, 0], [3, 3, 2, 0, 0]], [[0, 2, 0, 0, -1], [0, 2, 3, 2, 0]], [[0, 0, 0, 4, 3], [-2, -2, -2, -1, -1]], [[0, 0, 0, 0, 2], [0, 0, 0, -1, -1]]];
 // A sub line that lands with the kicks of a real drum loop.
 export function subFor(kick, seed) {
   const r = rng(seed), move = r.pick(MOVES), out = Array(32).fill(0);
   for (const b of [0, 1]) { const hits = [0]; for (const s of kick.filter((x) => x >> 4 === b).map((x) => x % 16)) if (s - hits.at(-1) >= 2) hits.push(s); while (hits.length > 5) hits.splice(1 + r.int(0, hits.length - 2), 1); hits.forEach((s, i) => { out[b * 16 + s] = move[b][i] + 3; }); }
   return out;
 }
-export function useLoop(s, id, seed = newSeed()) {
-  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.swap = {}; s.groove = null; for (const l in LANES) s.drums[l] = Array(32).fill(0);
+// Which loops can lend this one a kick or hats: same kind of beat, close in speed and swing, and a pattern that is really different.
+export function lenders(id, k) { const L = LOOPS[id], pat = (x) => x.hits[k].map((v) => (v ? 1 : 0)).join(""); return Object.keys(LOOPS).filter((o) => { const x = LOOPS[o], r = L.bpm / x.bpm; return o !== id && x.g === L.g && r > 0.84 && r < 1.19 && Math.abs(x.swing - L.swing) <= 4 && pat(x) !== pat(L); }); }
+export function useLoop(s, id, seed = newSeed(), mix = {}) {
+  const L = LOOPS[id]; if (!L) return s; s.brk = id; s.mix = { ...mix }; s.swap = {}; s.groove = null; for (const l in LANES) s.drums[l] = Array(32).fill(0);
   s.swing = L.swing; s.loose = Math.min(s.loose ?? 6, 6); s.mine = false;
   if (!s.lock?.key && L.root >= 0) s.key = mod12(L.root + Math.round(12 * Math.log2(s.bpm / L.bpm)));
   if (!s.lock?.keys) matchChords(s, seed);
-  s.sub = subFor(L.hits.kick.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), seed); s.sublen = /Trap|Drill|Slow/.test(L.g) ? "long" : "mid"; return s;
+  s.sub = subFor(loopOf(s, "kick").hits.kick.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), seed); s.sublen = /Trap|Drill|Slow/.test(L.g) ? "long" : "mid"; return s;
 }
 // Puts a drummer's take in charge of the beat, and sketches it on the step grid so it can be edited from there.
 export function useGroove(s, i) {
@@ -523,7 +527,7 @@ function playBar(song, bar) {
   const S = STYLES[song.style], phraseEnd = sec.at % 8 === 7 || sec.at === sec.len - 1, drop = song.drops && sec.at % 8 === 7;
 
   const real = LOOPS[song.brk];
-  if (plays("drums") && real) ev.push({ t: "drums", s: 0, o: 0, ms: 0, k: "brk", v: 1, bar: bar % real.bars, d: drop ? 8 : 16 });
+  if (plays("drums") && real) ev.push({ t: "drums", s: 0, o: 0, ms: 0, k: "brk", v: 1, bar: bar % real.bars, at: bar, d: drop ? 8 : 16 });
   if (plays("drums")) {
     const half = (bar % 2) * 16, light = mix?.drums === 0.5, f = rng(hash(song.seeds.drums, 77, Math.floor(bar / 8))), roll = !real && S.fill && !GROOVES[song.groove] && song.evolve && phraseEnd && !drop, fill = !real && song.evolve && phraseEnd && !drop && !roll ? f.int(0, 3) : -1;
     if (roll) f.pick([[[12, "snare", 0.85], [13, "tomh", 0.6], [14, "tomh", 0.8], [15, "toml", 0.85]], [[8, "tomh", 0.8], [10, "tomh", 0.6], [11, "tomh", 0.75], [12, "toml", 0.9], [14, "snare", 0.8]], [[13, "snare", 0.5], [14, "snare", 0.7], [15, "snare", 0.95]]]).forEach(([s, k, v], i, a) => ev.push({ t: "drums", s, o: swing(s), ms: 0, k, v, rr: i, x: i === a.length - 1 }));
@@ -614,7 +618,7 @@ function playBar(song, bar) {
   }
   for (const [k, inst] of Object.entries(song.layer ?? {})) { // a second sound that plays exactly what the first one plays
     if (!inst) continue;
-    if (fromLoop(song, k) && plays("drums")) { const at = (bar % real.bars) * 16; for (let s = 0; s < (drop ? 8 : 16); s++) if (real.all[k][at + s]) ev.push({ t: "drums", s, o: 0, ms: (real.ms[k][at + s] * real.bpm) / song.bpm, k, v: real.all[k][at + s], rr: s, lay: true }); }
+    if (fromLoop(song, k) && plays("drums")) { const from = loopOf(song, k), at = (bar % from.bars) * 16; for (let s = 0; s < (drop ? 8 : 16); s++) if (from.all[k][at + s]) ev.push({ t: "drums", s, o: 0, ms: (from.ms[k][at + s] * from.bpm) / song.bpm, k, v: from.all[k][at + s], rr: s, lay: true }); }
     else ev.push(...ev.filter((e) => !e.lay && (e.k ?? e.t) === k).map((e) => ({ ...e, lay: true })));
   }
   return ev.filter((e) => e.t !== "drums" || heard(e.k));
@@ -670,9 +674,9 @@ export function toMidi(song, bars) {
   const PPQ = 480, T = PPQ / 4, msT = (song.bpm * PPQ) / 60000, vlq = (n) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); return b; };
   const str = (s) => [...new TextEncoder().encode(s)], u32 = (n) => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255], chunk = (id, d) => [...str(id), ...u32(d.length), ...d];
   const tempo = Math.round(6e7 / song.bpm), tracks = [chunk("MTrk", [0, 255, 81, 3, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255, 0, 255, 88, 4, 4, 2, 24, 8, 0, 255, 47, 0])];
-  const real = LOOPS[song.brk], notes = (b) => renderBar(song, b).filter((e) => !e.lay).flatMap((e) => { // the loop is written out as its kick, snare and hats; a second sound is the same note, so it is left out
+  const notes = (b) => renderBar(song, b).filter((e) => !e.lay).flatMap((e) => { // the loop is written out as its kick, snare and hats; a second sound is the same note, so it is left out
     if (e.k !== "brk") return [e]; const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]), out = [];
-    for (const k of LOOP_PARTS) if (fromLoop(song, k) && !song.mute?.[k] && (!only.length || only.includes(k))) for (let s = 0; s < e.d; s++) { const v = real.all[k][e.bar * 16 + s]; if (v) out.push({ t: "drums", s, o: 0, ms: (real.ms[k][e.bar * 16 + s] * real.bpm) / song.bpm, k, v }); } return out; });
+    for (const k of LOOP_PARTS) if (fromLoop(song, k) && !song.mute?.[k] && (!only.length || only.includes(k))) for (let s = 0; s < e.d; s++) { const from = loopOf(song, k), at = (e.at % from.bars) * 16 + s, v = from.all[k][at]; if (v) out.push({ t: "drums", s, o: 0, ms: (from.ms[k][at] * from.bpm) / song.bpm, k, v }); } return out; });
   const all = []; for (let b = 0; b < bars; b++) for (const e of notes(b)) all.push({ ...e, at: Math.max(0, Math.round((b * 16 + e.s + e.o) * T + e.ms * msT)) });
   TRACKS.forEach((t, i) => {
     const ch = t === "drums" ? 9 : i, m = [];
