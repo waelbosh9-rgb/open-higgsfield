@@ -5,7 +5,7 @@ import { buildAss } from "../engine/captions.ts";
 import { clamp } from "../engine/moments.ts";
 import { ANALYSIS, holdExpression, planHolds } from "../engine/reframe.ts";
 import type { Aspect, Clip, Source, Transcript } from "../types.ts";
-import { ensureDir, FFMPEG, RENDER_THREADS, secret } from "./config.ts";
+import { ensureDir, FFMPEG, LEAN, RENDER_THREADS, secret } from "./config.ts";
 import { run } from "./exec.ts";
 import { greyFrames } from "./signals.ts";
 import { isolateVoice } from "./voice.ts";
@@ -38,7 +38,7 @@ function videoCodec(): Promise<string[]> {
     { timeoutMs: 15_000 },
   ).then(
     () => ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "0"],
-    () => ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-threads", String(RENDER_THREADS)],
+    () => ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-threads", String(RENDER_THREADS), ...(LEAN ? ["-x264-params", "rc-lookahead=15"] : [])],
   );
   return encoder;
 }
@@ -132,6 +132,7 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
         "error",
         "-nostdin",
         "-y",
+        ...(LEAN ? ["-filter_complex_threads", "1", "-threads", "1"] : []),
         "-ss",
         String(clip.start),
         "-t",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildAss, escapeAss, toPhrases } from "../../src/clips/engine/captions.ts";
-import { dedupe, pickFromSignals, snap, surge } from "../../src/clips/engine/moments.ts";
+import { dedupe, pickFromSignals, replayPeaks, snap, surge } from "../../src/clips/engine/moments.ts";
 import { ANALYSIS, holdExpression, planHolds } from "../../src/clips/engine/reframe.ts";
 import { joinWords, shorten, toHashtag, toSentences } from "../../src/clips/engine/text.ts";
 import type { Signals, Transcript, Word } from "../../src/clips/types.ts";
@@ -128,4 +128,16 @@ test("padding stops at the neighbouring sentence", () => {
   const sentences = toSentences([...say("One is here.", 0), ...say("Two is here.", 1.2), ...say("Three is here.", 2.4)]);
   const r = snap(1.2, 2.3, sentences, { count: 1, minSeconds: 1, maxSeconds: 10, duration: 60 });
   assert.deepEqual([r.start, r.end], [1.15, 2.4]);
+});
+
+test("a replay peak mid-video beats the climb into the credits", () => {
+  /* The shape YouTube reports for a real ten-minute film. */
+  const curve = Array.from({ length: 1270 }, (_, i) => {
+    const at = i / 1270;
+    const climb = at > 0.79 ? (at - 0.79) * 4.5 : 0;
+    return 0.1 + climb + (i > 380 && i < 400 ? 0.3 : 0);
+  });
+  const peaks = replayPeaks(curve, 0.5);
+  const top = peaks.indexOf(Math.max(...peaks));
+  assert.ok(top > 375 && top < 405, String(top));
 });

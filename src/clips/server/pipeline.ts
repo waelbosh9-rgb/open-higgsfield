@@ -70,6 +70,7 @@ function explain(error: unknown): string {
   if (error instanceof Anthropic.APIConnectionError) return "Claude could not be reached.";
   if (error instanceof Anthropic.APIError) return `Claude answered with an error (${error.status ?? "unknown"}).`;
   if (error instanceof ToolError) {
+    if (/SIGKILL/.test(error.message)) return "The server ran out of memory. Give it more, or choose 1080p instead of 4K.";
     if (/No space left/i.test(error.stderr)) return "The server's disk is full. Delete old videos and try again.";
     const last = error.stderr.trim().split("\n").at(-1);
     return last ? `${error.message}: ${last.slice(0, 200)}` : error.message;

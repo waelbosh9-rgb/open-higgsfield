@@ -77,6 +77,18 @@ function peak(values: readonly number[], from: number, to: number): number {
   return best;
 }
 
+/** Replays as peaks above their surroundings. The raw curve climbs towards the
+    end of most videos, over credits and looping players, so its height alone
+    would always pick the last minute. */
+export function replayPeaks(replay: readonly number[], step: number): number[] {
+  const seconds = replay.length * step;
+  const peaks = normalise(surge(replay, step, Math.max(60, seconds * 0.15)));
+  return peaks.map((value, i) => {
+    const at = i / replay.length;
+    return at < 0.01 || at > 0.95 ? value * 0.3 : value;
+  });
+}
+
 interface Rated {
   start: number;
   end: number;
@@ -88,7 +100,7 @@ export function createRater(signals: Signals, transcript: Transcript | null) {
   const { step } = signals;
   const energy = normalise(surge(signals.energy, step));
   const motion = normalise(surge(signals.motion, step));
-  const replay = signals.replay;
+  const replay = signals.replay ? replayPeaks(signals.replay, step) : null;
   const events: SoundEvent[] = (transcript?.events ?? []).filter((e) => REACTION.test(e.label));
 
   const words = transcript?.words ?? [];
@@ -107,7 +119,7 @@ export function createRater(signals: Signals, transcript: Transcript | null) {
 
     const spoken = words.filter((w) => w.start >= start && w.end <= end);
     const rate = spoken.length / Math.max(1, end - start);
-    const fast = usualRate > 0 ? clamp((rate / usualRate - 1) / 0.6, 0, 1) : 0;
+    const fast = usualRate > 0 && spoken.length >= 15 ? clamp((rate / usualRate - 1) / 0.6, 0, 1) : 0;
     const heard = events.filter((e) => e.start < end && e.end > start).length;
     const reaction = clamp(heard / 2, 0, 1);
     const asks = spoken.some((w) => /[?？؟!！]/u.test(w.text)) ? 1 : 0;

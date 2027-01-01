@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { availableParallelism } from "node:os";
+import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 
 import { SECRET_FIELDS, type SecretField } from "../types.ts";
@@ -29,14 +29,23 @@ function processors(): number {
 }
 const CORES = processors();
 
+/** Memory this process may use, read from the container's limit where there is
+    one. Going over it gets a cut killed halfway. */
+const MEMORY = Math.min(process.constrainedMemory() || Infinity, totalmem());
+/** Under this, each cut trades a little speed for a third less memory. */
+export const LEAN = MEMORY < 2.5e9;
+/* Measured at 1080p60: about 510 MB a cut, 385 MB lean. The app itself and the
+   voice clean-up take the rest. */
+const FIT = Math.max(1, Math.floor((MEMORY - 400e6) / (LEAN ? 420e6 : 560e6)));
+
 /** Clips cut at once. x264 scales poorly past a few threads at this size, so a
     big machine is used by cutting more clips side by side. */
 export const RENDER_SLOTS = Math.max(
   1,
-  Number(process.env.CLIPS_RENDER_SLOTS) || Math.min(12, Math.max(2, Math.floor(CORES / 3))),
+  Number(process.env.CLIPS_RENDER_SLOTS) || Math.min(12, FIT, Math.max(2, Math.floor(CORES / 3))),
 );
 export const RENDER_THREADS = Math.max(2, Math.floor(CORES / RENDER_SLOTS));
-export const PROJECT_SLOTS = Math.max(1, Number(process.env.CLIPS_PROJECT_SLOTS) || 2);
+export const PROJECT_SLOTS = Math.max(1, Number(process.env.CLIPS_PROJECT_SLOTS) || (LEAN ? 1 : 2));
 
 const ENV_NAMES: Record<SecretField, string> = {
   anthropicApiKey: "ANTHROPIC_API_KEY",
