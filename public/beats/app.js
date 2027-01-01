@@ -1,13 +1,13 @@
 import * as M from "./music.js";
 import { READY } from "./ready.js";
-import { Engine, toMp3, toWav, toZip } from "./engine.js";
+import { Engine, toMp3, toWav, toWav24, toZip } from "./engine.js";
 
 const $ = (id) => document.getElementById(id), KEY = "sixteens:v1", clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch { return false; } } };
 const SAMPLE = "Late train humming with the rain on the glass\nGot a pocket full of pages and a dream built to last\nBassline walking while I'm chasing the past\nEvery quiet little minute put a flame to the match";
 const eng = new Engine();
-let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true, only: true, front: "write", genre: "", real: true, chords: false, recent: [], heard: [], lent: [], keepsounds: false, kind: "" }, half = 0, sel = -1, saveTimer;
+let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, colour: true, drill: 0, metro: false, countin: false, vol: 85, saved: [], tab: "beat", simple: true, only: true, front: "write", genre: "", real: true, chords: false, recent: [], heard: [], lent: [], keepsounds: false, kind: "", want: ["mix", "stems", "midi", "midis"] }, half = 0, sel = -1, saveTimer;
 
 /* ---------- themes ---------- */
 // A theme is a set of colours (in style.css) and the picture at the top. The colours change at once, on every page.
@@ -28,6 +28,7 @@ function validSong(s) {
     if (!s || !M.STYLES[s.style] || !M.FORMS[s.form] || !M.MODES[s.mode] || !(s.key >= 0 && s.key < 12) || !(s.bpm >= 50 && s.bpm <= 190) || !s.chords.length || s.chords.length > 8) return false;
     if (s.chords.some((c) => !M.QUALITIES[c.q] || !(c.r >= 0 && c.r < 12)) || M.TRACKS.some((t) => !M.INSTRUMENTS[t][s.tracks[t].inst] || !(s.tracks[t].vol >= 0)) || Object.keys(M.LANES).some((l) => s.drums[l].length !== 32)) return false;
     const base = M.newSong({ seed: 1, style: s.style }); for (const k in base.fx) if (!(s.fx[k] >= 0 && s.fx[k] <= 100)) return false;
+    if (s.title != null && typeof s.title !== "string") return false;
     if (s.groove != null && !M.GROOVES[s.groove] || Object.values(s.parts ?? {}).some((k) => !M.INSTRUMENTS.drums[k])) return false;
     if (Object.entries(s.layer ?? {}).some(([k, i]) => !(M.TRACKS.includes(k) ? M.INSTRUMENTS[k] : M.INSTRUMENTS.drums)[i])) return false;
     if (s.sub != null && !(Array.isArray(s.sub) && s.sub.length === 32 && s.sub.every((r) => r >= 0 && r <= M.SUB_ROWS))) return false;
@@ -162,7 +163,7 @@ function tab(k) {
   document.body.dataset.at = k; for (const b of document.querySelectorAll("[data-front]")) press(b, b.dataset.front === k);
   for (const b of $("tabs").children) { if (b.dataset.tab === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   for (const l of document.querySelectorAll(`[data-page="${k}"] .list>div`)) reveal(l);
-  $("club").style.setProperty("--art", `url(photos/${SHOT[k] ? k : THEMES[ui.theme]?.pic ?? "beat"}.webp)`); $("club").style.setProperty("--ty", (SHOT[k]?.[1] ?? "50% 30%").split(" ")[1]); $("shot").textContent = SHOT[SHOT[k] ? k : THEMES[ui.theme]?.pic ?? "beat"][0]; if (k === "write") drawPad(); if (k === "split") drawSheet(); if (k === "levels" && song) drawLevels(); if (k === "beats") drawReady(); if (moved && !ui.simple) { scrollTo(0, 0); persist(); }
+  $("club").style.setProperty("--art", `url(photos/${SHOT[k] ? k : THEMES[ui.theme]?.pic ?? "beat"}.webp)`); $("club").style.setProperty("--ty", (SHOT[k]?.[1] ?? "50% 30%").split(" ")[1]); $("shot").textContent = SHOT[SHOT[k] ? k : THEMES[ui.theme]?.pic ?? "beat"][0]; if (k === "write") drawPad(); if (k === "split") drawSheet(); if (k === "levels" && song) drawLevels(); if (k === "beats") drawReady(); if (k === "get" && song) drawGet(); if (moved && !ui.simple) { scrollTo(0, 0); persist(); }
 }
 // What the listener is hearing, in words: this chord, its notes, the next one.
 function showChord(i) {
@@ -314,7 +315,7 @@ function draw() {
   $("keyinfo").textContent = `Notes in this key: ${M.keyNotes(song).join("  ")}. Sing or play any of these over the beat.`;
   const names = (l) => l.map((c) => M.chordName(song, c)).join(", "), mine = JSON.stringify(song.chords);
   $("progs").innerHTML = M.progressions(song).map((l) => `<button data-p='${JSON.stringify(l)}' aria-pressed="${JSON.stringify(l) === mine}">${names(l)}</button>`).join("");
-  if (!document.querySelector("[data-page=beats]").hidden) markReady(); padWas ||= song.tracks.pad.on; drawSheet(); lists(); drawBars(); showChord(sel >= 0 ? sel : 0);
+  if (!document.querySelector("[data-page=beats]").hidden) markReady(); if (!document.querySelector("[data-page=get]").hidden && !getting) drawGet(); padWas ||= song.tracks.pad.on; drawSheet(); lists(); drawBars(); showChord(sel >= 0 ? sel : 0);
   drawGrid();
   $("form").value = song.form; const p = M.FORMS[song.form].parts;
   $("parts").innerHTML = p ? p.map(([id, n], i) => `<button data-i="${i}">${M.SECTIONS[id].name}<small>${n} bars</small></button>`).join("") : `<p>The loop runs until you stop it, counting in sixteens. Choose an order to practise verses and hooks.</p>`;
@@ -448,22 +449,47 @@ async function saveFile(filename, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 const fileName = () => `9hop-${song.style}-${M.KEYS[song.key]}-${song.mode}-${song.bpm}bpm`.toLowerCase();
-async function exportAs(kind) {
-  const btns = [$("mp3"), $("zip")], msg = (t) => { $("exmsg").textContent = t; }, s = structuredClone(song), n = $("len").value === "song" ? M.formBars(s) : +$("len").value, name = fileName();
-  btns.forEach((b) => (b.disabled = true));
+async function exportAs() {
+  const btn = $("mp3"), msg = (t) => { $("exmsg").textContent = t; }, s = structuredClone(song), n = $("len").value === "song" ? M.formBars(s) : +$("len").value, pct = (what) => (p) => msg(`${what}, ${Math.round(p * 100)}%`); btn.disabled = true;
+  try { const blob = await toMp3(await eng.render(s, n, { onProgress: pct("Rendering the mix") }), pct("Encoding MP3")), file = fileName() + ".mp3"; msg("Ready to save."); await saveFile(file, blob); msg(`Saved ${file}`); }
+  catch (e) { msg(e?.code === "declined" ? "Not saved." : e?.message || "The export failed. Try a shorter length."); } finally { btn.disabled = false; }
+}
+/* ---------- the download page ---------- */
+const WANT = ["mix", "stems", "midi", "midis", "mp3", "words"];
+// Every sound you really hear in this beat, in the order of a mixing desk. What you muted stays out.
+function soundsIn(s, bars) {
+  const used = new Set(); for (let b = 0; b < bars; b++) for (const e of M.renderBar(s, b)) if (e.k === "brk") { for (const k of M.LOOP_PARTS) if (M.fromLoop(s, k) && !s.mute?.[k]) used.add(k); } else used.add(e.k ? M.partOf(e.k) : e.t);
+  return [...Object.keys(M.DRUM_PARTS).filter((k) => k !== "brk"), "bass", "keys", "lead", "pad"].filter((k) => used.has(k));
+}
+const clean = (t) => t.replace(/♭/g, "b").replace(/♯/g, "#").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim(), keyName = (s) => `${M.KEYS[s.key]} ${M.MODES[s.mode].toLowerCase()}`, nameOf = (s) => s.title ?? title(s).split(",")[0], beatName = (s) => clean(nameOf(s)) || "Beat";
+let getting = null;
+function drawGet() {
+  const s = song, n = +$("getlen").value, list = soundsIn(s, Math.min(16, n)), w = ui.want, secs = (n * 240) / s.bpm, parts = []; for (const b of $("want").children) { press(b, w.includes(b.dataset.want)); b.disabled = !!getting; }
+  if (document.activeElement !== $("getname")) $("getname").value = nameOf(s); $("getname").disabled = !!getting; $("getabout").textContent = `${s.bpm} BPM, ${keyName(s).replace("b ", "♭ ")}`; if (w.includes("mix")) parts.push("the full beat in WAV"); if (w.includes("mp3")) parts.push("an MP3"); if (w.includes("stems")) parts.push(`${list.length} instruments in WAV`); if (w.includes("midi")) parts.push("one MIDI with everything"); if (w.includes("midis")) parts.push(`${list.length} MIDI files`); if (w.includes("words")) parts.push("your lyrics");
+  $("getlist").innerHTML = parts.length ? `You get ${parts.join(", ").replace(/, ([^,]*)$/, parts.length > 1 ? " and $1" : ", $1")}. ${clock(secs)} long.${w.includes("stems") || w.includes("midis") ? `<br>Instruments: ${list.map((k) => soundName(k)).join(", ")}.` : ""}` : "Choose at least one."; $("getgo").disabled = !parts.length || !!getting; $("getlen").disabled = $("allstudio").disabled = !!getting; $("getstop").hidden = $("getbar").hidden = !getting;
+}
+async function getFiles() {
+  const s = structuredClone(song), n = +$("getlen").value, w = ui.want, list = soundsIn(s, n), top = `9HOP ${beatName(s)} ${s.bpm}bpm ${keyName(s)}`, files = [], text = (t) => new TextEncoder().encode(t), msg = (t) => { $("getmsg").textContent = t; }, me = (getting = { stop: false }), num = (i) => String(i + 1).padStart(2, "0");
+  const jobs = (w.includes("mix") || w.includes("mp3") ? 1 : 0) + (w.includes("stems") ? list.length + (eng.loop && !s.mute?.loop ? 1 : 0) : 0) + (w.includes("mp3") ? 1 : 0); let done = 0; const on = (what) => (p) => { if (me.stop) throw Object.assign(new Error(), { code: "stopped" }); $("getbar").value = (done + p) / Math.max(1, jobs); msg(`${what}, ${Math.round(((done + p) / Math.max(1, jobs)) * 100)}%`); }, check = () => { if (me.stop) throw Object.assign(new Error(), { code: "stopped" }); };
+  drawGet(); $("getbar").value = 0;
   try {
-    const pct = (what) => (p) => msg(`${what}, ${Math.round(p * 100)}%`), mix = await eng.render(s, n, { onProgress: pct("Rendering the mix") });
-    let blob, file;
-    if (kind === "mp3") { blob = await toMp3(mix, pct("Encoding MP3")); file = name + ".mp3"; }
-    else {
-      const files = [[name + "/mix.wav", toWav(mix)]];
-      for (const t of M.TRACKS) if (s.tracks[t].on) files.push([`${name}/${t}.wav`, toWav(await eng.render(s, n, { only: t, onProgress: pct("Rendering " + M.TRACK_NAMES[t].toLowerCase()) }))]);
-      if (eng.loop && !s.mute?.loop) files.push([`${name}/own-loop.wav`, toWav(await eng.render(s, n, { only: "loop", onProgress: pct("Rendering your loop") }))]);
-      files.push([name + "/beat.mid", M.toMidi(s, n)], [name + "/lyrics.txt", new TextEncoder().encode(ui.lyrics)], [name + "/notes.txt", new TextEncoder().encode(`${title(s)}\nChords: ${s.chords.map((c) => M.chordName(s, c)).join(" | ")}\nBeat code: ${encode(s)}\n\nCredits to keep with a release that uses them: jRhodes3d by Jeff Learman (CC BY 4.0); DrumGizmo DRSKit (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); nylon guitar from FluidR3 GM by Frank Wen (CC BY 3.0); drum performances from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Everything else is CC0 or public domain.\n`)]);
-      blob = toZip(files); file = name + ".zip";
+    const say1 = (what) => { const f = on(what); return (p) => { if (!me.stop) f(p); }; };
+    if (w.includes("mix") || w.includes("mp3")) { const mix = await eng.render(s, n, { onProgress: say1("Mixing the full beat") }); check(); done++; if (w.includes("mix")) files.push([`${top}.wav`, toWav24(mix, 0.028)]); // the master is 18 thousandths of a second late, so that is cut off as well
+      if (w.includes("mp3")) { const b = await toMp3(mix, on("Making the MP3")); files.push([`${top}.mp3`, new Uint8Array(await b.arrayBuffer())]); done++; } }
+    if (w.includes("stems")) for (const [i, k] of list.entries()) { // each sound alone, all the same length and all starting on beat one, at the level it has in the mix
+      const x = structuredClone(s), drum = isDrum(k); x.solo = drum ? { [k]: true } : {}; for (const t of M.TRACKS) x.tracks[t].solo = drum && t === "drums";
+      const buf = await eng.render(x, n, { only: drum ? "drums" : k, onProgress: say1(`Making ${soundName(k)}`) }); check(); files.push([`${top}/WAV/${num(i)} ${soundName(k)}.wav`, toWav24(buf, drum || k === "bass" ? 0.016 : 0.01, 0.5)]); done++;
     }
-    msg("Ready to save."); await saveFile(file, blob); msg(`Saved ${file}`);
-  } catch (e) { msg(e?.code === "declined" ? "Not saved." : e?.message || "The export failed. Try a shorter length."); } finally { btns.forEach((b) => (b.disabled = false)); }
+    if (w.includes("stems") && eng.loop && !s.mute?.loop) { files.push([`${top}/WAV/Your own loop.wav`, toWav24(await eng.render(s, n, { only: "loop", onProgress: say1("Making your own loop") }), 0.01, 0.5)]); done++; }
+    if (w.includes("midi")) files.push([`${top}.mid`, M.toMidi(s, n)]); if (w.includes("midis")) list.forEach((k, i) => files.push([`${top}/MIDI/${num(i)} ${soundName(k)}.mid`, M.toMidi(s, n, k)])); if (w.includes("words") && ui.lyrics.trim()) files.push(["Lyrics.txt", text(ui.lyrics.replace(/\n/g, "\r\n"))]);
+    if (!files.length) { msg("There is nothing to put in the file. Turn a sound on, or write some lyrics first."); return; }
+    let name, blob; if (files.length === 1) { const [f, d] = files[0]; name = f.split("/").pop(); if (f.includes("/")) name = `${top} ${name}`; blob = new Blob([d], { type: /wav$/.test(name) ? "audio/wav" : /mp3$/.test(name) ? "audio/mpeg" : /mid$/.test(name) ? "audio/midi" : "text/plain" }); }
+    else {
+      const info = [title(s).replace(/♭/g, "b"), "", `Tempo: ${s.bpm} BPM`, `Key: ${keyName(s)}`, `Length: ${n} bars`, ...(s.tracks.keys.on ? [`Chords: ${s.chords.map((c) => M.chordName(s, c).replace(/♭/g, "b")).join(" | ")}${s.rate === 2 ? " (two bars each)" : ""}`] : []), "", "In your studio program (FL Studio, Ableton, Logic, Pro Tools):", `1. Set the tempo to ${s.bpm}.`, "2. Drop all the WAV files at the very start, each on its own track. They line up by themselves.", "3. The WAV files are 24 bit, 44.1 kHz, and 6 dB quieter than in the app, so you have room to mix.", "4. In the MIDI files the drums use the General MIDI notes: kick 36, snare 38, hi-hat 42, open hat 46. Where the 808 slides, a second note takes over: turn on slide or portamento.", "", "The beat is yours to use. Please keep these credits with a release that uses the sounds:", "jRhodes3d by Jeff Learman (CC BY 4.0); DrumGizmo DRSKit (CC BY 4.0); electric grand and Wurlitzer by Greg Sullivan (CC BY 3.0); nylon guitar from FluidR3 GM by Frank Wen (CC BY 3.0); drum performances from the Groove MIDI Dataset by Google Magenta (CC BY 4.0). Everything else is CC0 or public domain.", "", `Beat code: ${encode(s)}`];
+      files.push(["Read me.txt", text(info.join("\r\n"))]); blob = toZip(files.map(([f, d]) => [f.startsWith(top + "/") ? f : `${top}/${f}`, d])); name = `${top}.zip`;
+    }
+    msg("Ready. Saving the file."); await saveFile(name, blob); msg(`Saved: ${name}`);
+  } catch (e) { msg(e?.code === "stopped" ? "Stopped. Nothing was saved." : e?.code === "declined" ? "Not saved." : /memory|alloc|length/i.test(e?.message ?? "") ? "This is too long for this device. Choose fewer bars." : e?.message || "It did not work. Try fewer bars."); } finally { getting = null; drawGet(); }
 }
 const encode = (s) => btoa(JSON.stringify({ ...s, drums: Object.fromEntries(Object.entries(s.drums).map(([k, v]) => [k, v.map((x) => Math.round(x * 20).toString(36).slice(-1)).join("")])) }));
 const decode = (c) => { const s = JSON.parse(atob(c.trim())); s.drums = Object.fromEntries(Object.entries(s.drums).map(([k, v]) => [k, [...v].map((x) => Math.min(1, parseInt(x, 36) / 20))])); return s; };
@@ -505,7 +531,8 @@ function openWords(b) {
 const when = (t) => { const m = Math.round((Date.now() - t) / 60000); return !t ? "" : m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(); };
 const wordsBtn = (b, i, kind) => (b.lyrics?.trim() && b.lyrics !== SAMPLE ? `<button data-m="${kind}" data-i="${i}" data-a="words" aria-label="Open the words of ${esc(b.name)}">Words</button>` : "");
 function drawMine() {
-  const row = (b, i, kind) => `<div><button data-m="${kind}" data-i="${i}" data-a="play" aria-label="Play ${esc(b.name)}">▶</button><span><b>${esc(b.name)}</b><small>${[when(b.at), b.lyrics?.trim().split("\n")[0].slice(0, 44)].filter(Boolean).map(esc).join(", ")}</small></span>${kind === "saved" ? `${wordsBtn(b, i, kind)}<button data-m="saved" data-i="${i}" data-a="name">Rename</button><button data-m="saved" data-i="${i}" data-a="del" aria-label="Delete ${esc(b.name)}">Delete</button>` : `${wordsBtn(b, i, kind)}<button data-m="recent" data-i="${i}" data-a="keep">Save</button>`}</div>`;
+  const about = (b) => (/BPM$/.test(b.name) ? "" : b.song ? `${b.song.bpm} BPM, ${M.KEYS[b.song.key]?.replace("b", "♭")} ${M.MODES[b.song.mode]?.toLowerCase()}` : "");
+  const row = (b, i, kind) => { const btn = (a, t, more = "") => `<button data-m="${kind}" data-i="${i}" data-a="${a}"${more}>${t}</button>`; return `<div>${btn("play", "▶", ` aria-label="Play ${esc(b.name)}"`)}<span><b>${esc(b.name)}</b><small>${[about(b), when(b.at), b.lyrics?.trim().split("\n")[0].slice(0, 44)].filter(Boolean).map(esc).join(", ")}</small></span><div class="do">${kind === "saved" ? btn("name", "Rename") : btn("keep", "Save")}${btn("get", "Download", ` aria-label="Download ${esc(b.name)}"`)}${wordsBtn(b, i, kind)}${kind === "saved" ? btn("del", "Delete", ` aria-label="Delete ${esc(b.name)}"`) : ""}</div></div>`; };
   $("minesaved").innerHTML = ui.saved.map((b, i) => row(b, i, "saved")).join("") || `<p class="hint">Nothing saved yet. Press “Save this beat”, and it stays here with your lyrics.</p>`;
   $("minerecent").innerHTML = ui.recent.map((b, i) => row(b, i, "recent")).join("") || `<p class="hint">Beats you make will show up here.</p>`;
 }
@@ -632,7 +659,10 @@ function wire() {
   let wiped = null; flip("clearl", () => { if (wiped !== null) { L.value = wiped; wiped = null; } else { wiped = L.value; L.value = ""; } $("clearl").textContent = wiped !== null ? "Bring back" : "Clear"; ui.lyrics = L.value; drawPad(); persist(); }); L.addEventListener("input", () => { wiped = null; $("clearl").textContent = "Clear"; }); flip("copyl", () => copy(L.value, "count", "Lyrics copied"));
   on("drill", "change", (e) => { ui.drill = +e.target.value; persist(); if (ui.drill) dropWord(); else { $("word").classList.remove("live"); $("word").textContent = "Pick how often a word drops, press play, and work it into your next line."; } });
   // out
-  flip("mp3", () => exportAs("mp3")); flip("zip", () => exportAs("zip")); flip("rec", record);
+  flip("mp3", () => exportAs()); flip("zip", () => $("getit").click());
+  const openGet = () => { if (ui.simple) ui.front = "get"; tab("get"); persist(); $("getmsg").textContent = ""; }; flip("getit", () => { if (ui.simple && ui.front === "get") { ui.front = "write"; tab("write"); persist(); } else openGet(); });
+  on("getname", "change", (e) => { const n = e.target.value.trim().slice(0, 50); if (!n) return drawGet(); const was = title(song); edit((s) => { s.title = n; }); for (const b of ui.saved) if (title(b.song) === was) { b.name = n; b.song = { ...b.song, title: n }; } drawLibrary(); say(`This beat is now called ${n}`); }); flip("getgo", getFiles); flip("getstop", () => { if (getting) getting.stop = true; $("getmsg").textContent = "Stopping."; });
+  on("want", "click", (e) => { const k = e.target.closest("[data-want]")?.dataset.want; if (!k || getting) return; ui.want = WANT.filter((x) => (x === k ? !ui.want.includes(k) : ui.want.includes(x))); persist(); drawGet(); }); on("getlen", "change", drawGet); flip("allstudio", () => { ui.want = [...WANT]; persist(); drawGet(); getFiles(); }); flip("rec", record);
   flip("save", () => { keep(); });
   const keep = (b = { name: title(song), song: structuredClone(song), lyrics: ui.lyrics }) => { ui.saved.unshift({ ...b, at: Date.now() }); ui.saved = ui.saved.slice(0, 60); drawLibrary(); clearTimeout(saveTimer); say(store.set({ song, ui }) ? "Saved in My beats" : "There is no room left to save on this device. Delete some old beats, or save this one as MP3."); };
   flip("keep", () => keep());
@@ -641,7 +671,11 @@ function wire() {
     if (a === "del") { ui.saved.splice(+i, 1); remember(b.song, b.lyrics, b.name); drawLibrary(); persist(); say(`Deleted. ${b.name} is still under “Beats you made lately”`); }
     if (a === "words") { const kept = openWords(b); ui.front = "write"; tab("write"); say(kept ? "Words are open. The ones you had are in My beats" : "Words are open"); }
     if (a === "keep") keep({ name: b.name, song: b.song, lyrics: b.lyrics ?? ui.lyrics });
-    if (a === "name") { const row = e.target.parentNode, f = document.createElement("input"); f.value = b.name; f.maxLength = 60; f.setAttribute("aria-label", "New name"); row.querySelector("span").replaceChildren(f); f.focus(); f.select(); const done = () => { b.name = f.value.trim() || b.name; drawLibrary(); persist(); }; f.addEventListener("blur", done, { once: true }); f.addEventListener("keydown", (k) => { if (k.key === "Enter") f.blur(); }); }
+    if (a === "name") { // the new name goes with the beat, so a download carries it too
+      const box = e.target.closest(".beats>div").querySelector("span"), f = document.createElement("input"); f.value = b.song.title ?? b.name.split(",")[0]; f.maxLength = 50; f.setAttribute("aria-label", "New name"); f.enterKeyHint = "done"; box.replaceChildren(f); e.target.textContent = "OK"; f.focus(); f.select(); let over = false;
+      const done = (yes = true) => { if (over) return; over = true; const n = f.value.trim(); if (yes && n && n !== (b.song.title ?? b.name.split(",")[0])) { const was = title(b.song); b.name = n; b.song = { ...b.song, title: n }; if (title(song) === was) edit((s) => { s.title = n; }, { history: false }); say(`Renamed to ${n}`); } drawLibrary(); persist(); };
+      f.addEventListener("blur", () => done()); f.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); done(); } if (k.key === "Escape") done(false); }); }
+    if (a === "get") { if (!validSong(b.song)) return say("That beat could not be read."); if (title(song) !== title(b.song) || JSON.stringify(song.drums) !== JSON.stringify(b.song.drums)) { remember(song); commit({ ...structuredClone(b.song), lock: { ...song.lock } }, { hush: true }); } openGet(); say(`Ready to download ${b.name}`); }
     if (a === "play") { if (!validSong(b.song)) return say("That beat could not be read."); const was = song; commit({ ...structuredClone(b.song), lock: { ...song.lock } }, { hush: true }); remember(was); if (m === "saved" && b.lyrics && b.lyrics !== ui.lyrics && (!ui.lyrics.trim() || ui.lyrics === SAMPLE)) { $("lyrics").value = ui.lyrics = b.lyrics; drawPad(); } say(`Playing ${b.name}`); if (!eng.playing) toggle(); }
   });
   on("library", "click", (e) => { const i = +e.target.dataset.i, a = e.target.dataset.a; if (a === "del") { const [b] = ui.saved.splice(i, 1); remember(b.song, b.lyrics, b.name); drawLibrary(); persist(); } if (a === "load") { const b = ui.saved[i]; if (!validSong(b.song)) return say("That beat could not be read."); const kept = b.lyrics && openWords(b); remember(song); commit({ ...structuredClone(b.song), lock: { ...song.lock } }, { hush: true }); say(`Loaded ${b.name}${kept ? ". The words you had are in My beats" : ""}`); } });

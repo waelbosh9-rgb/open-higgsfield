@@ -18,7 +18,7 @@
   <div class="top">
     <h1>9HOP</h1>
     <p id="tagline" aria-live="polite">Press play, then write. The band keeps going.</p>
-    <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button><button id="install" class="hot" hidden>Install the app</button><button id="themes" data-front="look">Themes</button><button id="more">More options</button></div>
+    <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="save">Save beat</button><button id="install" class="hot" hidden>Install the app</button><button id="getit" data-front="get">Download</button><button id="themes" data-front="look">Themes</button><button id="more">More options</button></div>
   </div>
   <nav id="tabs" aria-label="Pages"><button data-tab="beat">Beat</button><button data-tab="time">Tempo and loop</button><button data-tab="drums">Drums</button><button data-tab="bass">Bass</button><button data-tab="chords">Chords</button><button data-tab="melody">Melody</button><button data-tab="write">Write</button><button data-tab="split">Split a song</button><button data-tab="mix">Mix</button><button data-tab="save">Save</button></nav>
   <p id="shot" hidden></p>
@@ -99,6 +99,24 @@
   <div class="head"><h2 id="h-beats">Beats</h2><div class="row"><button id="anybeat">Surprise me</button><button id="starbeat">Save this beat</button></div></div>
   <div id="kinds" role="group" aria-label="Styles"></div>
   <div id="ready"></div>
+</section>
+
+<section data-page="get" class="band" aria-labelledby="h-get" hidden>
+  <h2 id="h-get">Download</h2>
+  <div id="getwho"><label for="getname">Name of the beat</label><input id="getname" maxlength="50" autocomplete="off" enterkeyhint="done"><span id="getabout"></span></div>
+  <div id="want" role="group" aria-label="What to put in the file">
+    <button data-want="mix"><b>Full beat</b><small>WAV, mixed and mastered</small></button>
+    <button data-want="stems"><b>Instruments apart</b><small>One WAV for each sound</small></button>
+    <button data-want="midi"><b>MIDI</b><small>The whole beat in one file</small></button>
+    <button data-want="midis"><b>MIDI apart</b><small>One MIDI for each sound</small></button>
+    <button data-want="mp3"><b>MP3</b><small>Small, to send to friends</small></button>
+    <button data-want="words"><b>Your lyrics</b><small>Text file</small></button>
+  </div>
+  <div class="row gap"><label class="inline">Length<select id="getlen"><option value="4">4 bars</option><option value="8">8 bars</option><option value="16" selected>16 bars</option><option value="32">32 bars</option><option value="64">64 bars, a full song</option></select></label><button id="allstudio">Everything for the studio</button></div>
+  <p id="getlist"></p>
+  <div class="row"><button id="getgo" class="hot">Download</button><button id="getstop" hidden>Stop</button></div>
+  <progress id="getbar" max="1" value="0" hidden></progress>
+  <p id="getmsg" role="status"></p>
 </section>
 
 <section data-page="look" class="band" aria-labelledby="h-look" hidden>
@@ -198,8 +216,8 @@
       <p id="recmsg" aria-live="polite"></p>
       <div id="takes"></div>
       <h2>Export</h2>
-      <div class="row"><label class="inline">Length <select id="len"><option value="8">8 bars</option><option value="16" selected>16 bars</option><option value="32">32 bars</option><option value="song">Whole form</option></select></label><button id="mp3">MP3</button><button id="zip">Stems and MIDI</button></div>
-      <p id="exmsg" aria-live="polite">The ZIP holds the full mix and each player as WAV, a MIDI file for your DAW, and your lyrics.</p>
+      <div class="row"><label class="inline">Length <select id="len"><option value="8">8 bars</option><option value="16" selected>16 bars</option><option value="32">32 bars</option><option value="song">Whole form</option></select></label><button id="mp3">MP3</button><button id="zip">WAV apart and MIDI</button></div>
+      <p id="exmsg" aria-live="polite">For every instrument alone in WAV or MIDI, open the Download page.</p>
     </div>
     <div>
       <h2>Saved beats</h2>

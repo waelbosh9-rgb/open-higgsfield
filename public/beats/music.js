@@ -731,20 +731,24 @@ function leadPhrase(song, start, dens) {
 
 /* ---------- MIDI file ---------- */
 const GM = { kick: 36, snare: 38, ghost: 40, rim: 37, hat: 42, open: 46, ride: 51, crash: 49, shaker: 70, perc: 63, tomh: 48, toml: 45 };
-export function toMidi(song, bars) {
+// only: one sound ("kick", "bass"…) for a file of its own. A slide is written as a second note that takes over from the first.
+export function toMidi(song, bars, only = null) {
   const PPQ = 480, T = PPQ / 4, msT = (song.bpm * PPQ) / 60000, vlq = (n) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); return b; };
   const str = (s) => [...new TextEncoder().encode(s)], u32 = (n) => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255], chunk = (id, d) => [...str(id), ...u32(d.length), ...d];
   const tempo = Math.round(6e7 / song.bpm), tracks = [chunk("MTrk", [0, 255, 81, 3, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255, 0, 255, 88, 4, 4, 2, 24, 8, 0, 255, 47, 0])];
   const notes = (b) => renderBar(song, b).filter((e) => !e.lay).flatMap((e) => { // the loop is written out as its kick, snare and hats; a second sound is the same note, so it is left out
     if (e.k !== "brk") return [e]; const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]), out = [];
     for (const k of LOOP_PARTS) if (fromLoop(song, k) && !song.mute?.[k] && (!only.length || only.includes(k))) for (let s = 0; s < e.d; s++) { const from = loopOf(song, k), at = (e.at % from.bars) * 16 + s, v = from.all[k][at]; if (v && !(e.gap?.[k] && s >= e.gap[k][0])) out.push({ t: "drums", s, o: 0, ms: (from.ms[k][at] * from.bpm) / song.bpm, k, v }); } return out; });
-  const all = []; for (let b = 0; b < bars; b++) for (const e of notes(b)) all.push({ ...e, at: Math.max(0, Math.round((b * 16 + e.s + e.o) * T + e.ms * msT)) });
+  const all = []; for (let b = 0; b < bars; b++) for (const e of notes(b)) if (!only || (e.k ? partOf(e.k) : e.t) === only) { const at = Math.max(0, Math.round((b * 16 + e.s + e.o) * T + e.ms * msT)), len = Math.round((e.d ?? 0.9) * T);
+    if (e.slide) { const a = Math.round(Math.min(len * 0.45, 2.2 * T)); all.push({ ...e, at, len: a + Math.round(T / 8) }, { ...e, n: e.n + e.slide, v: e.v * 0.9, at: at + a, len: len - a }); } else all.push({ ...e, at, len }); }
+  // the same note never overlaps itself: a hit that comes early ends the one before it
+  const open = new Map(); for (const e of [...all].sort((a, b) => a.at - b.at)) { const id = e.t + (e.k ? GM[e.k] : e.n), was = open.get(id); if (was && was.at + was.len > e.at) was.len = Math.max(1, e.at - was.at); open.set(id, e); }
   TRACKS.forEach((t, i) => {
     const ch = t === "drums" ? 9 : i, m = [];
-    for (const e of all) if (e.t === t) { const n = e.k ? GM[e.k] : e.n, v = Math.max(1, Math.round(e.v * 112)); m.push([e.at, 1, 0x90 | ch, n, v], [e.at + Math.round((e.d ?? 0.9) * T), 0, 0x80 | ch, n, 0]); }
+    for (const e of all) if (e.t === t) { const n = e.k ? GM[e.k] : e.n, v = Math.max(1, Math.round(e.v * 112)); m.push([e.at, 1, 0x90 | ch, n, v], [e.at + e.len, 0, 0x80 | ch, n, 0]); }
     if (!m.length) return;
     m.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const d = [0, 255, 3, TRACK_NAMES[t].length, ...str(TRACK_NAMES[t])]; let last = 0;
+    const called = only && DRUM_PARTS[only] ? DRUM_PARTS[only] : TRACK_NAMES[t], d = [0, 255, 3, called.length, ...str(called)]; let last = 0;
     for (const [at, , ...bytes] of m) { d.push(...vlq(at - last), ...bytes); last = at; }
     tracks.push(chunk("MTrk", [...d, 0, 255, 47, 0]));
   });

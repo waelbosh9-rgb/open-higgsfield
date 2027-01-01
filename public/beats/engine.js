@@ -273,6 +273,8 @@ function buildGraph(ctx, kind = "mix") {
 }
 /* ---------- mastering ---------- */
 // Tone, gentle glue, loudness, then a limiter that catches the peaks. Each beat gets its own settings, see Engine.master.
+// In a modern beat the 808 carries the low end, so a heavy kick steps down to let it through.
+const KICK = { "kit-modern": 0.58, "kit-rage": 0.5, "kit-drill": 0.72, "kit-memphis": 0.6, "kit-808": 0.5, "kit-slow": 0.7, "kit-dance": 0.65 };
 const STUDIO = { crush: 0.42, grit: 0.16, room: 0.42, duck: 0.5, wide: 0.16 };
 const EQ = [["lowshelf", 58, 0.7], ["peaking", 90, 0.9], ["peaking", 195, 0.9], ["peaking", 560, 0.7], ["peaking", 2100, 0.7], ["peaking", 5800, 0.9], ["highshelf", 9500, 0.7]];
 const BANDS = [25, 60, 120, 300, 1000, 4000, 9000, 16000], BALANCE = [-7, -5, -9, -6.5, -11.5, -15, -17], LOUD = -9.8, PLAIN = { eq: [0, 0, 0, 0, 0, 0, 0], gain: 2.6 };
@@ -316,7 +318,7 @@ function fft(re, im) {
 const set = (c, th, kn, ra, at, re) => { c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; };
 function applyMix(ctx, g, song, t, tau) {
   const to = (p, v) => (tau ? p.setTargetAtTime(v, t, tau) : (p.value = v)), x = song.fx, solo = anySolo(song), mix = STYLES[song.style].mix ?? {};
-  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) * (song.only ? BARE[k] ?? 1 : 1) * (song.modern ? { drums: 1.3, bass: 0.62 }[k] ?? 1 : 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
+  for (const k of TRACKS) { const tr = song.tracks[k]; to(g.track[k].gain, tr.on && (!solo || tr.solo) ? LEVEL[k] * curve(tr.vol) * (INST_GAIN[tr.inst] ?? 1) * (mix[k] ?? 1) * (song.only ? BARE[k] ?? 1 : 1) * (song.modern ? { drums: 1.3, bass: 1.05 }[k] ?? 1 : 1) : 0); to(g.top[k].gain, TOP[tr.inst] ?? 0); to(g.low[k].gain, LOW[tr.inst] ?? 0); }
   to(g.tone.frequency, Math.min(ctx.sampleRate * 0.49, 900 * 2 ** ((x.tone / 100) * 4.4))); const drive = 0.25 + (x.warmth / 100) ** 1.3 * 2.6; to(g.satIn.gain, drive); to(g.satOut.gain, 1 / drive ** 0.9);
   to(g.d1.gain, (x.wobble / 100) * 0.0018); to(g.d2.gain, (x.wobble / 100) * 0.00007); 
   // Sounds with their own room or echo must be heard even when the shared effect is low, so the return opens and the shared sends shrink to match.
@@ -324,7 +326,7 @@ function applyMix(ctx, g, song, t, tau) {
   to(g.verbOut.gain, roomOut); to(g.roomBase.gain, roomOut ? space / roomOut : 1); to(g.echoOut.gain, dubOut); to(g.echoBase.gain, dubOut ? dub / dubOut : 1);
   for (const k in g.strip) {
     const s = g.strip[k], c = (n) => control(song, k, n), part = k in DRUM_PARTS, post = part ? LEVEL.drums * curve(song.tracks.drums.vol) * (INST_GAIN[song.tracks.drums.inst] ?? 1) : 1;
-    to(s.in.gain, (part && k !== "brk" && (song.mute?.[k] || (Object.keys(DRUM_PARTS).some((p) => song.solo?.[p]) && !song.solo?.[k]))) || (LOADED.includes(k) && (song.mute?.[k] || (solo && !song.solo?.[k]))) ? 0 : part || (k !== "loop" && LOADED.includes(k)) ? curve(c("vol")) / curve(80) : 1); to(s.low.gain, c("low") * 0.14); to(s.mid.gain, c("mid") * 0.1); to(s.high.gain, c("high") * 0.14); if (s.driven !== c("drive")) { s.driven = c("drive"); s.drive.oversample = s.driven ? "2x" : "none"; s.drive.curve = s.driven ? driveCurve(s.driven) : null; }
+    to(s.in.gain, (part && k !== "brk" && (song.mute?.[k] || (Object.keys(DRUM_PARTS).some((p) => song.solo?.[p]) && !song.solo?.[k]))) || (LOADED.includes(k) && (song.mute?.[k] || (solo && !song.solo?.[k]))) ? 0 : part || (k !== "loop" && LOADED.includes(k)) ? (curve(c("vol")) / curve(80)) * (song.modern && k === "kick" ? KICK[kitFor(song, "kick")] ?? 0.85 : 1) : 1); to(s.low.gain, c("low") * 0.14); to(s.mid.gain, c("mid") * 0.1); to(s.high.gain, c("high") * 0.14); if (s.driven !== c("drive")) { s.driven = c("drive"); s.drive.oversample = s.driven ? "2x" : "none"; s.drive.curve = s.driven ? driveCurve(s.driven) : null; }
     to(s.dark.gain, -c("tone") * 0.09); to(s.bright.gain, c("tone") * 0.11); if (s.pan.pan) to(s.pan.pan, c("pan") / 100);
     to(s.room.gain, (c("room") / 100) ** 1.5 * 0.9 * post); to(s.echo.gain, (c("echo") / 100) ** 1.5 * 0.9 * post);
   }
@@ -489,6 +491,12 @@ export function toWav(buf) {
   const n = buf.length, L = buf.getChannelData(0), R = buf.getChannelData(1), a = new ArrayBuffer(44 + n * 4), v = new DataView(a), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   s(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, n * 4, true);
   const o = new Int16Array(a, 44); for (let i = 0; i < n; i++) { o[i * 2] = pcm(L[i]); o[i * 2 + 1] = pcm(R[i]); } return new Uint8Array(a);
+}
+// 24 bits, for work in a studio. skip: seconds cut from the front, so the first beat sits on zero. gain: room left at the top.
+export function toWav24(buf, skip = 0, gain = 1) {
+  const a0 = Math.round(skip * buf.sampleRate), n = buf.length - Math.round(0.03 * buf.sampleRate), ch = [buf.getChannelData(0), buf.getChannelData(1)], a = new Uint8Array(44 + n * 6), v = new DataView(a.buffer), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  s(0, "RIFF"); v.setUint32(4, 36 + n * 6, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 6, true); v.setUint16(32, 6, true); v.setUint16(34, 24, true); s(36, "data"); v.setUint32(40, n * 6, true);
+  for (let i = 0, o = 44; i < n; i++) for (const c of ch) { const x = Math.round(Math.max(-1, Math.min(1, c[a0 + i] * gain)) * 8388607); a[o++] = x; a[o++] = x >> 8; a[o++] = x >> 16; } return a;
 }
 const pcm = (x) => Math.max(-1, Math.min(1, x)) * 32767;
 export async function toMp3(buf, onProgress) {
