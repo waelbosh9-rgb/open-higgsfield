@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statfsSync } from "node:fs";
 import path from "node:path";
 
 import type { Clip, Project, Transcript } from "../types.ts";
@@ -118,4 +118,25 @@ export function sourceFile(id: string): string | null {
 export function clipFile(id: string, clipId: string, kind: "mp4" | "jpg"): string {
   if (!isId(clipId)) throw new Error("Bad clip id");
   return path.join(projectDir(id), `${clipId}.${kind}`);
+}
+
+export function freeBytes(dir: string): number {
+  const { bavail, bsize } = statfsSync(dir);
+  return bavail * bsize;
+}
+
+/** Frees space by dropping the long source videos of finished links, oldest
+    first. Their clips stay, and the source can be fetched again. Uploads are
+    left alone: the server holds the only copy it knows of. */
+export function makeRoom(dir: string, needed: number): number {
+  for (const project of listProjects().reverse()) {
+    if (freeBytes(dir) >= needed) break;
+    const resting =
+      project.stage === "failed" ||
+      (project.stage === "ready" && project.clips.every((c) => c.status === "ready" || c.status === "failed"));
+    if (project.source.kind !== "link" || !resting) continue;
+    const file = sourceFile(project.id);
+    if (file) rmSync(file, { force: true });
+  }
+  return freeBytes(dir);
 }

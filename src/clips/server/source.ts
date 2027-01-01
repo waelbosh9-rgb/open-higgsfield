@@ -1,10 +1,12 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { isIP } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { ProjectOptions, Source, Transcript } from "../types.ts";
 import { cookiesFile, FFPROBE, MAX_SOURCE_SECONDS, YTDLP } from "./config.ts";
 import { run, ToolError } from "./exec.ts";
+import { freeBytes, makeRoom } from "./store.ts";
 import { parseJson3, parseVtt } from "./subtitles.ts";
 
 /** Checks a pasted link. Addresses inside the server's own network are refused,
@@ -37,6 +39,9 @@ interface Info {
   heatmap?: { start_time: number; end_time: number; value: number }[];
   subtitles?: Record<string, unknown>;
   automatic_captions?: Record<string, unknown>;
+  filesize_approx?: number;
+  filesize?: number;
+  entries?: Info[];
 }
 
 function baseArgs(): string[] {
@@ -44,12 +49,24 @@ function baseArgs(): string[] {
   return [
     "--ignore-config",
     "--no-playlist",
+    /* A post can hold several videos; the first is the one linked to. */
+    "--playlist-items",
+    "1",
     "--no-warnings",
     "--js-runtimes",
     `node:${process.execPath}`,
     ...(cookies ? ["--cookies", cookies] : []),
   ];
 }
+
+/** What to fetch. "res" is the short side, so a vertical source is not turned
+    down for being 1920 tall. SDR first: HDR would need tone mapping. Within one
+    size yt-dlp's own order stands, which takes the newer, smaller codecs. */
+function formatArgs(height: number): string[] {
+  return ["-f", "bv*[dynamic_range=SDR]+ba/bv*+ba/b", "-S", `res:${height},fps`];
+}
+
+const DISK_FULL = "The server's disk is full. Delete old videos here, or give the server a bigger disk.";
 
 /** yt-dlp's last ERROR line, in words that say what to do about it. */
 export function explainFetchError(error: unknown): Error {
@@ -61,6 +78,7 @@ export function explainFetchError(error: unknown): Error {
   if (/private|members-only|removed|unavailable|not available/i.test(line)) {
     return new Error("The site says this video is private, removed or blocked in the server's country.");
   }
+  if (/no space left/i.test(error.stderr)) return new Error(DISK_FULL);
   if (/unsupported url/i.test(line)) return new Error("No video was found at that link.");
   if (/unable to connect|proxy|resolve|timed out|tunnel/i.test(line)) {
     return new Error("The server could not reach that site.");
@@ -102,11 +120,16 @@ export async function fetchLink(
   let info: Info;
   try {
     info = JSON.parse(
-      await run(YTDLP, [...baseArgs(), "--dump-single-json", "--skip-download", "--", url], {
+      await run(YTDLP, [...baseArgs(), ...formatArgs(options.maxHeight), "--dump-single-json", "--skip-download", "--", url], {
         signal,
         timeoutMs: 120_000,
       }),
     ) as Info;
+    if (info.entries) {
+      const first = info.entries.find(Boolean);
+      if (!first) throw new Error("No video was found at that link.");
+      info = first;
+    }
   } catch (error) {
     if (signal.aborted) throw error;
     throw explainFetchError(error);
@@ -124,6 +147,15 @@ export async function fetchLink(
     duration: info.duration ?? 0,
   };
   onInfo(about);
+
+  const size = info.filesize_approx ?? info.filesize ?? 0;
+  const megabytes = (bytes: number) => `${Math.ceil(bytes / 1e6)} MB`;
+  /* A little over, for the clips themselves. */
+  if (size && makeRoom(dir, size * 1.15 + 60e6) < size * 1.1) {
+    throw new Error(
+      `This video needs ${megabytes(size * 1.15)} and the server has ${megabytes(freeBytes(dir))} left. Delete old videos, choose 1080p, or give the server a bigger disk.`,
+    );
+  }
 
   const track = chooseCaptions(info);
   /* Captions are fetched in a call of their own: a site that rate-limits them
@@ -150,7 +182,9 @@ export async function fetchLink(
         .catch(() => null)
     : Promise.resolve(null);
 
-  const height = options.maxHeight;
+  /* Picture and sound arrive as two files and are joined into a third. Only
+     the joined one goes on the data disk, which is often the small one. */
+  const parts = mkdtempSync(path.join(process.env.CLIPS_TEMP_DIR || tmpdir(), "clips-"));
   const video = run(
     YTDLP,
     [
@@ -161,16 +195,15 @@ export async function fetchLink(
       "8",
       "--progress-template",
       "download:@@%(progress.downloaded_bytes)s/%(progress.total_bytes,progress.total_bytes_estimate)s",
-      /* "Height" is the short side here, so a vertical source is not turned
-         down for being 1920 tall. SDR first: HDR would need tone mapping. */
-      "-f",
-      "bv*[dynamic_range=SDR]+ba/bv*+ba/b",
-      "-S",
-      `res:${height},fps,vbr`,
+      ...formatArgs(options.maxHeight),
       "--merge-output-format",
       "mp4/mkv",
+      "-P",
+      `home:${dir}`,
+      "-P",
+      `temp:${parts}`,
       "-o",
-      path.join(dir, "source.%(ext)s"),
+      "source.%(ext)s",
       "--",
       url,
     ],
@@ -181,9 +214,14 @@ export async function fetchLink(
         if (match) onProgress(Math.min(1, Number(match[1]) / Number(match[2])));
       },
     },
-  ).catch((error: unknown) => {
-    throw signal.aborted ? error : explainFetchError(error);
-  });
+  )
+    .catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      /* The join reports a full disk only as "Conversion failed". */
+      if (Math.min(freeBytes(dir), freeBytes(parts)) < 20e6) throw new Error(DISK_FULL);
+      throw explainFetchError(error);
+    })
+    .finally(() => rmSync(parts, { recursive: true, force: true }));
 
   const [text] = await Promise.all([captions, video]);
   const name = readdirSync(dir).find((f) => /^source\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));

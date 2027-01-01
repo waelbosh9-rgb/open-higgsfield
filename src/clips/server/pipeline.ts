@@ -215,6 +215,18 @@ async function getSource(project: Project, dir: string, signal: AbortSignal, sta
 export const NOT_CC =
   "The site does not list this video as Creative Commons, so publishing is locked. Change the rights if you have permission.";
 
+const refetching = new Map<string, Promise<string>>();
+
+function refetch(project: Project, signal: AbortSignal): Promise<string> {
+  const running = refetching.get(project.id);
+  if (running) return running;
+  const job = getSource(project, projectDir(project.id), signal, () => {})
+    .then(({ file }) => file)
+    .finally(() => refetching.delete(project.id));
+  refetching.set(project.id, job);
+  return job;
+}
+
 /** "Creative Commons" is a fact the site states, so it is checked, not taken on
     trust. The other answers are the person's own to give. */
 export function checkRights(project: Project): void {
@@ -275,13 +287,13 @@ async function hear(
 async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<void> {
   await queues.renders(async () => {
     if (signal.aborted) return;
-    const file = sourceFile(project.id);
     clip.status = "rendering";
     clip.progress = 0;
     clip.error = null;
     save(project);
     try {
-      if (!file) throw new Error("The source video is gone. Press Try again to fetch it.");
+      /* The source may have been dropped to make room; bring it back. */
+      const file = sourceFile(project.id) ?? (await refetch(project, signal));
       const { note } = await renderClip({
         file,
         source: project.source,
