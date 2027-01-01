@@ -308,8 +308,10 @@ async function hear(
   captions: Transcript | null,
   signal: AbortSignal,
 ): Promise<Transcript | null> {
+  /* Listening costs money, so what was heard is kept. Captions cost nothing and
+     are taken fresh, in case a better track was chosen this time. */
   const known = loadTranscript(project.id);
-  if (known && (known.source === "elevenlabs" || !secret("elevenlabsApiKey"))) return known;
+  if (known?.source === "elevenlabs") return known;
   let transcript = captions;
   if (project.source.hasAudio && secret("elevenlabsApiKey")) {
     try {

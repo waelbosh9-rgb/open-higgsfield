@@ -104,6 +104,10 @@ const PREVIEW = ["-f", "bv*+ba/b", "-S", "lang,res:240,+br"];
    another form. The second route asks for the
    stream version instead of the single file. */
 const STREAMS = "b[protocol^=m3u8]/bv*[protocol^=m3u8]+ba[protocol^=m3u8]";
+/* For a piece from the middle, only streams with picture and sound together:
+   cut out separately, the two start at different moments and nothing in the
+   file tells how far apart. */
+const JOINED_STREAM = "b[protocol^=m3u8][height>=720]";
 
 /** True when asking again cannot help: the answer is about the video itself. */
 function isFinal(error: unknown): boolean {
@@ -124,6 +128,7 @@ export async function firstThatWorks<T>(routes: readonly (() => Promise<T>)[], s
       return await route();
     } catch (error) {
       if (signal.aborted) throw error;
+      if (error instanceof ToolError) console.info(`[clips] route ${i + 1}: ${error.stderr.trim().split("\n").at(-1)?.slice(0, 300) || error.message}`);
       first ??= error;
       if (isFinal(error)) break;
       if (i < routes.length - 1) await new Promise((resolve) => setTimeout(resolve, pauseMs * (i + 1)));
@@ -407,11 +412,14 @@ export async function fetchLink(
   };
 }
 
-async function samples(file: string, start: number, length: number, signal: AbortSignal): Promise<Int16Array> {
+/** Sound from `start`, counted on the file's own clock. A piece often begins with
+    picture alone, and ffmpeg would otherwise close that gap and make every
+    second after it look earlier than it is. */
+export async function samples(file: string, start: number, length: number, signal: AbortSignal): Promise<Int16Array> {
   const chunks: Buffer[] = [];
   await run(
     FFMPEG,
-    ["-v", "error", ...DECODE, "-ss", String(Math.max(0, start)), "-t", String(length), "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(ALIGN_RATE), "-f", "s16le", "pipe:1"],
+    ["-v", "error", ...DECODE, "-ss", String(Math.max(0, start)), "-t", String(length), "-i", file, "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", String(ALIGN_RATE), "-f", "s16le", "pipe:1"],
     { signal, onData: (chunk) => chunks.push(chunk) },
   );
   const all = Buffer.concat(chunks);
@@ -440,9 +448,9 @@ export async function fetchSection(
   const from = Math.max(0, clip.start - LEAD);
   const to = clip.end + TAIL;
   const [, , , sort] = formatArgs(height);
-  const fetchAs = (format: string, timeoutMs: number) => () => {
+  const fetchAs = (format: string, timeoutMs: number) => async () => {
     for (const left of readdirSync(into)) rmSync(path.join(into, left), { recursive: true, force: true });
-    return run(
+    const got = await run(
       YTDLP,
       [
         ...baseArgs(),
@@ -454,6 +462,8 @@ export async function fetchSection(
         `*${from.toFixed(2)}-${to.toFixed(2)}`,
         "--merge-output-format",
         "mp4/mkv",
+        "--print",
+        "after_move:%(format_id)s %(protocol)s %(vcodec)s %(acodec)s %(resolution)s",
         "-P",
         into,
         "-o",
@@ -463,14 +473,29 @@ export async function fetchSection(
       ],
       { signal, timeoutMs },
     );
+    /* A piece can arrive with sound and no picture, or cut short. That is this
+       route failing, so the next one gets its turn. */
+    const name = readdirSync(into).find((f) => /^section\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));
+    if (!name) throw new ToolError("no file", `ERROR: the site returned nothing for this moment (${got.trim()})`);
+    const file = path.join(into, name);
+    const picture = await probe(file, signal).catch((error: unknown) => {
+      signal.throwIfAborted();
+      throw new ToolError("bad piece", `ERROR: the piece could not be read (${got.trim()}): ${error instanceof Error ? error.message : ""}`);
+    });
+    if (picture.duration < (clip.end - clip.start) * 0.9) {
+      throw new ToolError("short piece", `ERROR: only ${Math.round(picture.duration)} seconds of this moment arrived (${got.trim()})`);
+    }
+    console.info(`[clips] piece: ${got.trim()}`);
+    return { file, picture };
   };
   const whole = formatArgs(height)[1]!;
+  let piece: Awaited<ReturnType<ReturnType<typeof fetchAs>>>;
   try {
     /* A stream made of short pieces is read at full speed. One long file is
        slowed to about playing speed by YouTube when read from the middle. */
-    await firstThatWorks(
+    piece = await firstThatWorks(
       [
-        fetchAs(STREAMS.replaceAll("[protocol^=m3u8]", "[protocol^=m3u8][height>=?720]"), 150_000),
+        fetchAs(JOINED_STREAM, 150_000),
         fetchAs(whole, 8 * 60_000),
       ],
       signal,
@@ -478,10 +503,7 @@ export async function fetchSection(
   } catch (error) {
     throw signal.aborted ? error : explainFetchError(error);
   }
-  const name = readdirSync(into).find((f) => /^section\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));
-  if (!name) throw new Error("The site returned no video for this moment.");
-  const file = path.join(into, name);
-  const picture = await probe(file, signal);
+  const { file, picture } = piece;
 
   /* The asked end is kept to, so counting back from it is right to within a
      fraction of a second; the sound then settles it exactly. */
