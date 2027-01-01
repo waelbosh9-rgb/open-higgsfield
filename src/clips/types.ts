@@ -179,6 +179,11 @@ export interface Clip {
   /** Bumped per finished render, so a new file is never served from cache. */
   version: number;
   publications: Publication[];
+  /** The video file was dropped to save space. Words, look and times are kept,
+      so cutting again gives the same clip. */
+  stored?: boolean;
+  /** When it was cut, in epoch milliseconds. */
+  cutAt?: number;
 }
 
 export type Stage =
@@ -206,6 +211,8 @@ export interface Project {
   topic: string | null;
   signals: Signals | null;
   clips: Clip[];
+  /** Clips from earlier picks, newest first. */
+  earlier?: Clip[];
 }
 
 export interface PlatformState {

@@ -41,6 +41,15 @@
 .clp-item-text b { font-weight: 550; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clp-item-text small { color: var(--tx3); font-size: 12px; }
 
+.clp-day { padding: 10px 7px 4px; color: var(--tx3); font-size: 12px; }
+.clp-search { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--s1); font-size: 13.5px; }
+.clp-dropped { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 14px; text-align: center; font-size: 13px; background-size: cover; background-position: center; background-color: rgba(0, 0, 0, 0.72); background-blend-mode: darken; }
+.clp-earlier summary { cursor: pointer; padding: 10px 0; font-weight: 550; }
+.clp-earlier li { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.clp-earlier img { width: 54px; height: 76px; object-fit: cover; border-radius: 6px; background: var(--s2); }
+.clp-earlier b { font-weight: 550; }
+.clp-earlier small { display: block; color: var(--tx3); font-size: 12px; }
+.clp-earlier p { color: var(--tx2); font-size: 12.5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .clp-lamp { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent); animation: ohf-pulse 1.4s ease-in-out infinite; }
 
 .clp-main { padding: 28px clamp(16px, 4vw, 48px) 80px; min-width: 0; }
@@ -203,7 +212,10 @@
   .clp-editor-view .clp-hint { display: none; }
   .clp { grid-template-columns: minmax(0, 1fr); }
   .clp-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
-  .clp-side nav { display: flex; overflow-x: auto; }
+  .clp-side nav { display: flex; overflow-x: auto; align-items: center; }
+  .clp-day { white-space: nowrap; }
+  .clp-earlier li { grid-template-columns: 54px minmax(0, 1fr); }
+  .clp-earlier li .clp-btn { grid-column: 2; justify-self: start; }
   .clp-item { width: 200px; flex: none; }
   .clp-btn { min-height: 42px; }
   .clp-btn--icon { width: 42px; }

@@ -12,7 +12,7 @@ export const POST = guarded<{ params: Promise<{ id: string; clipId: string }> }>
   if (project.options.rights === "unsure") {
     throw new InputError("Say first why you may publish this video: it is yours, you have permission, or it is Creative Commons.");
   }
-  if (clip.status !== "ready") throw new InputError("Wait for the clip to be cut.");
+  if (clip.status !== "ready" || clip.stored === false) throw new InputError("Wait for the clip to be cut.");
   if (!getAccount(platform)) throw new InputError("Connect this account first.");
   if (clip.publications.some((p) => p.platform === platform && p.state === "uploading")) {
     throw new InputError("This clip is already on its way there.");

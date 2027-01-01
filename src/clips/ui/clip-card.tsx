@@ -63,6 +63,7 @@ export function ClipCard({
   }, [active]);
 
   const path = `/projects/${project.id}/clips/${clip.id}`;
+  const stored = clip.version > 0 && clip.stored !== false;
   const working = clip.status === "queued" || clip.status === "rendering";
   const stale = PICTURE.some((key) => draft[key] !== cutWith[key]);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
@@ -127,7 +128,13 @@ export function ClipCard({
   return (
     <article ref={root} className="clp-card" data-active={active} aria-label={clip.title}>
       <div className="clp-screen" style={{ aspectRatio: project.options.aspect.replace(":", " / ") }}>
-        {clip.version > 0 ? (
+        {clip.version > 0 && !stored && clip.status === "ready" && (
+          <div className="clp-dropped" style={{ backgroundImage: `url("${`/api/clips${path}/file`}?kind=jpg&v=${clip.version}")` }}>
+            <span>The video file was removed to save space. Everything else is kept.</span>
+            <button type="button" className="clp-btn clp-btn--go" disabled={busy} onClick={() => void cutAgain()}>Bring it back</button>
+          </div>
+        )}
+        {stored ? (
           <video
             key={clip.version}
             controls
@@ -177,7 +184,7 @@ export function ClipCard({
             <WaveBadgeIcon size={14} /> {draft.enhance ? "Voice enhanced" : "Enhance voice"}
           </button>
           <button type="button" className="clp-btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>Edit the cut</button>
-          <button type="button" className="clp-btn" disabled={busy || working || clip.version === 0} onClick={() => setCaptioning(true)}>Edit captions</button>
+          <button type="button" className="clp-btn" disabled={busy || working || !stored} onClick={() => setCaptioning(true)}>Edit captions</button>
         </div>
 
         {editing && (
@@ -203,7 +210,7 @@ export function ClipCard({
         )}
 
         <div className="clp-row">
-          <a className="clp-btn" aria-disabled={clip.version === 0} href={clip.version ? `${file}?download=1&v=${clip.version}` : undefined} download>
+          <a className="clp-btn" aria-disabled={!stored} href={stored ? `${file}?download=1&v=${clip.version}` : undefined} download>
             <DownloadIcon /> Download
           </a>
           <button type="button" className="clp-btn" onClick={() => void copy()}><CopyIcon /> {copied ? "Copied" : "Copy text"}</button>
@@ -222,7 +229,7 @@ export function ClipCard({
               <div className="clp-row">
                 {PLATFORMS.map((platform) =>
                   status?.platforms[platform].account ? (
-                    <button key={platform} type="button" className="clp-btn" disabled={busy || clip.status !== "ready" || clip.publications.some((p) => p.platform === platform && p.state === "uploading")}
+                    <button key={platform} type="button" className="clp-btn" disabled={busy || !stored || clip.status !== "ready" || clip.publications.some((p) => p.platform === platform && p.state === "uploading")}
                       onClick={() => void act(() => api(`${path}/publish`, { method: "POST", json: { platform, privacy } }))}>
                       Send to {PLATFORM_NAMES[platform]}
                     </button>

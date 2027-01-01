@@ -140,3 +140,37 @@ export function makeRoom(dir: string, needed: number): number {
   }
   return freeBytes(dir);
 }
+
+const KEEP_EARLIER = 40;
+
+/** Drops a clip's video and keeps everything known about it, picture included. */
+export function dropVideo(project: Project, clip: Clip): void {
+  for (const kind of ["mp4", "plain.mp4"] as const) rmSync(clipFile(project.id, clip.id, kind), { force: true });
+  if (clip.version > 0) clip.stored = false;
+}
+
+/** Moves the clips of this pick into the history, to make place for new ones. */
+export function shelveClips(project: Project): void {
+  const cut = project.clips.filter((clip) => clip.version > 0);
+  for (const clip of project.clips) {
+    dropVideo(project, clip);
+    if (clip.version === 0) rmSync(clipFile(project.id, clip.id, "jpg"), { force: true });
+  }
+  const all = [...cut, ...(project.earlier ?? [])];
+  for (const old of all.slice(KEEP_EARLIER)) rmSync(clipFile(project.id, old.id, "jpg"), { force: true });
+  project.earlier = all.slice(0, KEEP_EARLIER);
+  project.clips = [];
+}
+
+/** Frees the disk without losing the history. An uploaded file stays, because
+    the server could not get it back. */
+export function lighten(project: Project): void {
+  for (const clip of project.clips) {
+    if (clip.status === "ready" || clip.status === "failed") dropVideo(project, clip);
+  }
+  if (project.source.kind === "link") {
+    const file = sourceFile(project.id);
+    if (file) rmSync(file, { force: true });
+  }
+  save(project);
+}

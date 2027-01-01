@@ -23,6 +23,7 @@ import {
   projectDir,
   save,
   saveTranscript,
+  shelveClips,
   sourceFile,
 } from "./store.ts";
 import { CannotTranslate, subtitlesFor } from "./translate.ts";
@@ -90,10 +91,7 @@ export function startProject(project: Project): void {
   project.progress = 0;
   project.error = null;
   project.notes = [];
-  for (const clip of project.clips) {
-    for (const kind of ["mp4", "jpg", "plain.mp4"] as const) rmSync(clipFile(project.id, clip.id, kind), { force: true });
-  }
-  project.clips = [];
+  shelveClips(project);
   save(project);
   const signal = abortSignal(project.id);
   void queues.projects(() => work(project, signal)).catch((error: unknown) => {
@@ -400,6 +398,8 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
       clip.status = "ready";
       clip.progress = 1;
       clip.version += 1;
+      clip.stored = true;
+      clip.cutAt = Date.now();
     } catch (error) {
       if (signal.aborted) return;
       console.error(`[clips] ${project.id}/${clip.id}`, error instanceof ToolError ? `${error.message} ${error.stderr}` : error);

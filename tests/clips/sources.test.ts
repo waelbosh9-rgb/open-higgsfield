@@ -132,3 +132,10 @@ test("a piece whose sound starts late is still placed by the picture's clock", a
   assert.ok(found.score > 0.6, String(found.score));
   assert.ok(Math.abs(found.at / ALIGN_RATE - 8) < 0.06, String(found.at / ALIGN_RATE));
 });
+
+test("a dropped connection is not called a private video", async () => {
+  const signal = new AbortController().signal;
+  const no = (text: string) => async () => { throw new ToolError("x", `ERROR: ${text}`); };
+  const error = await firstThatWorks([no("Requested format is not available"), no("ffmpeg exited with code 8")], signal, 1).catch((e: unknown) => e);
+  assert.match(explainFetchError(error).message, /kept turning this server away/);
+});

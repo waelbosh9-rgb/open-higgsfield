@@ -20,11 +20,13 @@ export function requireClip(project: Project, clipId: string): Clip {
 
 /** The list the page polls: everything but the curves and the clips' text. */
 export function summaries() {
-  return listProjects().map(({ signals: _, clips, notes: __, ...rest }) => ({
+  return listProjects().map(({ signals: _, clips, notes: __, earlier, ...rest }) => ({
     ...rest,
+    /* Lets the search find a video by what its clips were called. */
+    titles: [...clips, ...(earlier ?? [])].map((c) => c.title).join("\n").slice(0, 4000),
     clipCount: clips.length,
     readyCount: clips.filter((c) => c.status === "ready").length,
-    posterClip: clips.find((c) => c.status === "ready")?.id ?? null,
+    posterClip: (clips.find((c) => c.version > 0) ?? earlier?.[0])?.id ?? null,
   }));
 }
 export type ProjectSummary = ReturnType<typeof summaries>[number];

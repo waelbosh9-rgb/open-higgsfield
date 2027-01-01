@@ -119,8 +119,8 @@ function isFinal(error: unknown): boolean {
   );
 }
 
-/** Tries each route in turn. If none works it reports the first failure: that
-    was the plain request, so its reason is the clearest. */
+/** Tries each route in turn. If none works it reports the first failure that says
+    something about the video, rather than about a format it lacks. */
 export async function firstThatWorks<T>(routes: readonly (() => Promise<T>)[], signal: AbortSignal, pauseMs = 1500): Promise<T> {
   let first: unknown;
   for (const [i, route] of routes.entries()) {
@@ -129,7 +129,7 @@ export async function firstThatWorks<T>(routes: readonly (() => Promise<T>)[], s
     } catch (error) {
       if (signal.aborted) throw error;
       if (error instanceof ToolError) console.info(`[clips] route ${i + 1}: ${error.stderr.trim().split("\n").at(-1)?.slice(0, 300) || error.message}`);
-      first ??= error;
+      if (!first || (error instanceof ToolError && /requested format/i.test((first as ToolError).stderr ?? ""))) first = error;
       if (isFinal(error)) break;
       if (i < routes.length - 1) await new Promise((resolve) => setTimeout(resolve, pauseMs * (i + 1)));
     }
@@ -149,7 +149,7 @@ export function explainFetchError(error: unknown): Error {
   if (/not a bot|sign in to confirm|login required|cookies/i.test(line)) {
     return new Error("The site asks this server to sign in. Add your cookies in Settings, or upload the video file.");
   }
-  if (/HTTP Error (403|429)|forbidden|too many requests/i.test(line)) {
+  if (/HTTP Error (403|429|5\d\d)|forbidden|too many requests|ffmpeg exited|connection (reset|aborted|broken)|incomplete|bad piece|only \d+ seconds/i.test(line)) {
     return new RefusedError("The site kept turning this server away. Wait a few minutes and press Try again, or add cookies in Settings.");
   }
   if (/private|members-only|removed|unavailable|not available/i.test(line)) {
@@ -496,6 +496,7 @@ export async function fetchSection(
     piece = await firstThatWorks(
       [
         fetchAs(JOINED_STREAM, 150_000),
+        fetchAs(whole, 8 * 60_000),
         fetchAs(whole, 8 * 60_000),
       ],
       signal,

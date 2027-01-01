@@ -9,7 +9,9 @@ import { requireClip, requireProject } from "@/clips/server/views.ts";
    without them. */
 export const GET = guarded<{ params: Promise<{ id: string; clipId: string }> }>(async (request, { params }) => {
   const { id, clipId } = await params;
-  const clip = requireClip(requireProject(id), clipId);
+  const project = requireProject(id);
+  /* Clips in the history still show their picture. */
+  const clip = project.earlier?.find((c) => c.id === clipId) ?? requireClip(project, clipId);
   const query = new URL(request.url).searchParams;
   const asked = query.get("kind");
   const kind = asked === "jpg" ? "jpg" : asked === "plain" ? "plain.mp4" : "mp4";

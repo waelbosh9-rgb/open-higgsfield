@@ -2,7 +2,7 @@ import { guarded, InputError } from "@/clips/server/guard.ts";
 import { body, NewLinks, parse, parseOptions } from "@/clips/server/input.ts";
 import { createProject, isBusy, startProject } from "@/clips/server/pipeline.ts";
 import { parseLink } from "@/clips/server/source.ts";
-import { removeProject } from "@/clips/server/store.ts";
+import { lighten, listProjects } from "@/clips/server/store.ts";
 import { summaries } from "@/clips/server/views.ts";
 
 export const GET = guarded(async () => Response.json(summaries()));
@@ -26,11 +26,12 @@ export const POST = guarded(async (request) => {
   return Response.json({ ids }, { status: 201 });
 });
 
-/** Frees the disk: every finished video goes, except the one named in `keep`. */
+/** Frees the disk: the video files of everything finished go, except those of the
+    project named in `keep`. The history stays. */
 export const DELETE = guarded(async (request) => {
   const keep = new URL(request.url).searchParams.get("keep");
-  for (const { id } of summaries()) {
-    if (id !== keep && !isBusy(id)) removeProject(id);
+  for (const project of listProjects()) {
+    if (project.id !== keep && !isBusy(project.id)) lighten(project);
   }
   return new Response(null, { status: 204 });
 });

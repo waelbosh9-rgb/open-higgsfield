@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { KeyIcon, PlusIcon, RetryIcon, TrashIcon } from "@/openhiggsfield/icons";
 
@@ -33,6 +33,14 @@ const clipsMoving = (project: Project | null) =>
     ),
   );
 
+function day(at: number): string {
+  const date = new Date(at);
+  const from = (back: number) => new Date(Date.now() - back * 86_400_000).toDateString();
+  if (date.toDateString() === from(0)) return "Today";
+  if (date.toDateString() === from(1)) return "Yesterday";
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+}
+
 export function ClipsApp({ fontClassName }: { fontClassName: string }) {
   const [status, setStatus] = useState<ClipsStatus | null>(null);
   const [list, setList] = useState<ProjectSummary[] | null>(null);
@@ -41,6 +49,7 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
   const [active, setActive] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [translating, setTranslating] = useState(false);
+  const [search, setSearch] = useState("");
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
 
@@ -86,6 +95,9 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
     }
   }
 
+  const words = search.trim().toLowerCase();
+  const found = list?.filter((p) => !words || `${p.source.title}\n${p.source.author ?? ""}\n${p.titles}`.toLowerCase().includes(words));
+
   const open = (id: string | null) => {
     setOpenId(id);
     setProject(null);
@@ -100,20 +112,27 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
           <button type="button" className="ohf-icon-btn" aria-label="Settings" title="Settings" disabled={!status} onClick={() => setSettings(true)}><KeyIcon /></button>
         </div>
         <button type="button" className="clp-btn clp-new-btn" aria-pressed={openId === null} onClick={() => open(null)}><PlusIcon /> New video</button>
-        <nav aria-label="Your videos">
-          {list?.map((item) => (
-            <button key={item.id} type="button" className="clp-item" aria-current={item.id === openId} onClick={() => open(item.id)}>
-              {item.posterClip ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img alt="" src={`/api/clips/projects/${item.id}/clips/${item.posterClip}/file?kind=jpg`} />
-              ) : <span className="clp-item-blank" />}
-              <span className="clp-item-text">
-                <b dir="auto">{item.source.title}</b>
-                <small>{item.stage === "ready" ? `${item.clipCount} clips` : item.stage === "cutting" ? `${item.readyCount} of ${item.clipCount} cut` : STAGES[item.stage]}</small>
-              </span>
-              {!settled(item.stage) && <i className="clp-lamp" />}
-            </button>
+        {(list?.length ?? 0) > 5 && (
+          <input className="clp-search" type="search" dir="auto" aria-label="Search your history" placeholder="Search your history" value={search} onChange={(e) => setSearch(e.target.value)} />
+        )}
+        <nav aria-label="Your history">
+          {found?.map((item, i) => (
+            <Fragment key={item.id}>
+              {(i === 0 || day(found[i - 1]!.createdAt) !== day(item.createdAt)) && <h2 className="clp-day">{day(item.createdAt)}</h2>}
+              <button type="button" className="clp-item" aria-current={item.id === openId} onClick={() => open(item.id)}>
+                {item.posterClip ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img alt="" src={`/api/clips/projects/${item.id}/clips/${item.posterClip}/file?kind=jpg`} />
+                ) : <span className="clp-item-blank" />}
+                <span className="clp-item-text">
+                  <b dir="auto">{item.source.title}</b>
+                  <small>{item.stage === "ready" ? `${item.clipCount} clips` : item.stage === "cutting" ? `${item.readyCount} of ${item.clipCount} cut` : STAGES[item.stage]}</small>
+                </span>
+                {!settled(item.stage) && <i className="clp-lamp" />}
+              </button>
+            </Fragment>
           ))}
+          {found?.length === 0 && search && <p className="clp-hint">Nothing in your history matches.</p>}
         </nav>
       </aside>
 
@@ -143,11 +162,11 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
                   onChange={(rights) => void act(() => api(`/projects/${project.id}`, { method: "PATCH", json: { rights } }))}
                 />
                 <button type="button" className="clp-btn" disabled={!settled(project.stage) || clipsMoving(project)}
-                  onClick={() => { if (project.stage === "failed" || confirm("Pick again? The clips you have now will be replaced.")) void act(() => api(`/projects/${project.id}/retry`, { method: "POST" })); }}>
+                  onClick={() => { if (project.stage === "failed" || confirm("Pick again? The clips you have now move to this video's history.")) void act(() => api(`/projects/${project.id}/retry`, { method: "POST" })); }}>
                   <RetryIcon /> {project.stage === "failed" ? "Try again" : "Pick again"}
                 </button>
                 <button type="button" className="clp-btn clp-btn--icon" aria-label="Delete video and its clips" title="Delete video and its clips"
-                  onClick={() => { if (confirm("Delete this video and all its clips?")) void act(async () => { await api(`/projects/${project.id}`, { method: "DELETE" }); open(null); }); }}>
+                  onClick={() => { if (confirm("Delete this video, its clips and its history for good?")) void act(async () => { await api(`/projects/${project.id}`, { method: "DELETE" }); open(null); }); }}>
                   <TrashIcon />
                 </button>
               </div>
@@ -162,7 +181,7 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
             {project.error && <p className="clp-error" role="alert">{project.error}</p>}
             {(/disk is full/.test(project.error ?? "") || project.clips.some((c) => /disk is full/.test(c.error ?? ""))) && settled(project.stage) && (
               <button type="button" className="clp-btn clp-btn--go"
-                onClick={() => { if (confirm("Delete all your other videos and their clips, then try this one again? Download anything you want to keep first.")) void act(async () => { await api(`/projects?keep=${project.id}`, { method: "DELETE" }); await api(`/projects/${project.id}/retry`, { method: "POST" }); }); }}>
+                onClick={() => { if (confirm("Remove the video files of your other clips, then try this one again? They stay in your history, and you can bring them back.")) void act(async () => { await api(`/projects?keep=${project.id}`, { method: "DELETE" }); await api(`/projects/${project.id}/retry`, { method: "POST" }); }); }}>
                 Free up space and try again
               </button>
             )}
@@ -190,6 +209,25 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
                 <ClipCard key={clip.id} project={project} clip={clip} status={status} active={clip.id === active} onChanged={() => void refresh()} onSettings={() => setSettings(true)} />
               ))}
             </div>
+            {(project.earlier?.length ?? 0) > 0 && (
+              <details className="clp-earlier">
+                <summary>Earlier clips from this video ({project.earlier!.length})</summary>
+                <ul>
+                  {project.earlier!.map((clip) => (
+                    <li key={clip.id}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img alt="" loading="lazy" src={`/api/clips/projects/${project.id}/clips/${clip.id}/file?kind=jpg`} />
+                      <div>
+                        <b dir="auto">{clip.title}</b>
+                        <small>{clock(clip.start)} to {clock(clip.end)}{clip.cutAt ? `, cut ${new Date(clip.cutAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}` : ""}</small>
+                        <p dir="auto">{clip.description}</p>
+                      </div>
+                      <button type="button" className="clp-btn" disabled={!settled(project.stage)} onClick={() => void act(() => api(`/projects/${project.id}/clips/${clip.id}/restore`, { method: "POST" }))}>Bring it back</button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </>
         ) : null}
       </main>
