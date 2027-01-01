@@ -22,6 +22,13 @@ export interface Limits {
   minSeconds: number;
   maxSeconds: number;
   duration: number;
+  /** Adverts, intros and outros, where they are known. */
+  avoid?: readonly { start: number; end: number }[];
+}
+
+/** True when a window takes in more than a moment of an advert. */
+export function touchesAvoided(window: { start: number; end: number }, avoid: Limits["avoid"]): boolean {
+  return (avoid ?? []).some((a) => Math.min(a.end, window.end) - Math.max(a.start, window.start) > 1.5);
 }
 
 const REACTION = /laugh|applau|cheer|gasp|scream|crowd|rire|risa|lach|ضحك|تصفيق|笑|拍手|掌声/i;
@@ -228,6 +235,8 @@ export function rankWindows(
   if (windows.length === 0 || spoken < duration * 0.35) {
     windows = windows.concat(plainWindows(limits, signals.cuts));
   }
+  const clear = windows.filter((w) => !touchesAvoided(w, limits.avoid));
+  if (clear.length > 0) windows = clear;
   const rate = createRater(signals, transcript);
   const ranked = windows.map((w) => rate(w.start, w.end)).sort((a, b) => b.raw - a.raw);
   return dedupe(ranked, count);

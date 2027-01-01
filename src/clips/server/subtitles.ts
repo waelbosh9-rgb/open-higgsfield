@@ -1,4 +1,7 @@
+import { spread } from "../engine/text.ts";
 import type { SoundEvent, Word } from "../types.ts";
+
+export { spread };
 
 export interface Parsed {
   words: Word[];
@@ -7,34 +10,9 @@ export interface Parsed {
 
 const SOUND = /^[[(（【♪].*[\])）】♪]$/u;
 
-/** Split a caption that has one time for the whole line, sharing the time out
-    by length. Unspaced scripts are split by the browser-grade segmenter. */
-export function spread(text: string, start: number, end: number): Word[] {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (!clean) return [];
-  const pieces: string[] = [];
-  for (const chunk of clean.split(" ")) {
-    if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(chunk)) {
-      for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(chunk)) {
-        if (part.isWordLike || pieces.length === 0) pieces.push(part.segment);
-        else pieces[pieces.length - 1] += part.segment;
-      }
-    } else {
-      pieces.push(chunk);
-    }
-  }
-  const total = pieces.reduce((n, p) => n + [...p].length, 0);
-  let at = start;
-  return pieces.map((piece) => {
-    const length = ((end - start) * [...piece].length) / total;
-    const word = { text: piece, start: at, end: at + length };
-    at += length;
-    return word;
-  });
-}
-
 function push(out: Parsed, text: string, start: number, end: number) {
-  const clean = text.replace(/\s+/g, " ").trim();
+  /* ">>" marks a change of speaker in broadcast captions; nobody says it. */
+  const clean = text.replace(/(^|\s)>{2,}/g, " ").replace(/\s+/g, " ").trim();
   if (!clean) return;
   if (SOUND.test(clean)) out.events.push({ label: clean.slice(1, -1).trim(), start, end });
   else out.words.push(...spread(clean, start, end));

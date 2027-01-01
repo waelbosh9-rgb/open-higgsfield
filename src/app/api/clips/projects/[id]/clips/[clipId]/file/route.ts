@@ -11,7 +11,8 @@ export const GET = guarded<{ params: Promise<{ id: string; clipId: string }> }>(
   const { id, clipId } = await params;
   const clip = requireClip(requireProject(id), clipId);
   const query = new URL(request.url).searchParams;
-  const kind = query.get("kind") === "jpg" ? "jpg" : "mp4";
+  const asked = query.get("kind");
+  const kind = asked === "jpg" ? "jpg" : asked === "plain" ? "plain.mp4" : "mp4";
   const file = clipFile(id, clipId, kind);
   let size: number;
   try {

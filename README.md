@@ -80,6 +80,11 @@ Next.js 16 App Router on Vercel · React 19 · plain CSS · Zustand · pnpm
   transcript and picks moments that make sense on their own.
 - **Any language, dialect or country.** Titles, descriptions and hashtags come in
   the way the people in the video speak, or in any dialect you name.
+- **Subtitles in another language.** Name any language or dialect, from Arabic to
+  Jamaican Patois, and every clip is captioned in it. Claude translates; without a
+  Claude key, YouTube's own translations are used where they exist.
+- **Caption editor.** Change the words, timing, font, size, colours, position and
+  words per line on a live preview, at any time.
 - **Cut to publish.** 1080×1920, subject-following crop, burned word-by-word
   captions in any script, sound at −14 LUFS.
 - **Enhance voice.** One click takes out noise and lifts the voice: ElevenLabs

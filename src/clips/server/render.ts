@@ -1,7 +1,7 @@
 import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { buildAss } from "../engine/captions.ts";
+import { buildAss, clipPhrases, defaultLook } from "../engine/captions.ts";
 import { clamp } from "../engine/moments.ts";
 import { ANALYSIS, holdExpression, planHolds } from "../engine/reframe.ts";
 import type { Aspect, Clip, Source, Transcript } from "../types.ts";
@@ -47,8 +47,11 @@ export function pictureFilter(
   source: Pick<Source, "width" | "height">,
   aspect: Aspect,
   follow: { expression: string } | null,
+  /** 1 for the finished size, less for the editor's small copy. */
+  scale = 1,
 ): string {
-  const { width, height } = SIZES[aspect];
+  const width = 2 * Math.round((SIZES[aspect].width * scale) / 2);
+  const height = 2 * Math.round((SIZES[aspect].height * scale) / 2);
   if (follow) {
     const crop = 2 * Math.floor((source.height * width) / height / 2);
     return `[0:v]crop=${crop}:${2 * Math.floor(source.height / 2)}:'${follow.expression}':0,scale=${width}:${height}:flags=lanczos,setsar=1`;
@@ -56,8 +59,8 @@ export function pictureFilter(
   const same = Math.abs(source.width / source.height / (width / height) - 1) < 0.02;
   if (same) return `[0:v]scale=${width}:${height}:flags=lanczos,setsar=1`;
   /* The backdrop is blurred small and scaled up: same look, a tenth the work. */
-  const w = width / 4;
-  const h = height / 4;
+  const w = 2 * Math.round(width / 8);
+  const h = 2 * Math.round(height / 8);
   return [
     "[0:v]split=2[back][front]",
     `[back]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},gblur=sigma=9,eq=brightness=-0.12:saturation=0.85,scale=${width}:${height}:flags=bicubic,setsar=1[soft]`,
@@ -79,6 +82,7 @@ export interface RenderJob {
   transcript: Transcript | null;
   output: string;
   poster: string;
+  plain: string;
   workDir: string;
   signal: AbortSignal;
   onProgress: (fraction: number) => void;
@@ -105,13 +109,15 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
     ]);
 
     let video = pictureFilter(source, aspect, follow);
+    const look = clip.look ?? defaultLook(clip.captions, height > width);
     const script = buildAss({
-      words: job.transcript?.words ?? [],
+      phrases: clipPhrases(job.transcript?.words ?? [], clip.edited, look, clip.start, clip.end),
+      look,
       offset: clip.start,
       length,
       style: clip.captions,
       hook: clip.showHook ? clip.hook : null,
-      layout: { width, height, font: process.env.CLIPS_CAPTION_FONT || "Noto Sans" },
+      layout: { width, height },
     });
     if (script) {
       writeFileSync(path.join(workDir, "text.ass"), script);
@@ -201,6 +207,15 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
       /* Out of memory: the same picture at 30 frames with a smaller encoder. */
       await encode(true, ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-threads", "1", "-x264-params", "rc-lookahead=8"]);
     }
+    /* A small copy without captions, for the caption editor to draw on. */
+    const plain = path.join(workDir, "plain.mp4");
+    await run(
+      FFMPEG,
+      ["-v", "error", "-nostdin", "-y", ...DECODE, "-ss", String(seek), "-t", String(length), "-i", file, "-i", sound,
+        "-filter_complex", `${pictureFilter(source, aspect, follow, 0.375)},fps=24,format=yuv420p[v]`, "-map", "[v]", "-map", "1:a:0",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-threads", "2", "-g", "24", "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-t", String(length), "-movflags", "+faststart", plain],
+      { signal },
+    );
     const still = path.join(workDir, "poster.jpg");
     await run(
       FFMPEG,
@@ -208,6 +223,7 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
       { signal },
     );
     renameSync(partial, job.output);
+    renameSync(plain, job.plain);
     if (existsSync(still)) renameSync(still, job.poster);
     return { note };
   } finally {

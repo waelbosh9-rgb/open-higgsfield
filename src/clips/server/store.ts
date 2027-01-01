@@ -115,7 +115,7 @@ export function sourceFile(id: string): string | null {
   return name ? path.join(dir, name) : null;
 }
 
-export function clipFile(id: string, clipId: string, kind: "mp4" | "jpg"): string {
+export function clipFile(id: string, clipId: string, kind: "mp4" | "jpg" | "plain.mp4"): string {
   if (!isId(clipId)) throw new Error("Bad clip id");
   return path.join(projectDir(id), `${clipId}.${kind}`);
 }

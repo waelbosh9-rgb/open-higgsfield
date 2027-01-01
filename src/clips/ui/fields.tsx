@@ -72,3 +72,20 @@ export const RIGHTS_LABELS = [
   { value: "licensed", label: "I have the owner's permission" },
   { value: "cc", label: "It is Creative Commons" },
 ] as const;
+
+/* Suggestions only. Any language, dialect or country can be typed. */
+const VOICES = [
+  "Egyptian Arabic", "Gulf Arabic", "Levantine Arabic", "Iraqi Arabic", "Moroccan Darija", "Algerian Darija", "Tunisian Arabic", "Sudanese Arabic", "Modern Standard Arabic",
+  "American English", "British English", "Australian English", "Indian English", "Nigerian English", "Nigerian Pidgin",
+  "Mexican Spanish", "Spanish from Spain", "Argentine Spanish", "Colombian Spanish", "Brazilian Portuguese", "European Portuguese",
+  "French", "Canadian French", "West African French", "German", "Swiss German", "Austrian German", "Italian", "Dutch", "Polish", "Romanian", "Greek", "Swedish",
+  "Turkish", "Kurdish (Kurmanji)", "Kurdish (Sorani)", "Persian", "Dari", "Pashto", "Hebrew", "Amazigh", "Somali", "Amharic", "Swahili", "Hausa", "Yoruba", "Zulu",
+  "Hindi", "Hinglish", "Urdu", "Punjabi", "Bengali", "Tamil", "Telugu", "Marathi", "Nepali", "Sinhala",
+  "Mandarin (simplified)", "Mandarin (Taiwan)", "Cantonese", "Japanese", "Korean", "Vietnamese", "Thai", "Indonesian", "Malay", "Filipino (Taglish)",
+  "Jamaican Patois", "Haitian Creole", "Trinidadian Creole", "Papiamento", "Cape Verdean Creole", "Mauritian Creole", "Tok Pisin", "Krio", "Ghanaian Pidgin", "Twi", "Wolof", "Igbo", "Lingala", "Kinyarwanda", "Tigrinya", "Malagasy",
+  "Russian", "Ukrainian", "Kazakh", "Uzbek", "Azerbaijani", "Armenian", "Georgian",
+];
+
+export function Voices({ id }: { id: string }) {
+  return <datalist id={id}>{VOICES.map((voice) => <option key={voice} value={voice} />)}</datalist>;
+}

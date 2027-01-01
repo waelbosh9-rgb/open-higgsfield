@@ -7,6 +7,7 @@ import { CopyIcon, DownloadIcon, RetryIcon, TrashIcon, WaveBadgeIcon } from "@/o
 import { composePost } from "../engine/text.ts";
 import { PLATFORMS, type Clip, type ClipsStatus, type Platform, type Privacy, type Project } from "../types.ts";
 import { api, clock, message } from "./api.ts";
+import { CaptionEditor } from "./caption-editor.tsx";
 import { CAPTION_LABELS, Choice, REFRAME_LABELS, Toggle } from "./fields.tsx";
 
 export const PLATFORM_NAMES: Record<Platform, string> = { youtube: "YouTube", tiktok: "TikTok", facebook: "Facebook" };
@@ -48,6 +49,7 @@ export function ClipCard({
 }) {
   const [draft, setDraft] = useState(() => toDraft(clip));
   const [editing, setEditing] = useState(false);
+  const [captioning, setCaptioning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -82,7 +84,9 @@ export function ClipCard({
 
   const store = (next: Draft) => {
     const { tags, ...rest } = next;
-    return api<Clip>(path, { method: "PATCH", json: { ...rest, hashtags: tags.split(/[\s,،]+/).filter(Boolean) } });
+    /* Picking another caption style here means wanting that style's look. */
+    const look = next.captions !== cutWith.captions ? { look: null } : {};
+    return api<Clip>(path, { method: "PATCH", json: { ...rest, ...look, hashtags: tags.split(/[\s,،]+/).filter(Boolean) } });
   };
 
   const saveText = () => {
@@ -173,6 +177,7 @@ export function ClipCard({
             <WaveBadgeIcon size={14} /> {draft.enhance ? "Voice enhanced" : "Enhance voice"}
           </button>
           <button type="button" className="clp-btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>Edit the cut</button>
+          <button type="button" className="clp-btn" disabled={busy || working || clip.version === 0} onClick={() => setCaptioning(true)}>Edit captions</button>
         </div>
 
         {editing && (
@@ -237,6 +242,21 @@ export function ClipCard({
         </div>
         {error && <p className="clp-error" role="alert">{error}</p>}
       </div>
+      {captioning && (
+        <CaptionEditor
+          project={project}
+          clip={clip}
+          onClose={() => setCaptioning(false)}
+          onSaved={() => {
+            /* Editing captions turns them on, and this card should agree. */
+            if (clip.captions === "off") {
+              setDraft((d) => ({ ...d, captions: "pop" }));
+              setCutWith((d) => ({ ...d, captions: "pop" }));
+            }
+            onChanged();
+          }}
+        />
+      )}
     </article>
   );
 }

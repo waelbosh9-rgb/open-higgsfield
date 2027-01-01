@@ -14,6 +14,7 @@ FROM node:22-trixie-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg python3-venv ca-certificates util-linux fontconfig \
       fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
+      fonts-montserrat fonts-bebas-neue \
  && rm -rf /var/lib/apt/lists/* \
  && python3 -m venv /opt/yt-dlp \
  && /opt/yt-dlp/bin/pip install --no-cache-dir "yt-dlp[default]" \

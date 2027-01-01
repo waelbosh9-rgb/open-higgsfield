@@ -64,6 +64,8 @@ export interface ProjectOptions {
   /** Free text, so any dialect can be named: "Moroccan Darija", "español de
       México". "auto" keeps the way the people in the video speak. */
   language: string;
+  /** Language or dialect to put the captions in; empty keeps what is said. */
+  subtitles: string;
   /** Country or audience the post is written for; empty follows the video. */
   audience: string;
   /** Clean and lift the voice while cutting. */
@@ -81,6 +83,7 @@ export const DEFAULT_OPTIONS: ProjectOptions = {
   maxSeconds: 60,
   maxHeight: 1080,
   language: "auto",
+  subtitles: "",
   audience: "",
   enhance: true,
   rights: "unsure",
@@ -103,6 +106,43 @@ export interface Source {
 }
 
 export type ClipStatus = "queued" | "rendering" | "ready" | "failed";
+
+export const CAPTION_FONTS = ["Noto Sans", "Montserrat", "Bebas Neue", "Noto Serif"] as const;
+export type CaptionFont = (typeof CAPTION_FONTS)[number];
+export const CAPTION_BACKS = ["outline", "box", "none"] as const;
+export type CaptionBack = (typeof CAPTION_BACKS)[number];
+
+/** Everything about how captions look. Colours are #rrggbb. */
+export interface CaptionLook {
+  font: CaptionFont;
+  /** Per cent of the standard size. */
+  size: number;
+  color: string;
+  /** Colour of the word being said; the same as `color` for none. */
+  highlight: string;
+  back: CaptionBack;
+  backColor: string;
+  /** Where the text stands, in per cent from the top of the picture. */
+  position: number;
+  /** Most words shown at once. */
+  words: number;
+  upper: boolean;
+}
+
+/** A line on screen, in seconds of the source video. */
+export interface Phrase {
+  start: number;
+  end: number;
+  words: Word[];
+}
+
+/** Captions changed by hand. Outside from..to the transcript still counts, so
+    making the clip longer does not leave the new part silent. */
+export interface EditedCaptions {
+  from: number;
+  to: number;
+  lines: Phrase[];
+}
 
 export interface Publication {
   platform: Platform;
@@ -127,6 +167,10 @@ export interface Clip {
   captions: CaptionStyle;
   showHook: boolean;
   enhance: boolean;
+  /** Null for the style's own look and the transcript's own words. Missing on
+      clips made before captions could be edited. */
+  look?: CaptionLook | null;
+  edited?: EditedCaptions | null;
   status: ClipStatus;
   progress: number;
   error: string | null;

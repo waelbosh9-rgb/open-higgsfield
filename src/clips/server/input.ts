@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import {
   ASPECTS,
+  CAPTION_BACKS,
+  CAPTION_FONTS,
   CAPTION_STYLES,
   DEFAULT_OPTIONS,
   PLATFORMS,
@@ -23,11 +25,39 @@ const Options = z
     maxSeconds: z.number().min(8).max(180),
     maxHeight: z.union([z.literal(1080), z.literal(2160)]),
     language: z.string().trim().max(60),
+    subtitles: z.string().trim().max(60),
     audience: z.string().trim().max(60),
     enhance: z.boolean(),
     rights: z.enum(RIGHTS),
   })
   .partial();
+
+const Color = z.string().regex(/^#[0-9a-f]{6}$/i, "must be a colour like #ffcc00");
+const Seconds = z.number().min(0).max(1e6);
+const Look = z.object({
+  font: z.enum(CAPTION_FONTS),
+  size: z.number().min(40).max(250),
+  color: Color,
+  highlight: Color,
+  back: z.enum(CAPTION_BACKS),
+  backColor: Color,
+  position: z.number().min(10).max(98),
+  words: z.number().int().min(1).max(12),
+  upper: z.boolean(),
+});
+const Edited = z.object({
+  from: Seconds,
+  to: Seconds,
+  lines: z
+    .array(
+      z.object({
+        start: Seconds,
+        end: Seconds,
+        words: z.array(z.object({ text: z.string().min(1).max(200), start: Seconds, end: Seconds })).min(1).max(60),
+      }),
+    )
+    .max(1500),
+});
 
 export const ClipPatch = z
   .object({
@@ -41,9 +71,12 @@ export const ClipPatch = z
     captions: z.enum(CAPTION_STYLES),
     showHook: z.boolean(),
     enhance: z.boolean(),
+    look: Look.nullable(),
+    edited: Edited.nullable(),
   })
   .partial();
 
+export const TranslateInput = z.object({ language: z.string().trim().min(2).max(60) });
 export const PublishInput = z.object({ platform: z.enum(PLATFORMS), privacy: z.enum(PRIVACY) });
 export const ProjectPatch = z.object({ rights: z.enum(RIGHTS) });
 export const NewLinks = z.object({

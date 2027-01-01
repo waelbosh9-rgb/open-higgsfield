@@ -29,8 +29,7 @@ export const DELETE = guarded<Context>(async (_, { params }) => {
   if (clip.status === "rendering" || clip.status === "queued") throw new InputError("Wait for this cut to finish first.");
   if (clip.publications.some((p) => p.state === "uploading")) throw new InputError("Wait for the upload to finish first.");
   project.clips = project.clips.filter((c) => c !== clip);
-  rmSync(clipFile(id, clipId, "mp4"), { force: true });
-  rmSync(clipFile(id, clipId, "jpg"), { force: true });
+  for (const kind of ["mp4", "jpg", "plain.mp4"] as const) rmSync(clipFile(id, clipId, kind), { force: true });
   save(project);
   return new Response(null, { status: 204 });
 });

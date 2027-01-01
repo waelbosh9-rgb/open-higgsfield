@@ -6,21 +6,9 @@ import { UploadIcon } from "@/openhiggsfield/icons";
 
 import { DEFAULT_OPTIONS, type ClipsStatus, type ProjectOptions } from "../types.ts";
 import { api, message, sendFile } from "./api.ts";
-import { CAPTION_LABELS, Choice, REFRAME_LABELS, RIGHTS_LABELS, Toggle } from "./fields.tsx";
+import { CAPTION_LABELS, Choice, REFRAME_LABELS, RIGHTS_LABELS, Toggle, Voices } from "./fields.tsx";
 
 const REMEMBER = "clips-options";
-
-/* Suggestions only. Any language, dialect or country can be typed. */
-const VOICES = [
-  "Egyptian Arabic", "Gulf Arabic", "Levantine Arabic", "Iraqi Arabic", "Moroccan Darija", "Algerian Darija", "Tunisian Arabic", "Sudanese Arabic", "Modern Standard Arabic",
-  "American English", "British English", "Australian English", "Indian English", "Nigerian English", "Nigerian Pidgin",
-  "Mexican Spanish", "Spanish from Spain", "Argentine Spanish", "Colombian Spanish", "Brazilian Portuguese", "European Portuguese",
-  "French", "Canadian French", "West African French", "German", "Swiss German", "Austrian German", "Italian", "Dutch", "Polish", "Romanian", "Greek", "Swedish",
-  "Turkish", "Kurdish (Kurmanji)", "Kurdish (Sorani)", "Persian", "Dari", "Pashto", "Hebrew", "Amazigh", "Somali", "Amharic", "Swahili", "Hausa", "Yoruba", "Zulu",
-  "Hindi", "Hinglish", "Urdu", "Punjabi", "Bengali", "Tamil", "Telugu", "Marathi", "Nepali", "Sinhala",
-  "Mandarin (simplified)", "Mandarin (Taiwan)", "Cantonese", "Japanese", "Korean", "Vietnamese", "Thai", "Indonesian", "Malay", "Filipino (Taglish)",
-  "Russian", "Ukrainian", "Kazakh", "Uzbek", "Azerbaijani", "Armenian", "Georgian",
-];
 
 const LENGTHS = [
   { value: "15-30", label: "15 to 30 seconds" },
@@ -165,7 +153,11 @@ export function NewVideo({ status, onStarted }: { status: ClipsStatus | null; on
         <label className="clp-field">
           <span>Write in</span>
           <input list="clp-voices" dir="auto" placeholder="Same as the video" maxLength={60} value={options.language === "auto" ? "" : options.language} onChange={(e) => set("language", e.target.value || "auto")} />
-          <datalist id="clp-voices">{VOICES.map((v) => <option key={v} value={v} />)}</datalist>
+        </label>
+        <label className="clp-field">
+          <span>Subtitles in</span>
+          <input list="clp-voices" dir="auto" placeholder="What is spoken" maxLength={60} value={options.subtitles} onChange={(e) => set("subtitles", e.target.value)} />
+          <Voices id="clp-voices" />
         </label>
         <label className="clp-field">
           <span>Audience country</span>

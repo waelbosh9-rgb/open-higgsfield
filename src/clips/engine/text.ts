@@ -81,3 +81,29 @@ export function toHashtag(raw: string): string {
 export function composePost(clip: { description: string; hashtags: readonly string[] }): string {
   return [clip.description.trim(), clip.hashtags.join(" ").trim()].filter(Boolean).join("\n\n");
 }
+
+/** Split a caption that has one time for the whole line, sharing the time out
+    by length. Unspaced scripts are split by the browser-grade segmenter. */
+export function spread(text: string, start: number, end: number): Word[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  const pieces: string[] = [];
+  for (const chunk of clean.split(" ")) {
+    if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(chunk)) {
+      for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(chunk)) {
+        if (part.isWordLike || pieces.length === 0) pieces.push(part.segment);
+        else pieces[pieces.length - 1] += part.segment;
+      }
+    } else {
+      pieces.push(chunk);
+    }
+  }
+  const total = pieces.reduce((n, p) => n + [...p].length, 0);
+  let at = start;
+  return pieces.map((piece) => {
+    const length = ((end - start) * [...piece].length) / total;
+    const word = { text: piece, start: at, end: at + length };
+    at += length;
+    return word;
+  });
+}

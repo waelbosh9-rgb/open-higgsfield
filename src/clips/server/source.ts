@@ -1,10 +1,11 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { ProjectOptions, Source, Transcript } from "../types.ts";
-import { cookiesFile, DECODE, FFMPEG, FFPROBE, LEAN, MAX_SOURCE_SECONDS, WHOLE_LIMIT, YTDLP } from "./config.ts";
+import { cookiesFile, DECODE, FFMPEG, FFPROBE, LEAN, MAX_SOURCE_SECONDS, secret, WHOLE_LIMIT, YTDLP } from "./config.ts";
 import { run, ToolError } from "./exec.ts";
 import { freeBytes, makeRoom } from "./store.ts";
 import { ALIGN_RATE, findOffset } from "../engine/align.ts";
@@ -34,7 +35,9 @@ interface Info {
   extractor_key?: string;
   webpage_url?: string;
   license?: string;
+  id?: string;
   language?: string;
+  formats?: { language?: string | null; language_preference?: number | null; acodec?: string }[];
   duration?: number;
   is_live?: boolean;
   heatmap?: { start_time: number; end_time: number; value: number }[];
@@ -67,7 +70,7 @@ function baseArgs(): string[] {
     size yt-dlp's own order stands, which takes the newer, smaller codecs. */
 function formatArgs(height: number): string[] {
   /* A small server cannot decode 4K or 60 frames a second in useful time. */
-  const sort = LEAN ? `res:${Math.min(height, 1080)},fps:30` : `res:${height},fps`;
+  const sort = LEAN ? `lang,res:${Math.min(height, 1080)},fps:30` : `lang,res:${height},fps`;
   return ["-f", "bv*[dynamic_range=SDR]+ba/bv*+ba/b", "-S", sort];
 }
 
@@ -95,17 +98,27 @@ export function explainFetchError(error: unknown): Error {
   return new Error(line ? line.slice(0, 240) : error.message);
 }
 
+/** The language really spoken. Sites now add dubbed sound in many languages, and
+    each dub brings captions marked as original. */
+export function spokenLanguage(info: Info): string | undefined {
+  const original = info.formats?.find((f) => f.language && (f.language_preference ?? -1) >= 10)?.language;
+  return (original ?? info.language)?.split("-")[0];
+}
+
 /** The caption track to read: written by a person first, in the video's own
     language, never a machine translation. */
 export function chooseCaptions(info: Info): { lang: string; auto: boolean } | null {
   const manual = Object.keys(info.subtitles ?? {}).filter((k) => k !== "live_chat");
-  const own = info.language?.split("-")[0];
+  const own = spokenLanguage(info);
   const match = (keys: string[]) => keys.find((k) => own && k.split("-")[0] === own);
   const written = match(manual) ?? (own ? undefined : manual[0]);
   if (written) return { lang: written, auto: false };
   const auto = Object.keys(info.automatic_captions ?? {});
   /* "-orig" marks the track that was heard; the bare codes are translations. */
-  const heard = auto.find((k) => k.endsWith("-orig")) ?? match(auto);
+  const marked = auto.filter((k) => k.endsWith("-orig"));
+  /* With dubs about and no word on which is the original, English is the safer
+     guess than whichever happens to be listed first. */
+  const heard = match(marked) ?? (own ? match(auto) : undefined) ?? (marked.length > 1 ? marked.find((k) => k.startsWith("en")) : undefined) ?? marked[0];
   if (heard) return { lang: heard, auto: true };
   return manual[0] ? { lang: manual[0], auto: false } : null;
 }
@@ -115,6 +128,56 @@ export interface Fetched {
   source: Source;
   replay: Info["heatmap"] | null;
   captions: Transcript | null;
+  avoid: { start: number; end: number }[];
+  /** The site's own translation into the language asked for. */
+  translated: Transcript | null;
+}
+
+/** The site's caption track for a language typed in words: "Egyptian Arabic"
+    finds "ar". Null where the site does not know the language. */
+export function translatedTrack(info: Info, wanted: string): { lang: string; auto: boolean } | null {
+  const ask = wanted.trim().toLowerCase();
+  if (!ask) return null;
+  const names = new Intl.DisplayNames(["en"], { type: "language" });
+  const find = (keys: string[]) => {
+    let best: { lang: string; length: number } | null = null;
+    for (const lang of keys) {
+      if (lang === "live_chat" || lang.endsWith("-orig")) continue;
+      let name = "";
+      try {
+        name = names.of(lang)?.toLowerCase() ?? "";
+      } catch {
+        continue;
+      }
+      const own = new Intl.DisplayNames([lang], { type: "language" }).of(lang)?.toLowerCase() ?? "";
+      const hit = lang.toLowerCase() === ask || [name, own].some((n) => n.length > 2 && ` ${ask} `.includes(` ${n} `));
+      if (hit && (!best || name.length > best.length)) best = { lang, length: name.length };
+    }
+    return best?.lang ?? null;
+  };
+  const manual = find(Object.keys(info.subtitles ?? {}));
+  if (manual) return { lang: manual, auto: false };
+  const auto = find(Object.keys(info.automatic_captions ?? {}));
+  return auto ? { lang: auto, auto: true } : null;
+}
+
+/** Adverts, intros and outros that viewers marked in a YouTube video, from
+    SponsorBlock. Only the first characters of a hash are sent, so the service
+    does not learn which video was asked about. */
+async function knownAdverts(info: Info, signal: AbortSignal): Promise<{ start: number; end: number }[]> {
+  if (!/^youtube/i.test(info.extractor_key ?? "") || !info.id) return [];
+  const hash = createHash("sha256").update(info.id).digest("hex").slice(0, 4);
+  const categories = JSON.stringify(["sponsor", "selfpromo", "interaction", "intro", "outro"]);
+  try {
+    const response = await fetch(`https://sponsor.ajay.app/api/skipSegments/${hash}?categories=${encodeURIComponent(categories)}`, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+    });
+    if (!response.ok) return [];
+    const found = (await response.json()) as { videoID: string; segments: { segment: [number, number] }[] }[];
+    return (found.find((v) => v.videoID === info.id)?.segments ?? []).map(({ segment: [start, end] }) => ({ start, end }));
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchLink(
@@ -166,27 +229,32 @@ export async function fetchLink(
   const track = chooseCaptions(info);
   /* Captions are fetched in a call of their own: a site that rate-limits them
      would otherwise fail the video with them. */
-  const captions = track
-    ? run(
-        YTDLP,
-        [
-          ...baseArgs(),
-          "--skip-download",
-          track.auto ? "--write-auto-subs" : "--write-subs",
-          "--sub-langs",
-          track.lang,
-          "--sub-format",
-          "json3/vtt",
-          "-o",
-          path.join(dir, "captions"),
-          "--",
-          url,
-        ],
-        { signal, timeoutMs: 90_000 },
-      )
-        .then(() => readCaptions(dir, track.lang))
-        .catch(() => null)
-    : Promise.resolve(null);
+  const getTrack = (wanted: { lang: string; auto: boolean } | null, name: string) =>
+    wanted
+      ? run(
+          YTDLP,
+          [
+            ...baseArgs(),
+            "--skip-download",
+            wanted.auto ? "--write-auto-subs" : "--write-subs",
+            "--sub-langs",
+            wanted.lang,
+            "--sub-format",
+            "json3/vtt",
+            "-o",
+            path.join(dir, name),
+            "--",
+            url,
+          ],
+          { signal, timeoutMs: 90_000 },
+        )
+          .then(() => readCaptions(dir, name, wanted.lang))
+          .catch(() => null)
+      : Promise.resolve(null);
+  const captions = getTrack(track, "captions");
+  /* Claude translates better and knows more dialects, so the site's own
+     translation is only fetched where there is no Claude. */
+  const translated = secret("anthropicApiKey") ? Promise.resolve(null) : getTrack(translatedTrack(info, options.subtitles ?? ""), "translated");
 
   /* Picture and sound arrive as two files and are joined into a third. Only
      the joined one goes on the data disk, which is often the small one. */
@@ -229,7 +297,7 @@ export async function fetchLink(
     })
     .finally(() => rmSync(parts, { recursive: true, force: true }));
 
-  const [text] = await Promise.all([captions, video]);
+  const [text, avoid, other] = await Promise.all([captions, knownAdverts(info, signal), translated, video]);
   const name = readdirSync(dir).find((f) => /^source\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));
   if (!name) throw new Error("The site returned no video file.");
   const file = path.join(dir, name);
@@ -244,6 +312,8 @@ export async function fetchLink(
     },
     replay: info.heatmap?.length ? info.heatmap : null,
     captions: text,
+    avoid,
+    translated: other,
   };
 }
 
@@ -279,12 +349,16 @@ export async function fetchSection(
 ): Promise<Section> {
   const from = Math.max(0, clip.start - LEAD);
   const to = clip.end + TAIL;
-  try {
-    await run(
+  const [, , , sort] = formatArgs(height);
+  const fetchAs = (format: string, timeoutMs: number) =>
+    run(
       YTDLP,
       [
         ...baseArgs(),
-        ...formatArgs(height),
+        "-f",
+        format,
+        "-S",
+        sort!,
         "--download-sections",
         `*${from.toFixed(2)}-${to.toFixed(2)}`,
         "--merge-output-format",
@@ -296,10 +370,20 @@ export async function fetchSection(
         "--",
         parseLink(url).toString(),
       ],
-      { signal, timeoutMs: 8 * 60_000 },
+      { signal, timeoutMs },
     );
-  } catch (error) {
-    throw signal.aborted ? error : explainFetchError(error);
+  try {
+    /* A stream made of short pieces is read at full speed. One long file is
+       slowed to about playing speed by YouTube when read from the middle. */
+    await fetchAs("b[protocol^=m3u8][height>=720]/bv*[protocol^=m3u8][height>=720]+ba[protocol^=m3u8]", 120_000);
+  } catch {
+    signal.throwIfAborted();
+    for (const left of readdirSync(into)) rmSync(path.join(into, left), { recursive: true, force: true });
+    try {
+      await fetchAs(formatArgs(height)[1]!, 8 * 60_000);
+    } catch (error) {
+      throw signal.aborted ? error : explainFetchError(error);
+    }
   }
   const name = readdirSync(into).find((f) => /^section\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));
   if (!name) throw new Error("The site returned no video for this moment.");
@@ -325,8 +409,8 @@ export async function fetchSection(
   return { file, seek, picture };
 }
 
-function readCaptions(dir: string, language: string): Transcript | null {
-  const name = readdirSync(dir).find((f) => /^captions\..*\.(json3|vtt)$/.test(f));
+function readCaptions(dir: string, stem: string, language: string): Transcript | null {
+  const name = readdirSync(dir).find((f) => f.startsWith(`${stem}.`) && /\.(json3|vtt)$/.test(f));
   if (!name || !existsSync(path.join(dir, name))) return null;
   const body = readFileSync(path.join(dir, name), "utf8");
   const parsed = name.endsWith("json3") ? parseJson3(body) : parseVtt(body);

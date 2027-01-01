@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ToolError } from "../../src/clips/server/exec.ts";
-import { chooseCaptions, explainFetchError, parseLink } from "../../src/clips/server/source.ts";
+import { chooseCaptions, explainFetchError, parseLink, translatedTrack } from "../../src/clips/server/source.ts";
 import { parseJson3, parseVtt, spread } from "../../src/clips/server/subtitles.ts";
 import { fromScribe } from "../../src/clips/server/voice.ts";
 
@@ -49,4 +49,27 @@ test("scribe words, spaces and events are told apart", () => {
 
 test("a bot check says what to do", () => {
   assert.match(explainFetchError(new ToolError("x", "ERROR: [youtube] Sign in to confirm you’re not a bot")).message, /cookies/);
+});
+
+test("a dubbed video is captioned in the language really spoken", () => {
+  const dubs = Object.fromEntries(["ar-orig", "ar", "en-orig", "en", "fr-FR-orig"].map((k) => [k, 1]));
+  const formats = [{ language: "ar", language_preference: -1 }, { language: "en-US", language_preference: 10 }];
+  assert.deepEqual(chooseCaptions({ automatic_captions: dubs, formats }), { lang: "en-orig", auto: true });
+  assert.equal(chooseCaptions({ automatic_captions: dubs })!.lang, "en-orig");
+  assert.equal(chooseCaptions({ automatic_captions: { "ar-orig": 1, ar: 1, en: 1 } })!.lang, "ar-orig");
+});
+
+test("speaker marks are not captioned", () => {
+  const { words } = parseVtt("WEBVTT\n\n00:01.000 --> 00:02.000\n>> Oh, let me\n");
+  assert.deepEqual(words.map((w) => w.text), ["Oh,", "let", "me"]);
+});
+
+test("a typed language finds the site's own translation", () => {
+  const info = { automatic_captions: { ar: 1, en: 1, "en-orig": 1, pt: 1, "pt-PT": 1, ht: 1 } };
+  assert.equal(translatedTrack(info, "Arabic")!.lang, "ar");
+  assert.equal(translatedTrack(info, "Egyptian Arabic")!.lang, "ar");
+  assert.equal(translatedTrack(info, "العربية")!.lang, "ar");
+  assert.equal(translatedTrack(info, "European Portuguese")!.lang, "pt-PT");
+  assert.equal(translatedTrack(info, "Jamaican Patois"), null);
+  assert.equal(translatedTrack(info, ""), null);
 });

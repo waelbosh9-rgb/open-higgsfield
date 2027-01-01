@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { findOffset } from "../../src/clips/engine/align.ts";
-import { buildAss, escapeAss, toPhrases } from "../../src/clips/engine/captions.ts";
+import { buildAss, clipPhrases, defaultLook, escapeAss, toPhrases } from "../../src/clips/engine/captions.ts";
 import { dedupe, pickFromSignals, replayPeaks, snap, surge } from "../../src/clips/engine/moments.ts";
 import { ANALYSIS, holdExpression, planHolds } from "../../src/clips/engine/reframe.ts";
 import { joinWords, shorten, toHashtag, toSentences } from "../../src/clips/engine/text.ts";
@@ -113,13 +113,15 @@ test("phrases stay short and never overlap", () => {
 
 test("spoken braces cannot become caption commands", () => {
   assert.ok(!/[{}\\]/.test(escapeAss("{\\p1}x\\N")));
+  const look = defaultLook("clean", true);
   const ass = buildAss({
-    words: say("hi {\\b0}", 100),
+    phrases: toPhrases(say("hi {\\b0}", 100)),
     offset: 100,
     length: 3,
     style: "clean",
+    look,
     hook: null,
-    layout: { width: 1080, height: 1920, font: "X" },
+    layout: { width: 1080, height: 1920 },
   })!;
   assert.match(ass, /Dialogue: 0,0:00:00\.00,/);
   assert.ok(!ass.includes("{\\b0}"));
@@ -164,4 +166,20 @@ test("a piece of sound is found where it was cut from", () => {
   assert.equal(at, 11_234);
   assert.ok(score > 0.9);
   assert.equal(findOffset(hay, new Int16Array(4000)).score, 0);
+});
+
+test("a chosen look reaches the video", () => {
+  const look = { ...defaultLook("pop", true), font: "Montserrat" as const, size: 200, color: "#112233", highlight: "#ff0000", position: 50, upper: true };
+  const ass = buildAss({ phrases: toPhrases(say("hello you")), offset: 0, length: 3, style: "pop", look, hook: null, layout: { width: 1080, height: 1920 } })!;
+  assert.match(ass, /Style: Caption,Montserrat,168,&H00332211,/);
+  assert.match(ass, /\\1c&H0000FF&\}HELLO/);
+  assert.match(ass, /,2,86,86,960,-1/);
+});
+
+test("edited lines replace what was heard, and a longer clip gains the rest", () => {
+  const heard = say("one two three four five six seven eight", 0, 1);
+  const edited = { from: 2, to: 5, lines: [{ start: 2, end: 4, words: [{ text: "CHANGED", start: 2, end: 4 }] }] };
+  const text = (from: number, to: number) => clipPhrases(heard, edited, { words: 4 }, from, to).flatMap((p) => p.words.map((w) => w.text)).join(" ");
+  assert.equal(text(2, 5), "CHANGED");
+  assert.equal(text(0, 8), "one two CHANGED six seven eight");
 });
