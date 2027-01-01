@@ -2,8 +2,11 @@ import { spawn } from "node:child_process";
 
 export class ToolError extends Error {
   stderr: string;
-  constructor(message: string, stderr: string) {
+  /** Stopped from outside, which on a small server means out of memory. */
+  killed: boolean;
+  constructor(message: string, stderr: string, killed = false) {
     super(message);
+    this.killed = killed;
     this.name = "ToolError";
     this.stderr = stderr;
   }
@@ -25,6 +28,8 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
     const child = spawn(/* turbopackIgnore: true */ command, args, {
       cwd: options.cwd,
       signal: options.signal,
+      /* One heap per thread adds up to a lot of idle memory. */
+      env: { ...process.env, MALLOC_ARENA_MAX: "2" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const timer = options.timeoutMs
@@ -63,7 +68,7 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
     child.on("close", (code, killedBy) => {
       if (timer) clearTimeout(timer);
       if (code === 0) resolve(stdout);
-      else reject(new ToolError(`${command} stopped (${killedBy ?? `code ${code}`})`, stderr));
+      else reject(new ToolError(`${command} stopped (${killedBy ?? `code ${code}`})`, stderr, killedBy === "SIGKILL"));
     });
   });
 }

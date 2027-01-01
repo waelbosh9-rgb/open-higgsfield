@@ -70,7 +70,7 @@ function explain(error: unknown): string {
   if (error instanceof Anthropic.APIConnectionError) return "Claude could not be reached.";
   if (error instanceof Anthropic.APIError) return `Claude answered with an error (${error.status ?? "unknown"}).`;
   if (error instanceof ToolError) {
-    if (/SIGKILL/.test(error.message)) return "The server ran out of memory. Give it more, or choose 1080p instead of 4K.";
+    if (error.killed) return "The server ran out of memory. Give it more, or choose 1080p instead of 4K.";
     if (/No space left/i.test(error.stderr)) return "The server's disk is full. Delete old videos and try again.";
     const last = error.stderr.trim().split("\n").at(-1);
     return last ? `${error.message}: ${last.slice(0, 200)}` : error.message;
@@ -89,7 +89,7 @@ export function startProject(project: Project): void {
   const signal = abortSignal(project.id);
   void queues.projects(() => work(project, signal)).catch((error: unknown) => {
     if (signal.aborted) return;
-    console.error(`[clips] ${project.id}`, error instanceof ToolError ? error.stderr : error);
+    console.error(`[clips] ${project.id}`, error instanceof ToolError ? `${error.message} ${error.stderr}` : error);
     project.stage = "failed";
     project.error = explain(error);
     save(project);
@@ -315,7 +315,7 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
       clip.version += 1;
     } catch (error) {
       if (signal.aborted) return;
-      console.error(`[clips] ${project.id}/${clip.id}`, error instanceof ToolError ? error.stderr : error);
+      console.error(`[clips] ${project.id}/${clip.id}`, error instanceof ToolError ? `${error.message} ${error.stderr}` : error);
       clip.status = "failed";
       clip.error = explain(error);
     }

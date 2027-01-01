@@ -45,6 +45,9 @@ export const RENDER_SLOTS = Math.max(
   Number(process.env.CLIPS_RENDER_SLOTS) || Math.min(12, FIT, Math.max(2, Math.floor(CORES / 3))),
 );
 export const RENDER_THREADS = Math.max(2, Math.floor(CORES / RENDER_SLOTS));
+/** Goes before an input. Left alone, ffmpeg opens a decoder thread per core of
+    the whole host and every one of them holds pictures in memory. */
+export const DECODE = ["-threads", String(LEAN ? 2 : Math.min(8, RENDER_THREADS + 1))];
 export const PROJECT_SLOTS = Math.max(1, Number(process.env.CLIPS_PROJECT_SLOTS) || (LEAN ? 1 : 2));
 
 const ENV_NAMES: Record<SecretField, string> = {

@@ -1,7 +1,7 @@
 import { ANALYSIS, frameDiff, isCut } from "../engine/reframe.ts";
 import { clamp } from "../engine/moments.ts";
 import type { Signals } from "../types.ts";
-import { FFMPEG } from "./config.ts";
+import { DECODE, FFMPEG } from "./config.ts";
 import { run } from "./exec.ts";
 
 const STEP = 0.5;
@@ -25,7 +25,7 @@ async function listen(file: string, signal: AbortSignal): Promise<number[]> {
   };
   await run(
     FFMPEG,
-    ["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(RATE), "-f", "s16le", "pipe:1"],
+    ["-v", "error", ...DECODE, "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(RATE), "-f", "s16le", "pipe:1"],
     {
       signal,
       onData: (chunk) => {
@@ -58,6 +58,7 @@ export async function greyFrames(
     [
       "-v",
       "error",
+      ...DECODE,
       ...(options.keyOnly ? ["-skip_frame", "nokey"] : []),
       ...(options.start !== undefined ? ["-ss", String(options.start)] : []),
       ...(options.length !== undefined ? ["-t", String(options.length)] : []),

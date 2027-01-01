@@ -5,8 +5,8 @@ import { buildAss } from "../engine/captions.ts";
 import { clamp } from "../engine/moments.ts";
 import { ANALYSIS, holdExpression, planHolds } from "../engine/reframe.ts";
 import type { Aspect, Clip, Source, Transcript } from "../types.ts";
-import { ensureDir, FFMPEG, LEAN, RENDER_THREADS, secret } from "./config.ts";
-import { run } from "./exec.ts";
+import { DECODE, ensureDir, FFMPEG, LEAN, RENDER_THREADS, secret } from "./config.ts";
+import { run, ToolError } from "./exec.ts";
 import { greyFrames } from "./signals.ts";
 import { isolateVoice } from "./voice.ts";
 
@@ -114,80 +114,91 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
     }
     video += ",format=yuv420p[v]";
 
+    /* Sound first, on its own. Levelling looks three seconds ahead, and in one
+       pass with the picture ffmpeg holds that many raw frames while it waits. */
+    const sound = path.join(workDir, "sound.m4a");
+    const filters = [
+      ...(clip.enhance && source.hasAudio ? [clean ? "anull" : "afftdn=nr=24:nf=-30:tn=1", DESK] : []),
+      ...(source.hasAudio ? [LEVEL] : ["anull"]),
+    ].join(",");
     const soundInput = !source.hasAudio
       ? ["-f", "lavfi", "-t", String(length), "-i", "anullsrc=r=48000:cl=stereo"]
       : clean
         ? ["-i", clean]
-        : [];
-    const denoise = clip.enhance && !clean ? "afftdn=nr=24:nf=-30:tn=1," : "";
-    const audio = !source.hasAudio
-      ? "[1:a]anull[a]"
-      : `[${clean ? "1:a" : "0:a:0"}]${clip.enhance ? `${denoise}${DESK},` : ""}${LEVEL}[a]`;
-
-    const partial = path.join(workDir, "out.mp4");
+        : ["-ss", String(clip.start), "-t", String(length), "-i", file];
     await run(
       FFMPEG,
-      [
-        "-v",
-        "error",
-        "-nostdin",
-        "-y",
-        ...(LEAN ? ["-filter_complex_threads", "1", "-threads", "1"] : []),
-        "-ss",
-        String(clip.start),
-        "-t",
-        String(length),
-        "-i",
-        file,
-        ...soundInput,
-        "-filter_complex",
-        `${video};${audio}`,
-        "-map",
-        "[v]",
-        "-map",
-        "[a]",
-        ...(await videoCodec()),
-        "-profile:v",
-        "high",
-        "-fps_mode",
-        "cfr",
-        "-fpsmax",
-        "60",
-        "-force_key_frames",
-        "expr:gte(t,n_forced*2)",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-ar",
-        "48000",
-        "-ac",
-        "2",
-        "-t",
-        String(length),
-        "-map_metadata",
-        "-1",
-        "-map_chapters",
-        "-1",
-        "-movflags",
-        "+faststart",
-        "-progress",
-        "pipe:1",
-        partial,
-      ],
-      {
-        cwd: workDir,
-        signal,
-        onLine: (line) => {
-          const at = /^out_time_us=(\d+)/.exec(line);
-          if (at) job.onProgress(clamp(Number(at[1]) / 1e6 / length, 0, 0.99));
-        },
-      },
+      ["-v", "error", "-nostdin", "-y", ...soundInput, "-map", "0:a:0", "-af", filters, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-t", String(length), sound],
+      { signal },
     );
+
+    const partial = path.join(workDir, "out.mp4");
+    const encode = (light: boolean, codec: string[]) =>
+      run(
+        FFMPEG,
+        [
+          "-v",
+          "error",
+          "-nostdin",
+          "-y",
+          ...(light ? ["-filter_complex_threads", "1", "-threads", "1"] : LEAN ? ["-filter_complex_threads", "2", ...DECODE] : DECODE),
+          "-ss",
+          String(clip.start),
+          "-t",
+          String(length),
+          "-i",
+          file,
+          "-i",
+          sound,
+          "-filter_complex",
+          video,
+          "-map",
+          "[v]",
+          "-map",
+          "1:a:0",
+          ...codec,
+          "-profile:v",
+          "high",
+          "-fps_mode",
+          "cfr",
+          "-fpsmax",
+          light ? "30" : "60",
+          "-force_key_frames",
+          "expr:gte(t,n_forced*2)",
+          "-c:a",
+          "copy",
+          "-t",
+          String(length),
+          "-map_metadata",
+          "-1",
+          "-map_chapters",
+          "-1",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          partial,
+        ],
+        {
+          cwd: workDir,
+          signal,
+          onLine: (line) => {
+            const at = /^out_time_us=(\d+)/.exec(line);
+            if (at) job.onProgress(clamp(Number(at[1]) / 1e6 / length, 0, 0.99));
+          },
+        },
+      );
+    try {
+      await encode(false, await videoCodec());
+    } catch (error) {
+      if (signal.aborted || !(error instanceof ToolError && error.killed)) throw error;
+      /* Out of memory: the same picture at 30 frames with a smaller encoder. */
+      await encode(true, ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-threads", "1", "-x264-params", "rc-lookahead=8"]);
+    }
     const still = path.join(workDir, "poster.jpg");
     await run(
       FFMPEG,
-      ["-v", "error", "-y", "-ss", String(Math.min(1, length / 3)), "-i", partial, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", still],
+      ["-v", "error", "-y", ...DECODE, "-ss", String(Math.min(1, length / 3)), "-i", partial, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", still],
       { signal },
     );
     renameSync(partial, job.output);
