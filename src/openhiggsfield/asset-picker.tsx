@@ -15,6 +15,7 @@ import {
   UploadIcon,
 } from "./icons";
 import type { UploadRecord } from "./uploads";
+import { VoiceForm } from "./voice-form";
 
 type Source = "uploads" | "generations";
 
@@ -47,6 +48,7 @@ export function AssetPicker({
   staged,
   uploading,
   onUpload,
+  onFile,
   onApply,
   onClose,
 }: {
@@ -59,6 +61,7 @@ export function AssetPicker({
   staged: string | null;
   uploading: boolean;
   onUpload: (role: MediaRole) => void;
+  onFile: (file: File) => Promise<void>;
   onApply: (role: MediaRole, urls: string[]) => void;
   onClose: () => void;
 }) {
@@ -270,6 +273,9 @@ export function AssetPicker({
       )}
 
       <div className="ohf-assets-body ohf-scroll">
+        {kind === "audio" && shelf === "uploads" && (
+          <VoiceForm disabled={!canUpload} onFile={onFile} />
+        )}
         {assets.length === 0 ? (
           <div className="ohf-picker-empty">
             <span className="ohf-picker-empty-ic">

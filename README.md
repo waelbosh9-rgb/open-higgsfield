@@ -115,7 +115,17 @@ Open the studio, press **Add key**, and paste your platform key as `id:secret`.
 ```bash
 HF_API_BASE_URL=                      # generation API origin, server only
 OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
+VOICESTUDIO_BASE_URL=                 # optional, e.g. http://127.0.0.1:3900
+VOICESTUDIO_API_KEY=                  # only for VoiceStudio on another machine
 ```
+
+### Your own voice (optional)
+
+With [VoiceStudio](https://voicestudio.sh) running on the same computer, set
+`VOICESTUDIO_BASE_URL` and restart. On a model with an audio input (Seedance),
+the asset picker's **Audio** slot gains **Make a voice line**: pick a saved
+voice and a language, and the WAV joins your uploads. Leave the variable unset
+on a hosted deploy.
 
 ### Commands
 

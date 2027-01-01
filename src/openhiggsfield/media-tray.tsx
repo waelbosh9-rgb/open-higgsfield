@@ -34,6 +34,8 @@ export interface MediaTray {
   input: ReactNode;
   /** Set the role the next file takes, then open the OS picker. */
   begin: (role: MediaRole) => void;
+  /** Send a file made in the studio down the same path as a picked one. */
+  send: (file: File) => Promise<void>;
   /** Make the role's inputs exactly these URLs — the picker hands back the set
       it edited, so one press both attaches and detaches. */
   apply: (role: MediaRole, urls: string[]) => void;
@@ -148,7 +150,7 @@ export function useMediaTray(
     }
   }
 
-  return { roles, items: media.items, uploads, staged, uploading, allFull, input, begin, apply };
+  return { roles, items: media.items, uploads, staged, uploading, allFull, input, begin, send: onFile, apply };
 }
 
 /** Attached inputs, above the prompt — the frames read before the words do. */

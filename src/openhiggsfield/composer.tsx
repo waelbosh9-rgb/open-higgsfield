@@ -255,6 +255,7 @@ export function Composer({
             staged={tray.staged}
             uploading={tray.uploading}
             onUpload={tray.begin}
+            onFile={tray.send}
             onApply={tray.apply}
             onClose={() => setOverlay(null)}
           />
