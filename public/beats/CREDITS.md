@@ -1,4 +1,4 @@
-# Sixteens: sources and licences
+# 9HOP: sources and licences
 
 The app in this folder has no build step: `index.html`, `style.css`, `app.js` (interface),
 `music.js` (composer), `engine.js` (audio), `grooves.js` (drummers' takes). Serve the folder, or run the Next app and open `/beats`.
@@ -121,6 +121,8 @@ All from Wikimedia Commons, scaled down and shown cropped with dark edges. Files
 
 | File | Subject | Photographer | Licence |
 | --- | --- | --- | --- |
+| `photos/pac.webp` | [Tupac Shakur, United States passport photo, 1995](https://commons.wikimedia.org/wiki/File:Tupac_Shakur_passport_photo.png) | United States Department of State | Public domain |
+| `photos/big.webp` | [Biggie Smalls, portrait made of letters](https://commons.wikimedia.org/wiki/File:Biggie_Smalls_typographic_illustration.jpg) | urban_data | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
 | `photos/beat.webp` | [Grandmaster Flash, Meltdown Festival, 2014](https://commons.wikimedia.org/wiki/File:Grandmaster_Flash_-_James_Lavelle%27s_Meltdown_Festival_2014.jpg) | Victor Frankowski / Southbank Centre | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
 | `photos/time.webp` | [DJ Gruff on the decks](https://commons.wikimedia.org/wiki/File:DJ_Gruff.jpg) | Cecily bang | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `photos/drums.webp` | [J Dilla's Akai MPC3000, Smithsonian](https://commons.wikimedia.org/wiki/File:MPC_3000_Limited_Edition.jpg) | Smithsonian Institution | [CC0](http://creativecommons.org/publicdomain/zero/1.0/) |

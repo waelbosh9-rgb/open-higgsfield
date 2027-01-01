@@ -18,10 +18,10 @@ targets:
     info:
       path: Sixteens/Info.plist
       properties:
-        CFBundleDisplayName: Sixteens
+        CFBundleDisplayName: 9HOP
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSMicrophoneUsageDescription: Sixteens records your voice over the beat. The recording stays on this device.
+        NSMicrophoneUsageDescription: 9HOP records your voice over the beat. The recording stays on this device.
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark

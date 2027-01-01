@@ -11,7 +11,7 @@ const js = async (expression) => { const r = (await send("Runtime.evaluate", { e
 const until = async (e, s) => { for (let i = 0; i < s; i++) { if (await js(e)) return true; await wait(1000); } return false; };
 await send("Runtime.enable");
 console.log(await js("navigator.userAgent"));
-ok("page", (await js("document.title")).includes("Sixteens"), await js("innerWidth+'x'+innerHeight"));
+ok("page", (await js("document.title")).includes("9HOP"), await js("innerWidth+'x'+innerHeight"));
 ok("fits the screen", await js("document.documentElement.scrollWidth<=innerWidth"));
 ok("photo", (await js("fetch('photos/beat.webp').then(r=>r.status+' '+r.headers.get('content-type'))")) === "200 image/webp");
 ok("lettering", await js("document.fonts.load('20px Limelight').then(f=>f.length>0)"));

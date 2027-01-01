@@ -3,10 +3,11 @@ const { app, BrowserWindow, Menu, protocol, session, shell } = require("electron
 const ROOT = path.join(__dirname, "studio"), HOME = "sixteens://app/index.html";
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", wasm: "application/wasm", woff2: "font/woff2", mp3: "audio/mpeg", ogg: "audio/ogg", m4a: "audio/mp4", png: "image/png", webp: "image/webp", svg: "image/svg+xml" };
 protocol.registerSchemesAsPrivileged([{ scheme: "sixteens", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+app.setPath("userData", path.join(app.getPath("appData"), "Sixteens")); // the first name of the app: saved beats live there
 if (!app.requestSingleInstanceLock()) app.quit();
 let win;
 function open() {
-  win = new BrowserWindow({ width: 1280, height: 860, minWidth: 380, minHeight: 560, title: "Sixteens", backgroundColor: "#070f15", icon: path.join(__dirname, "icon.png"), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
+  win = new BrowserWindow({ width: 1280, height: 860, minWidth: 380, minHeight: 560, title: "9HOP", backgroundColor: "#0c0a07", icon: path.join(__dirname, "icon.png"), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("sixteens://app/")) { e.preventDefault(); if (/^https:/.test(url)) shell.openExternal(url); } });
   win.loadURL(HOME);

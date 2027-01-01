@@ -1,11 +1,11 @@
 {
- "name": "Sixteens beat studio",
- "short_name": "Sixteens",
+ "name": "9HOP beat studio",
+ "short_name": "9HOP",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
- "background_color": "#070f15",
- "theme_color": "#070f15",
+ "background_color": "#0c0a07",
+ "theme_color": "#e7b23c",
  "icons": [
   {
    "src": "icons/192.png",

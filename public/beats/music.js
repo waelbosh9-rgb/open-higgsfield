@@ -670,7 +670,10 @@ export function toMidi(song, bars) {
   const PPQ = 480, T = PPQ / 4, msT = (song.bpm * PPQ) / 60000, vlq = (n) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); return b; };
   const str = (s) => [...new TextEncoder().encode(s)], u32 = (n) => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255], chunk = (id, d) => [...str(id), ...u32(d.length), ...d];
   const tempo = Math.round(6e7 / song.bpm), tracks = [chunk("MTrk", [0, 255, 81, 3, (tempo >> 16) & 255, (tempo >> 8) & 255, tempo & 255, 0, 255, 88, 4, 4, 2, 24, 8, 0, 255, 47, 0])];
-  const all = []; for (let b = 0; b < bars; b++) for (const e of renderBar(song, b)) all.push({ ...e, at: Math.max(0, Math.round((b * 16 + e.s + e.o) * T + e.ms * msT)) });
+  const real = LOOPS[song.brk], notes = (b) => renderBar(song, b).filter((e) => !e.lay).flatMap((e) => { // the loop is written out as its kick, snare and hats; a second sound is the same note, so it is left out
+    if (e.k !== "brk") return [e]; const only = Object.keys(DRUM_PARTS).filter((k) => song.solo?.[k]), out = [];
+    for (const k of LOOP_PARTS) if (fromLoop(song, k) && !song.mute?.[k] && (!only.length || only.includes(k))) for (let s = 0; s < e.d; s++) { const v = real.all[k][e.bar * 16 + s]; if (v) out.push({ t: "drums", s, o: 0, ms: (real.ms[k][e.bar * 16 + s] * real.bpm) / song.bpm, k, v }); } return out; });
+  const all = []; for (let b = 0; b < bars; b++) for (const e of notes(b)) all.push({ ...e, at: Math.max(0, Math.round((b * 16 + e.s + e.o) * T + e.ms * msT)) });
   TRACKS.forEach((t, i) => {
     const ch = t === "drums" ? 9 : i, m = [];
     for (const e of all) if (e.t === t) { const n = e.k ? GM[e.k] : e.n, v = Math.max(1, Math.round(e.v * 112)); m.push([e.at, 1, 0x90 | ch, n, v], [e.at + Math.round((e.d ?? 0.9) * T), 0, 0x80 | ch, n, 0]); }

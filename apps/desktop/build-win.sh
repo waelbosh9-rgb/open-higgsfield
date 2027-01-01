@@ -6,13 +6,13 @@ mkdir -p $T/Sixteens/resources/app; cp package.json main.js icon.png $T/Sixteens
 import * as R from "resedit"; import fs from "fs";
 const f = "Sixteens/Sixteens.exe", exe = R.NtExecutable.from(fs.readFileSync(f)), res = R.NtExecutableResource.from(exe), ico = R.Data.IconFile.from(fs.readFileSync("icon.ico"));
 for (const g of R.Resource.IconGroupEntry.fromEntries(res.entries)) R.Resource.IconGroupEntry.replaceIconsForResource(res.entries, g.id, g.lang, ico.icons.map((i) => i.data));
-for (const v of R.Resource.VersionInfo.fromEntries(res.entries)) { for (const l of v.getAllLanguagesForStringValues()) v.setStringValues(l, { ProductName: "Sixteens", FileDescription: "Sixteens", InternalName: "Sixteens", OriginalFilename: "Sixteens.exe" }); v.outputToResourceEntries(res.entries); }
+for (const v of R.Resource.VersionInfo.fromEntries(res.entries)) { for (const l of v.getAllLanguagesForStringValues()) v.setStringValues(l, { ProductName: "9HOP", FileDescription: "9HOP", InternalName: "Sixteens", OriginalFilename: "Sixteens.exe" }); v.outputToResourceEntries(res.entries); }
 res.outputResource(exe); fs.writeFileSync(f, Buffer.from(exe.generate()));
 J
 node r.mjs)
 cat > $T/s.nsi <<N
 Unicode true
-Name "Sixteens"
+Name "9HOP"
 OutFile "$OUT"
 InstallDir "\$LOCALAPPDATA\\Programs\\Sixteens"
 RequestExecutionLevel user
@@ -27,16 +27,18 @@ Section
   SetOutPath "\$INSTDIR"
   File /r "$T/Sixteens/*"
   WriteUninstaller "\$INSTDIR\\Uninstall Sixteens.exe"
-  CreateShortcut "\$DESKTOP\\Sixteens.lnk" "\$INSTDIR\\Sixteens.exe"
-  CreateShortcut "\$SMPROGRAMS\\Sixteens.lnk" "\$INSTDIR\\Sixteens.exe"
-  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Sixteens" "DisplayName" "Sixteens"
+  Delete "\$DESKTOP\\Sixteens.lnk"
+  Delete "\$SMPROGRAMS\\Sixteens.lnk"
+  CreateShortcut "\$DESKTOP\\9HOP.lnk" "\$INSTDIR\\Sixteens.exe"
+  CreateShortcut "\$SMPROGRAMS\\9HOP.lnk" "\$INSTDIR\\Sixteens.exe"
+  WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Sixteens" "DisplayName" "9HOP"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Sixteens" "DisplayIcon" "\$INSTDIR\\Sixteens.exe"
   WriteRegStr HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Sixteens" "UninstallString" '"\$INSTDIR\\Uninstall Sixteens.exe"'
   Exec "\$INSTDIR\\Sixteens.exe"
 SectionEnd
 Section "Uninstall"
-  Delete "\$DESKTOP\\Sixteens.lnk"
-  Delete "\$SMPROGRAMS\\Sixteens.lnk"
+  Delete "\$DESKTOP\\9HOP.lnk"
+  Delete "\$SMPROGRAMS\\9HOP.lnk"
   RMDir /r "\$INSTDIR\\resources"
   RMDir /r "\$INSTDIR\\locales"
 $(cd $T/Sixteens; find . -maxdepth 1 -type f -printf '  Delete "$INSTDIR\\%f"\n')
