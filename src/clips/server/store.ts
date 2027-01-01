@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync, rmSync, statfsSync } from "node:fs";
+import { existsSync, readdirSync, statfsSync } from "node:fs";
 import path from "node:path";
 
 import type { Clip, Project, Transcript } from "../types.ts";
-import { DATA_DIR, ensureDir, readJson, writeJson } from "./config.ts";
+import { DATA_DIR, ensureDir, readJson, remove, writeJson } from "./config.ts";
 
 /* One folder per project, one JSON file in it. The map is the live copy and the
    file is what survives a restart. It hangs off globalThis because the dev
@@ -125,7 +125,7 @@ export function removeProject(id: string): void {
   if (!entry) return;
   entry.abort.abort();
   entries().delete(id);
-  rmSync(projectDir(id), { recursive: true, force: true, maxRetries: 3 });
+  remove(projectDir(id));
 }
 
 export function saveTranscript(id: string, transcript: Transcript): void {
@@ -164,7 +164,7 @@ export function makeRoom(dir: string, needed: number): number {
       (project.stage === "ready" && project.clips.every((c) => c.status === "ready" || c.status === "failed"));
     if (project.source.kind !== "link" || !resting) continue;
     const file = sourceFile(project.id);
-    if (file) rmSync(file, { force: true });
+    if (file) remove(file);
   }
   return freeBytes(dir);
 }
@@ -173,7 +173,7 @@ const KEEP_EARLIER = 40;
 
 /** Drops a clip's video and keeps everything known about it, picture included. */
 export function dropVideo(project: Project, clip: Clip): void {
-  for (const kind of ["mp4", "plain.mp4"] as const) rmSync(clipFile(project.id, clip.id, kind), { force: true });
+  for (const kind of ["mp4", "plain.mp4"] as const) remove(clipFile(project.id, clip.id, kind));
   if (clip.version > 0) clip.stored = false;
 }
 
@@ -182,10 +182,10 @@ export function shelveClips(project: Project): void {
   const cut = project.clips.filter((clip) => clip.version > 0);
   for (const clip of project.clips) {
     dropVideo(project, clip);
-    if (clip.version === 0) rmSync(clipFile(project.id, clip.id, "jpg"), { force: true });
+    if (clip.version === 0) remove(clipFile(project.id, clip.id, "jpg"));
   }
   const all = [...cut, ...(project.earlier ?? [])];
-  for (const old of all.slice(KEEP_EARLIER)) rmSync(clipFile(project.id, old.id, "jpg"), { force: true });
+  for (const old of all.slice(KEEP_EARLIER)) remove(clipFile(project.id, old.id, "jpg"));
   project.earlier = all.slice(0, KEEP_EARLIER);
   project.clips = [];
 }
@@ -198,7 +198,7 @@ export function lighten(project: Project): void {
   }
   if (project.source.kind === "link") {
     const file = sourceFile(project.id);
-    if (file) rmSync(file, { force: true });
+    if (file) remove(file);
   }
   save(project);
 }

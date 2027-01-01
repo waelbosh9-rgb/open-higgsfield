@@ -96,6 +96,11 @@ Next.js 16 App Router on Vercel · React 19 · plain CSS · Zustand · pnpm
 - **Run it from Claude.** Settings makes a private address to add to Claude as a
   custom connector (MCP). Claude can then take a link, read the transcript, make
   and caption clips, and plan the posts.
+- **On your own Windows computer, free.** Download the ZIP, extract it and
+  double-click `1 Start Clip Studio`. It installs into `%LOCALAPPDATA%\ClipStudio`
+  without administrator rights, answers only to that computer, and keeps videos
+  and logins there. File 2 connects the Claude desktop app, file 3 starts the
+  studio with Windows.
 - **History.** Freeing space drops video files only; any clip can be brought back.
 - **Rights.** Publishing stays locked until you say the video is yours, permitted
   or Creative Commons (checked against the site). Re-encoding or cropping does not

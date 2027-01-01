@@ -1,0 +1,41 @@
+name: Windows starter
+on:
+  push:
+    paths: ["windows/**", "*.bat", "src/clips/**", "fonts/**", "package.json", "pnpm-lock.yaml", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CLIPSTUDIO_QUIET: "1"
+      CHECK_OUT: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Double-click the starter
+        shell: pwsh
+        run: |
+          Start-Process cmd.exe -ArgumentList '/c', '""1 Start Clip Studio.bat" < nul > starter.log 2>&1"' -WindowStyle Hidden
+          foreach ($i in 1..600) {
+            Start-Sleep 1
+            $log = Get-Content starter.log -Raw -ErrorAction SilentlyContinue
+            if ($log -match 'It is running|PROBLEM|could not|damaged') { break }
+          }
+          Get-Content starter.log
+          if ($log -notmatch 'It is running') { exit 1 }
+      - name: Use it
+        shell: cmd
+        run: '"%LOCALAPPDATA%\ClipStudio\tools\node-v22.24.0-win-x64\node.exe" windows\check.mjs'
+      - if: always()
+        shell: pwsh
+        run: Get-Content starter.log -Tail 40
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clip
+          path: |
+            clip.mp4
+            clip.png
+          if-no-files-found: ignore

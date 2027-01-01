@@ -1,11 +1,11 @@
-import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { buildAss, clipPhrases, defaultLook } from "../engine/captions.ts";
 import { clamp } from "../engine/moments.ts";
 import { ANALYSIS, holdExpression, planHolds } from "../engine/reframe.ts";
 import type { Aspect, Clip, Source, Transcript } from "../types.ts";
-import { DECODE, ensureDir, FFMPEG, LEAN, RENDER_THREADS, secret } from "./config.ts";
+import { DECODE, ensureDir, FFMPEG, LEAN, remove, RENDER_THREADS, replaceFile, secret } from "./config.ts";
 import { run, ToolError } from "./exec.ts";
 import { greyFrames } from "./signals.ts";
 import { isolateVoice } from "./voice.ts";
@@ -27,6 +27,15 @@ const DESK = [
 ].join(",");
 /* -14 LUFS is where YouTube and TikTok level playback. */
 const LEVEL = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000";
+
+/** Points libass at the fonts that come with the studio. The path is written
+    from the work folder, because a drive letter's colon ends a filter option. */
+export function fontsOption(workDir: string): string {
+  const fonts = process.env.CLIPS_FONTS_DIR;
+  if (!fonts) return "";
+  const from = path.relative(workDir, fonts).replace(/\\/g, "/");
+  return `:fontsdir='${from.replace(/'/g, "'\\\\\\''").replace(/:/g, "\\:")}'`;
+}
 
 let encoder: Promise<string[]> | null = null;
 
@@ -93,7 +102,7 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
   const length = clip.end - clip.start;
   const { width, height } = SIZES[aspect];
   let note: string | null = null;
-  rmSync(workDir, { recursive: true, force: true });
+  remove(workDir);
   ensureDir(workDir);
   try {
     const share = (source.height * width) / height / source.width;
@@ -121,7 +130,7 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
     });
     if (script) {
       writeFileSync(path.join(workDir, "text.ass"), script);
-      video += ",ass=text.ass";
+      video += `,ass=text.ass${fontsOption(workDir)}`;
     }
     video += ",format=yuv420p[v]";
 
@@ -222,12 +231,12 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
       ["-v", "error", "-y", ...DECODE, "-ss", String(Math.min(1, length / 3)), "-i", partial, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", still],
       { signal },
     );
-    renameSync(partial, job.output);
-    renameSync(plain, job.plain);
-    if (existsSync(still)) renameSync(still, job.poster);
+    replaceFile(partial, job.output);
+    replaceFile(plain, job.plain);
+    if (existsSync(still)) replaceFile(still, job.poster);
     return { note };
   } finally {
-    rmSync(workDir, { recursive: true, force: true });
+    remove(workDir);
   }
 }
 

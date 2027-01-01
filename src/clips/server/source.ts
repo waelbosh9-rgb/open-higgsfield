@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { ProjectOptions, Source, Transcript } from "../types.ts";
-import { cookiesFile, DECODE, FFMPEG, FFPROBE, LEAN, MAX_SOURCE_SECONDS, secret, WHOLE_LIMIT, YTDLP } from "./config.ts";
+import { cookiesFile, DECODE, FFMPEG, FFPROBE, LEAN, MAX_SOURCE_SECONDS, remove, secret, WHOLE_LIMIT, YTDLP } from "./config.ts";
 import { run, ToolError } from "./exec.ts";
 import { freeBytes, makeRoom } from "./store.ts";
 import { ALIGN_RATE, findOffset } from "../engine/align.ts";
@@ -346,7 +346,7 @@ export async function fetchLink(
   const parts = mkdtempSync(path.join(process.env.CLIPS_TEMP_DIR || tmpdir(), "clips-"));
   const [, plain, , sort] = preview ? PREVIEW : formatArgs(options.maxHeight);
   const download = (format: string) => () => {
-    for (const left of readdirSync(parts)) rmSync(path.join(parts, left), { recursive: true, force: true });
+    for (const left of readdirSync(parts)) remove(path.join(parts, left));
     return run(
     YTDLP,
     [
@@ -391,7 +391,7 @@ export async function fetchLink(
       if (Math.min(freeBytes(dir), freeBytes(parts)) < 20e6) throw new Error(DISK_FULL);
       throw explainFetchError(error);
     })
-    .finally(() => rmSync(parts, { recursive: true, force: true }));
+    .finally(() => remove(parts));
 
   const [text, avoid, other] = await Promise.all([captions, knownAdverts(info, signal), translated, video]);
   const name = readdirSync(dir).find((f) => /^source\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));
@@ -450,7 +450,7 @@ export async function fetchSection(
   const to = clip.end + TAIL;
   const [, , , sort] = formatArgs(height);
   const fetchAs = (format: string, timeoutMs: number) => async () => {
-    for (const left of readdirSync(into)) rmSync(path.join(into, left), { recursive: true, force: true });
+    for (const left of readdirSync(into)) remove(path.join(into, left));
     const got = await run(
       YTDLP,
       [

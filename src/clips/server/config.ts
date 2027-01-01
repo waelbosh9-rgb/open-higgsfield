@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 
@@ -67,11 +67,31 @@ export function ensureDir(dir: string): string {
   return dir;
 }
 
+/** Puts a finished file in place of another. On Windows a file that is being
+    played or scanned cannot be replaced for a moment, so this waits for it. */
+export function replaceFile(from: string, to: string): void {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (attempt >= 12 || !["EPERM", "EBUSY", "EACCES"].includes(code ?? "")) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 * (attempt + 1));
+    }
+  }
+}
+
+/** Removes a file or folder, with the same patience. */
+export function remove(target: string): void {
+  rmSync(target, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+}
+
 export function writeJson(file: string, value: unknown, mode = 0o600): void {
   ensureDir(path.dirname(file));
   const temp = `${file}.${randomBytes(4).toString("hex")}.tmp`;
   writeFileSync(temp, JSON.stringify(value), { mode });
-  renameSync(temp, file);
+  replaceFile(temp, file);
 }
 
 export function readJson<T>(file: string): T | null {

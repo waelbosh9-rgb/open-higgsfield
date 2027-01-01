@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -7,7 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { pickFromSignals, type Limits, type Moment } from "../engine/moments.ts";
 import type { Clip, Project, ProjectOptions, Source, Stage, Transcript } from "../types.ts";
 import { pickWithClaude } from "./brain.ts";
-import { FFMPEG, LEAN, PROJECT_SLOTS, readJson, RENDER_SLOTS, secret, writeJson } from "./config.ts";
+import { FFMPEG, LEAN, PROJECT_SLOTS, readJson, remove, RENDER_SLOTS, replaceFile, secret, writeJson } from "./config.ts";
 import { createLimiter, run, ToolError } from "./exec.ts";
 import { renderClip } from "./render.ts";
 import { condense, readSignals } from "./signals.ts";
@@ -137,7 +137,7 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
   ]);
 
   /* Once the moments can be found, a preview has done its work. */
-  if (project.source.preview) rmSync(file, { force: true });
+  if (project.source.preview) remove(file);
 
   if (options.listenOnly) {
     project.topic = null;
@@ -272,7 +272,7 @@ async function getSource(project: Project, dir: string, signal: AbortSignal, sta
   stage("fetching");
   /* Leftovers of an earlier attempt could be mistaken for the finished file. */
   for (const name of readdirSync(dir)) {
-    if (/^(source|captions|translated)\./.test(name)) rmSync(path.join(dir, name), { force: true });
+    if (/^(source|captions|translated)\./.test(name)) remove(path.join(dir, name));
   }
   const url = project.source.url;
   const fetched = await patiently(signal, () => fetchLink(
@@ -312,7 +312,7 @@ const soundTrack = (id: string) => path.join(projectDir(id), "reference.ogg");
 async function keepSound(project: Project, file: string, dir: string, signal: AbortSignal): Promise<void> {
   const part = path.join(dir, "reference.part.ogg");
   await run(FFMPEG, ["-v", "error", "-y", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-c:a", "libopus", "-b:a", "16k", "-compression_level", "0", part], { signal });
-  renameSync(part, soundTrack(project.id));
+  replaceFile(part, soundTrack(project.id));
 }
 
 /** The sound on its own, lifted out as it is where the format allows. Encoding
@@ -353,7 +353,7 @@ async function hear(
       project.notes.push(`${explain(error)} ${captions ? "The site's own captions were used." : "There are no captions."}`);
     } finally {
       for (const name of readdirSync(dir)) {
-        if (name.startsWith("speech.")) rmSync(path.join(dir, name), { force: true });
+        if (name.startsWith("speech.")) remove(path.join(dir, name));
       }
     }
   } else if (!captions && project.source.hasAudio) {
@@ -440,7 +440,7 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
       clip.error = explain(error);
     } finally {
       clip.fetching = false;
-      if (scratch) rmSync(scratch, { recursive: true, force: true });
+      if (scratch) remove(scratch);
     }
     save(project);
   });

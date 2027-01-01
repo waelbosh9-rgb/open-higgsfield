@@ -132,13 +132,23 @@ export function Settings({
           <p className="clp-hint">Give Claude a video link in your normal chat, and it picks the moments, writes the text, translates and plans your month here. No Claude key is needed for this.</p>
           {address && (
             <>
-              <code className="clp-code">{address}</code>
-              <ol className="clp-steps">
-                <li>Copy this address.</li>
-                <li>In Claude, open Settings, then Connectors, and add a custom connector.</li>
-                <li>Name it Clip studio, paste the address and save.</li>
-                <li>In a new chat, turn the connector on and send your link.</li>
-              </ol>
+              {new URL(address).hostname === "localhost" ? (
+                <ol className="clp-steps">
+                  <li>Install the free Claude desktop app from claude.ai/download and sign in.</li>
+                  <li>In the Clip Studio folder, double-click “2 Connect Claude”.</li>
+                  <li>Quit Claude completely, open it again and send your link in a new chat.</li>
+                </ol>
+              ) : (
+                <>
+                  <code className="clp-code">{address}</code>
+                  <ol className="clp-steps">
+                    <li>Copy this address.</li>
+                    <li>In Claude, open Settings, then Connectors, and add a custom connector.</li>
+                    <li>Name it Clip studio, paste the address and save.</li>
+                    <li>In a new chat, turn the connector on and send your link.</li>
+                  </ol>
+                </>
+              )}
               <p className="clp-hint">Anyone with this address can use your studio and post to your accounts. Keep it private. <button type="button" className="clp-link" onClick={() => void remote("POST")}>Make a new one</button> if it got out.</p>
             </>
           )}
