@@ -12,6 +12,16 @@ export class ToolError extends Error {
   }
 }
 
+/* The tools read files and pages made by strangers, so they are given what they
+   need to run and none of the passwords and keys this process holds. */
+const PASSED_ON = /^(PATH|HOME|USER|LANG|LC_\w+|TZ|TMPDIR|TEMP|TMP|SYSTEMROOT|LD_LIBRARY_PATH|XDG_\w+|FONTCONFIG_\w+|SSL_CERT_\w+|REQUESTS_CA_BUNDLE|CURL_CA_BUNDLE|(HTTPS?|ALL|NO)_PROXY)$/i;
+
+function toolEnvironment(): NodeJS.ProcessEnv {
+  const kept = Object.fromEntries(Object.entries(process.env).filter(([name]) => PASSED_ON.test(name)));
+  /* One heap per thread adds up to a lot of idle memory. */
+  return { ...kept, MALLOC_ARENA_MAX: "2" } as unknown as NodeJS.ProcessEnv;
+}
+
 export interface RunOptions {
   cwd?: string;
   signal?: AbortSignal;
@@ -28,8 +38,7 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
     const child = spawn(/* turbopackIgnore: true */ command, args, {
       cwd: options.cwd,
       signal: options.signal,
-      /* One heap per thread adds up to a lot of idle memory. */
-      env: { ...process.env, MALLOC_ARENA_MAX: "2" },
+      env: toolEnvironment(),
       stdio: ["ignore", "pipe", "pipe"],
     });
     const timer = options.timeoutMs

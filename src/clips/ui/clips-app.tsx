@@ -9,7 +9,7 @@ import type { ProjectSummary } from "../server/views.ts";
 import type { ClipsStatus, Project, Rights, Stage } from "../types.ts";
 import { api, clock, message } from "./api.ts";
 import { ClipCard } from "./clip-card.tsx";
-import { Choice, RIGHTS_LABELS } from "./fields.tsx";
+import { Choice, LanguageChoice, RIGHTS_LABELS } from "./fields.tsx";
 import { NewVideo } from "./new-video.tsx";
 import { Pulse } from "./pulse.tsx";
 import { Settings } from "./settings.tsx";
@@ -40,6 +40,7 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
 
@@ -166,6 +167,23 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
               </button>
             )}
             {project.notes.map((note) => <p key={note} className="clp-note">{note}</p>)}
+            {project.stage === "ready" && project.clips.length > 0 && (
+              <div className="clp-field">
+                <span>Subtitles on all clips</span>
+                <LanguageChoice
+                  key={`${project.id}-${project.options.subtitles ?? ""}`}
+                  listId="clp-all-subtitles"
+                  value={project.options.subtitles ?? ""}
+                  disabled={translating || clipsMoving(project)}
+                  onPick={(language) => {
+                    if (language === (project.options.subtitles ?? "")) return;
+                    setTranslating(true);
+                    void act(() => api(`/projects/${project.id}/subtitles`, { method: "POST", json: { language } })).finally(() => setTranslating(false));
+                  }}
+                />
+                {translating && <span role="status">Translating…</span>}
+              </div>
+            )}
             <Pulse project={project} active={active} onPick={setActive} />
             <div className="clp-grid">
               {project.clips.map((clip) => (

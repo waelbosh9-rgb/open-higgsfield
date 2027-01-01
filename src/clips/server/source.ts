@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { isIP } from "node:net";
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -26,6 +27,27 @@ export function parseLink(raw: string): URL {
     throw new Error("Paste a public link, such as one from YouTube, Twitch, TikTok or Facebook.");
   }
   return url;
+}
+
+const INSIDE = new BlockList();
+for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const) {
+  INSIDE.addSubnet(net, bits, "ipv4");
+}
+for (const [net, bits] of [["::", 127], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8], ["64:ff9b::", 96]] as const) {
+  INSIDE.addSubnet(net, bits, "ipv6");
+}
+
+export function isInside(address: string): boolean {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+  const plain = mapped ?? address;
+  return INSIDE.check(plain, isIP(plain) === 6 ? "ipv6" : "ipv4");
+}
+
+/** A public-looking name can still point into the server's own network. */
+async function checkWhereItLeads(url: string): Promise<void> {
+  const found = await lookup(new URL(url).hostname, { all: true }).catch(() => []);
+  /* No answer is left to yt-dlp: behind a proxy, names are not looked up here. */
+  if (found.some(({ address }) => isInside(address))) throw new Error("That link leads inside the server's own network.");
 }
 
 interface Info {
@@ -78,7 +100,42 @@ function formatArgs(height: number): string[] {
    Language goes first, or the smallest sound could be a dubbed one. */
 const PREVIEW = ["-f", "bv*+ba/b", "-S", "lang,res:240,+br"];
 
+/* Sites turn a server away at random and let it in a moment later, or in
+   another form. The second route asks for the
+   stream version instead of the single file. */
+const STREAMS = "b[protocol^=m3u8]/bv*[protocol^=m3u8]+ba[protocol^=m3u8]";
+
+/** True when asking again cannot help: the answer is about the video itself. */
+function isFinal(error: unknown): boolean {
+  return (
+    !(error instanceof ToolError) ||
+    /private|members-only|removed|unsupported url|does not exist|no space left|not installed|copyright/i.test(
+      error.stderr + error.message,
+    )
+  );
+}
+
+/** Tries each route in turn. If none works it reports the first failure: that
+    was the plain request, so its reason is the clearest. */
+export async function firstThatWorks<T>(routes: readonly (() => Promise<T>)[], signal: AbortSignal, pauseMs = 1500): Promise<T> {
+  let first: unknown;
+  for (const [i, route] of routes.entries()) {
+    try {
+      return await route();
+    } catch (error) {
+      if (signal.aborted) throw error;
+      first ??= error;
+      if (isFinal(error)) break;
+      if (i < routes.length - 1) await new Promise((resolve) => setTimeout(resolve, pauseMs * (i + 1)));
+    }
+  }
+  throw first;
+}
+
 export const DISK_FULL = "The server's disk is full. Download the clips you want to keep, then free up space.";
+
+/** The site would not serve this server just now. Worth asking again later. */
+export class RefusedError extends Error {}
 
 /** yt-dlp's last ERROR line, in words that say what to do about it. */
 export function explainFetchError(error: unknown): Error {
@@ -86,6 +143,9 @@ export function explainFetchError(error: unknown): Error {
   const line = error.stderr.split("\n").reverse().find((l) => l.startsWith("ERROR:"))?.slice(6).trim() ?? "";
   if (/not a bot|sign in to confirm|login required|cookies/i.test(line)) {
     return new Error("The site asks this server to sign in. Add your cookies in Settings, or upload the video file.");
+  }
+  if (/HTTP Error (403|429)|forbidden|too many requests/i.test(line)) {
+    return new RefusedError("The site kept turning this server away. Wait a few minutes and press Try again, or add cookies in Settings.");
   }
   if (/private|members-only|removed|unavailable|not available/i.test(line)) {
     return new Error("The site says this video is private, removed or blocked in the server's country.");
@@ -102,7 +162,25 @@ export function explainFetchError(error: unknown): Error {
     each dub brings captions marked as original. */
 export function spokenLanguage(info: Info): string | undefined {
   const original = info.formats?.find((f) => f.language && (f.language_preference ?? -1) >= 10)?.language;
-  return (original ?? info.language)?.split("-")[0];
+  return (original ?? info.language ?? unifiedTrack(info))?.split("-")[0];
+}
+
+/** YouTube marks the captions of a dub "timing-optimized" and those of the
+    original "unified". */
+function unifiedTrack(info: Info): string | undefined {
+  const marked = Object.entries(info.automatic_captions ?? {}).filter(
+    ([key, tracks]) =>
+      key.endsWith("-orig") &&
+      Array.isArray(tracks) &&
+      tracks.some((t: { url?: string }) => t.url?.includes("variant=unified")),
+  );
+  return marked.length === 1 ? marked[0]![0].replace(/-orig$/, "") : undefined;
+}
+
+/** With dubs about, the site's translations are made from the dubs: other words
+    at other times than the speech in the clip. */
+function isDubbed(info: Info): boolean {
+  return Object.keys(info.automatic_captions ?? {}).filter((k) => k.endsWith("-orig")).length > 1;
 }
 
 /** The caption track to read: written by a person first, in the video's own
@@ -157,7 +235,7 @@ export function translatedTrack(info: Info, wanted: string): { lang: string; aut
   };
   const manual = find(Object.keys(info.subtitles ?? {}));
   if (manual) return { lang: manual, auto: false };
-  const auto = find(Object.keys(info.automatic_captions ?? {}));
+  const auto = isDubbed(info) ? null : find(Object.keys(info.automatic_captions ?? {}));
   return auto ? { lang: auto, auto: true } : null;
 }
 
@@ -189,14 +267,15 @@ export async function fetchLink(
   onProgress: (fraction: number) => void,
 ): Promise<Fetched> {
   const url = parseLink(link).toString();
+  await checkWhereItLeads(url);
   let info: Info;
   try {
-    info = JSON.parse(
-      await run(YTDLP, [...baseArgs(), ...formatArgs(options.maxHeight), "--dump-single-json", "--skip-download", "--", url], {
+    const ask = () =>
+      run(YTDLP, [...baseArgs(), ...formatArgs(options.maxHeight), "--dump-single-json", "--skip-download", "--", url], {
         signal,
         timeoutMs: 120_000,
-      }),
-    ) as Info;
+      });
+    info = JSON.parse(await firstThatWorks([ask, ask], signal)) as Info;
     if (info.entries) {
       const first = info.entries.find(Boolean);
       if (!first) throw new Error("No video was found at that link.");
@@ -259,7 +338,10 @@ export async function fetchLink(
   /* Picture and sound arrive as two files and are joined into a third. Only
      the joined one goes on the data disk, which is often the small one. */
   const parts = mkdtempSync(path.join(process.env.CLIPS_TEMP_DIR || tmpdir(), "clips-"));
-  const video = run(
+  const [, plain, , sort] = preview ? PREVIEW : formatArgs(options.maxHeight);
+  const download = (format: string) => () => {
+    for (const left of readdirSync(parts)) rmSync(path.join(parts, left), { recursive: true, force: true });
+    return run(
     YTDLP,
     [
       ...baseArgs(),
@@ -269,7 +351,10 @@ export async function fetchLink(
       "8",
       "--progress-template",
       "download:@@%(progress.downloaded_bytes)s/%(progress.total_bytes,progress.total_bytes_estimate)s",
-      ...(preview ? PREVIEW : formatArgs(options.maxHeight)),
+      "-f",
+      format,
+      "-S",
+      sort!,
       "--merge-output-format",
       "mp4/mkv",
       "-P",
@@ -288,6 +373,11 @@ export async function fetchLink(
         if (match) onProgress(Math.min(1, Number(match[1]) / Number(match[2])));
       },
     },
+    );
+  };
+  const video = firstThatWorks(
+    [download(plain!), download(`${STREAMS}/${plain}`)],
+    signal,
   )
     .catch((error: unknown) => {
       if (signal.aborted) throw error;
@@ -350,8 +440,9 @@ export async function fetchSection(
   const from = Math.max(0, clip.start - LEAD);
   const to = clip.end + TAIL;
   const [, , , sort] = formatArgs(height);
-  const fetchAs = (format: string, timeoutMs: number) =>
-    run(
+  const fetchAs = (format: string, timeoutMs: number) => () => {
+    for (const left of readdirSync(into)) rmSync(path.join(into, left), { recursive: true, force: true });
+    return run(
       YTDLP,
       [
         ...baseArgs(),
@@ -372,18 +463,20 @@ export async function fetchSection(
       ],
       { signal, timeoutMs },
     );
+  };
+  const whole = formatArgs(height)[1]!;
   try {
     /* A stream made of short pieces is read at full speed. One long file is
        slowed to about playing speed by YouTube when read from the middle. */
-    await fetchAs("b[protocol^=m3u8][height>=720]/bv*[protocol^=m3u8][height>=720]+ba[protocol^=m3u8]", 120_000);
-  } catch {
-    signal.throwIfAborted();
-    for (const left of readdirSync(into)) rmSync(path.join(into, left), { recursive: true, force: true });
-    try {
-      await fetchAs(formatArgs(height)[1]!, 8 * 60_000);
-    } catch (error) {
-      throw signal.aborted ? error : explainFetchError(error);
-    }
+    await firstThatWorks(
+      [
+        fetchAs(STREAMS.replaceAll("[protocol^=m3u8]", "[protocol^=m3u8][height>=?720]"), 150_000),
+        fetchAs(whole, 8 * 60_000),
+      ],
+      signal,
+    );
+  } catch (error) {
+    throw signal.aborted ? error : explainFetchError(error);
   }
   const name = readdirSync(into).find((f) => /^section\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));
   if (!name) throw new Error("The site returned no video for this moment.");
@@ -418,6 +511,10 @@ function readCaptions(dir: string, stem: string, language: string): Transcript |
   return { ...parsed, language: language.replace(/-orig$/, ""), source: "captions" };
 }
 
+/* Real video containers only. A text file named .mp4 can be a playlist that
+   sends ffmpeg off to read other files. */
+const REAL_VIDEO = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg,flv,live_flv,asf,ogg";
+
 export async function probe(
   file: string,
   signal?: AbortSignal,
@@ -434,7 +531,7 @@ export async function probe(
   };
   try {
     data = JSON.parse(
-      await run(FFPROBE, ["-v", "error", "-of", "json", "-show_streams", "-show_format", file], { signal }),
+      await run(FFPROBE, ["-v", "error", "-format_whitelist", REAL_VIDEO, "-of", "json", "-show_streams", "-show_format", file], { signal }),
     );
   } catch (error) {
     if (signal?.aborted) throw error;

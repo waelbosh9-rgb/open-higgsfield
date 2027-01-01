@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import type { Platform } from "../../types.ts";
-import { DATA_DIR, readJson, writeJson } from "../config.ts";
+import { DATA_DIR, readLocked, writeLocked } from "../config.ts";
 
 export interface Account {
   name: string;
@@ -17,14 +17,14 @@ const file = () => path.join(DATA_DIR, "accounts.json");
 type Book = Partial<Record<Platform, Account>>;
 
 export function getAccount(platform: Platform): Account | null {
-  return readJson<Book>(file())?.[platform] ?? null;
+  return readLocked<Book>(file())?.[platform] ?? null;
 }
 
 export function setAccount(platform: Platform, account: Account | null): void {
-  const book = readJson<Book>(file()) ?? {};
+  const book = readLocked<Book>(file()) ?? {};
   if (account) book[platform] = account;
   else delete book[platform];
-  writeJson(file(), book);
+  writeLocked(file(), book);
 }
 
 /** JSON from a platform, or an error in the platform's own words. */

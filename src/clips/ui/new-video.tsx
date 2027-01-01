@@ -6,7 +6,7 @@ import { UploadIcon } from "@/openhiggsfield/icons";
 
 import { DEFAULT_OPTIONS, type ClipsStatus, type ProjectOptions } from "../types.ts";
 import { api, message, sendFile } from "./api.ts";
-import { CAPTION_LABELS, Choice, REFRAME_LABELS, RIGHTS_LABELS, Toggle, Voices } from "./fields.tsx";
+import { CAPTION_LABELS, Choice, LanguageChoice, REFRAME_LABELS, RIGHTS_LABELS, Toggle, Voices } from "./fields.tsx";
 
 const REMEMBER = "clips-options";
 
@@ -132,6 +132,11 @@ export function NewVideo({ status, onStarted }: { status: ClipsStatus | null; on
       {status && !status.ffmpeg && <p className="clp-error" role="alert">ffmpeg is missing on this server, so nothing can be cut.</p>}
       {status && !status.ytdlp && <p className="clp-error" role="alert">yt-dlp is missing on this server, so only uploaded files work.</p>}
 
+      <div className="clp-field">
+        <span>Subtitles</span>
+        <LanguageChoice listId="clp-subtitles" value={options.subtitles ?? ""} onPick={(v) => set("subtitles", v)} />
+      </div>
+
       <div className="clp-options">
         <Choice label="Shape" value={options.aspect} onChange={(v) => set("aspect", v)} options={[
           { value: "9:16", label: "Vertical 9:16" }, { value: "1:1", label: "Square 1:1" }, { value: "16:9", label: "Wide 16:9" }]} />
@@ -151,13 +156,9 @@ export function NewVideo({ status, onStarted }: { status: ClipsStatus | null; on
         <Choice label="Source quality" value={options.maxHeight} onChange={(v) => set("maxHeight", v)} options={[
           { value: 1080, label: "1080p, faster" }, { value: 2160, label: "Up to 4K, sharper" }]} />
         <label className="clp-field">
-          <span>Write in</span>
-          <input list="clp-voices" dir="auto" placeholder="Same as the video" maxLength={60} value={options.language === "auto" ? "" : options.language} onChange={(e) => set("language", e.target.value || "auto")} />
-        </label>
-        <label className="clp-field">
-          <span>Subtitles in</span>
-          <input list="clp-voices" dir="auto" placeholder="What is spoken" maxLength={60} value={options.subtitles} onChange={(e) => set("subtitles", e.target.value)} />
+          <span>Title and description in</span>
           <Voices id="clp-voices" />
+          <input list="clp-voices" dir="auto" placeholder="Same as the video" maxLength={60} value={options.language === "auto" ? "" : options.language} onChange={(e) => set("language", e.target.value || "auto")} />
         </label>
         <label className="clp-field">
           <span>Audience country</span>

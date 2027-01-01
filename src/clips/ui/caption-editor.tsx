@@ -8,7 +8,7 @@ import { clipPhrases, defaultLook, groupWords } from "../engine/captions.ts";
 import { gluesTo, joinWords, spread } from "../engine/text.ts";
 import { CAPTION_FONTS, type CaptionLook, type CaptionStyle, type Clip, type Phrase, type Project, type Word } from "../types.ts";
 import { api, clock, message } from "./api.ts";
-import { Choice, Toggle, Voices } from "./fields.tsx";
+import { Choice, LanguageChoice, Toggle } from "./fields.tsx";
 
 /* libass measures a font by its full line height, CSS by its em. These are the
    ratios for each face, so the preview is the size the video will be. */
@@ -89,7 +89,7 @@ export function CaptionEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [old, setOld] = useState(false);
-  const [language, setLanguage] = useState(project.options.subtitles ?? "");
+  const [language, setLanguage] = useState(clip.edited ? (project.options.subtitles ?? "") : "");
   const [translating, setTranslating] = useState(false);
   const path = `/projects/${project.id}/clips/${clip.id}`;
 
@@ -117,6 +117,7 @@ export function CaptionEditor({
     return () => cancelAnimationFrame(frame);
   }, [clip.start]);
 
+  const untouched = useMemo(() => groupWords(heard, look), [heard, look]);
   const shown = lines?.findIndex((l) => now >= l.start && now < l.end) ?? -1;
   useEffect(() => {
     if (tab === "text" && !video.current?.paused) list.current?.children[shown]?.scrollIntoView({ block: "nearest" });
@@ -163,11 +164,13 @@ export function CaptionEditor({
     setLines([...lines!, { start, end, words: spread("New text", start, end) }].sort((a, b) => a.start - b.start));
   };
 
-  async function translate() {
+  async function translate(next: string) {
     setTranslating(true);
     setError(null);
     try {
-      setLines((await api<{ lines: Phrase[] }>(`${path}/translate`, { method: "POST", json: { language } })).lines);
+      const { lines: found } = await api<{ lines: Phrase[] | null }>(`${path}/translate`, { method: "POST", json: { language: next } });
+      setLines(found ?? untouched);
+      setLanguage(next);
     } catch (caught) {
       setError(message(caught));
     } finally {
@@ -213,7 +216,6 @@ export function CaptionEditor({
   }
 
   const visible = lines?.[shown];
-  const untouched = useMemo(() => groupWords(heard, look), [heard, look]);
 
   return (
     <dialog ref={dialog} className="clp-dialog clp-editor" aria-label="Edit captions" onClose={onClose}>
@@ -251,16 +253,11 @@ export function CaptionEditor({
           <div className="clp-editor-body">
             {tab === "text" ? (
               <>
-                <form className="clp-translate" onSubmit={(e) => { e.preventDefault(); void translate(); }}>
-                  <label className="clp-field"><span>Translate into any language or dialect</span>
-                    <input list="clp-voices-editor" dir="auto" placeholder="Arabic, Jamaican Patois…" maxLength={60} value={language} onChange={(e) => setLanguage(e.target.value)} />
-                  </label>
-                  <Voices id="clp-voices-editor" />
-                  <button type="submit" className="clp-btn" disabled={translating || language.trim().length < 2}>{translating ? "Translating…" : "Translate"}</button>
-                </form>
+                <LanguageChoice listId="clp-voices-editor" value={language} disabled={translating || !lines} onPick={(next) => void translate(next)} />
+                {translating && <p className="clp-hint" role="status">Translating…</p>}
                 <div className="clp-row">
                   <button type="button" className="clp-btn" disabled={!lines} onClick={add}><PlusIcon /> Add a line here</button>
-                  <button type="button" className="clp-btn clp-btn--quiet" disabled={!lines || heard.length === 0} onClick={() => setLines(untouched)}>Back to what was heard</button>
+                  <button type="button" className="clp-btn clp-btn--quiet" disabled={!lines || heard.length === 0} onClick={() => { setLines(untouched); setLanguage(""); }}>Undo all text changes</button>
                 </div>
                 {lines?.length === 0 && <p className="clp-hint">Nothing was heard in this clip. Add your own lines.</p>}
                 <ol ref={list} className="clp-lines">

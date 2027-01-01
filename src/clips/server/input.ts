@@ -76,7 +76,7 @@ export const ClipPatch = z
   })
   .partial();
 
-export const TranslateInput = z.object({ language: z.string().trim().min(2).max(60) });
+export const TranslateInput = z.object({ language: z.string().trim().max(60) });
 export const PublishInput = z.object({ platform: z.enum(PLATFORMS), privacy: z.enum(PRIVACY) });
 export const ProjectPatch = z.object({ rights: z.enum(RIGHTS) });
 export const NewLinks = z.object({
@@ -100,9 +100,19 @@ export function parseOptions(value: unknown): ProjectOptions {
   return options;
 }
 
+const MAX_BODY = 3_000_000;
+
 export async function body(request: Request): Promise<unknown> {
+  /* Counted as it arrives: the length a caller states need not be true. */
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of (request.body ?? []) as unknown as AsyncIterable<Uint8Array>) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new InputError("The request was too large.");
+    chunks.push(chunk);
+  }
   try {
-    return await request.json();
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     throw new InputError("The request was not readable.");
   }

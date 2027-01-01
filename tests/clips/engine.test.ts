@@ -183,3 +183,9 @@ test("edited lines replace what was heard, and a longer clip gains the rest", ()
   assert.equal(text(2, 5), "CHANGED");
   assert.equal(text(0, 8), "one two CHANGED six seven eight");
 });
+
+test("asking for the language already spoken changes nothing; a dialect does", async () => {
+  const { isSpoken } = await import("../../src/clips/server/translate.ts");
+  assert.ok(isSpoken("English", "en") && isSpoken("english", "eng") && isSpoken("العربية", "ar"));
+  assert.ok(!isSpoken("Egyptian Arabic", "ar") && !isSpoken("Arabic", "en") && !isSpoken("English", null));
+});

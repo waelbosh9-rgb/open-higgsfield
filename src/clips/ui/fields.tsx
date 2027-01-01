@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export function Choice<T extends string | number>({
   label,
@@ -88,4 +88,60 @@ const VOICES = [
 
 export function Voices({ id }: { id: string }) {
   return <datalist id={id}>{VOICES.map((voice) => <option key={voice} value={voice} />)}</datalist>;
+}
+
+const QUICK = [
+  { value: "", label: "As spoken" },
+  { value: "English", label: "English" },
+  { value: "Arabic", label: "العربية" },
+  { value: "French", label: "Français" },
+] as const;
+
+/** The subtitle language: three in one press, any other by name. */
+export function LanguageChoice({
+  value,
+  onPick,
+  disabled,
+  listId,
+}: {
+  value: string;
+  onPick: (language: string) => void;
+  disabled?: boolean;
+  listId: string;
+}) {
+  const quick = QUICK.some((q) => q.value === value);
+  const [other, setOther] = useState(quick ? "" : value);
+  return (
+    <div className="clp-language" role="group" aria-label="Subtitle language">
+      {QUICK.map((q) => (
+        <button key={q.value} type="button" className="clp-btn" aria-pressed={value === q.value} disabled={disabled} onClick={() => onPick(q.value)}>
+          {q.label}
+        </button>
+      ))}
+      <input
+        list={listId}
+        dir="auto"
+        aria-label="Another language or dialect"
+        placeholder="Another language…"
+        maxLength={60}
+        value={other}
+        disabled={disabled}
+        data-on={!quick}
+        onChange={(event) => {
+          setOther(event.target.value);
+          /* Picking from the list sends the whole name in one go. */
+          if (VOICES.includes(event.target.value)) onPick(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          if (other.trim().length > 1) onPick(other.trim());
+        }}
+        onBlur={() => {
+          if (other.trim().length > 1 && other.trim() !== value) onPick(other.trim());
+        }}
+      />
+      <Voices id={listId} />
+    </div>
+  );
 }

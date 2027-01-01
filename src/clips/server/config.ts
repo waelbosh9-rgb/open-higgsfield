@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
@@ -82,24 +82,72 @@ export function readJson<T>(file: string): T | null {
   }
 }
 
+/* Keys and logins are locked with the studio password before they are written,
+   so a copy of the disk alone gives nothing away. */
+let lock: { from: string; key: Buffer } | null = null;
+
+function lockKey(): Buffer | null {
+  const from = process.env.CLIPS_PASSWORD;
+  if (!from) return null;
+  if (lock?.from !== from) lock = { from, key: scryptSync(from, "open-higgsfield clips v1", 32) };
+  return lock.key;
+}
+
+interface Locked {
+  locked: 1;
+  iv: string;
+  tag: string;
+  data: string;
+}
+
+export function writeLocked(file: string, value: unknown): void {
+  const key = lockKey();
+  if (!key) return writeJson(file, value);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const data = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+  writeJson(file, {
+    locked: 1,
+    iv: iv.toString("base64"),
+    tag: cipher.getAuthTag().toString("base64"),
+    data: data.toString("base64"),
+  } satisfies Locked);
+}
+
+/** Null when there is no file, or when the password has changed since. */
+export function readLocked<T>(file: string): T | null {
+  const found = readJson<T | Locked>(file);
+  if (!found || typeof found !== "object" || !("locked" in found)) return found as T | null;
+  const key = lockKey();
+  if (!key) return null;
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(found.iv, "base64"));
+    decipher.setAuthTag(Buffer.from(found.tag, "base64"));
+    const text = Buffer.concat([decipher.update(Buffer.from(found.data, "base64")), decipher.final()]);
+    return JSON.parse(text.toString("utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
 const secretsFile = () => path.join(DATA_DIR, "secrets.json");
 
 /** A value set in the environment wins over one saved from the settings panel. */
 export function secret(field: SecretField): string | null {
   const fromEnv = process.env[ENV_NAMES[field]]?.trim();
   if (fromEnv) return fromEnv;
-  return readJson<Partial<Record<SecretField, string>>>(secretsFile())?.[field]?.trim() || null;
+  return readLocked<Partial<Record<SecretField, string>>>(secretsFile())?.[field]?.trim() || null;
 }
 
 export function saveSecrets(input: Record<string, unknown>): void {
-  const current = readJson<Partial<Record<SecretField, string>>>(secretsFile()) ?? {};
+  const current = readLocked<Partial<Record<SecretField, string>>>(secretsFile()) ?? {};
   for (const field of SECRET_FIELDS) {
     const value = input[field];
     if (typeof value !== "string") continue;
     if (value.trim()) current[field] = value.trim();
     else delete current[field];
   }
-  writeJson(secretsFile(), current);
+  writeLocked(secretsFile(), current);
 }
 
 /** yt-dlp takes cookies as a file, and rewrites the file it is given. */

@@ -11,7 +11,7 @@ import { FFMPEG, LEAN, PROJECT_SLOTS, readJson, RENDER_SLOTS, secret, writeJson 
 import { createLimiter, run, ToolError } from "./exec.ts";
 import { renderClip } from "./render.ts";
 import { condense, readSignals } from "./signals.ts";
-import { DISK_FULL, fetchLink, fetchSection, probe, type Fetched } from "./source.ts";
+import { DISK_FULL, fetchLink, fetchSection, probe, RefusedError, type Fetched } from "./source.ts";
 import {
   abortSignal,
   addProject,
@@ -25,7 +25,7 @@ import {
   saveTranscript,
   sourceFile,
 } from "./store.ts";
-import { fromTranslatedTrack, translateClips } from "./translate.ts";
+import { CannotTranslate, subtitlesFor } from "./translate.ts";
 import { transcribe } from "./voice.ts";
 
 const shared = globalThis as typeof globalThis & {
@@ -114,7 +114,7 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
     save(project);
   };
 
-  const { file, replay, captions, avoid, translated } = await getSource(project, dir, signal, stage);
+  const { file, replay, captions, avoid } = await getSource(project, dir, signal, stage);
   checkRights(project);
   if (LEAN && options.maxHeight > 1080) {
     project.notes.push("This server is too small for 4K, so the clips are cut from 1080p.");
@@ -189,7 +189,7 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
     version: 0,
     publications: [],
   }));
-  if (options.subtitles) await subtitle(project, transcript, translated, signal);
+  if (options.subtitles) await subtitle(project, signal);
   stage("cutting");
   await Promise.all(project.clips.map((clip) => cut(project, clip, signal)));
   signal.throwIfAborted();
@@ -199,33 +199,33 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
 }
 
 /** Puts every clip's captions in the language asked for. */
-async function subtitle(
-  project: Project,
-  transcript: Transcript | null,
-  translated: Transcript | null,
-  signal: AbortSignal,
-): Promise<void> {
-  const language = project.options.subtitles;
-  if (secret("anthropicApiKey") && transcript?.words.length) {
+async function subtitle(project: Project, signal: AbortSignal): Promise<void> {
+  try {
+    const edited = await subtitlesFor(project, project.clips, project.options.subtitles, signal);
+    project.clips.forEach((clip, i) => (clip.edited = edited[i]));
+  } catch (error) {
+    if (signal.aborted) throw error;
+    project.notes.push(
+      error instanceof CannotTranslate
+        ? `${error.message} The captions are in the language spoken.`
+        : `${explain(error)} The subtitles were not translated.`,
+    );
+  }
+}
+
+/** A refusal usually passes. Rather than hand it to the person, wait and go
+    again, twice. */
+async function patiently<T>(signal: AbortSignal, job: () => Promise<T>): Promise<T> {
+  for (const wait of [20_000, 60_000]) {
     try {
-      const edited = await translateClips(project, project.clips, transcript.words, language, signal);
-      project.clips.forEach((clip, i) => (clip.edited = edited[i]));
-      return;
+      return await job();
     } catch (error) {
-      if (signal.aborted) throw error;
-      project.notes.push(`${explain(error)} The subtitles were not translated.`);
-      return;
+      if (signal.aborted || !(error instanceof RefusedError)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      signal.throwIfAborted();
     }
   }
-  if (translated?.words.length) {
-    for (const clip of project.clips) clip.edited = fromTranslatedTrack(project, clip, translated);
-    return;
-  }
-  project.notes.push(
-    transcript?.words.length
-      ? `Subtitles in ${language} need a Claude key for this video. The captions are in the language spoken.`
-      : `There is no speech to translate into ${language}. Hearing it needs an ElevenLabs key.`,
-  );
+  return job();
 }
 
 async function getSource(project: Project, dir: string, signal: AbortSignal, stage: (s: Stage) => void) {
@@ -233,8 +233,8 @@ async function getSource(project: Project, dir: string, signal: AbortSignal, sta
   const existing = sourceFile(project.id);
   if (existing && (project.source.kind === "file" || readJson(saved))) {
     Object.assign(project.source, await probe(existing, signal));
-    const kept = readJson<Pick<Fetched, "replay" | "captions" | "avoid" | "translated">>(saved);
-    return { file: existing, replay: kept?.replay ?? null, captions: kept?.captions ?? null, avoid: kept?.avoid ?? [], translated: kept?.translated ?? null };
+    const kept = readJson<Pick<Fetched, "replay" | "captions" | "avoid">>(saved);
+    return { file: existing, replay: kept?.replay ?? null, captions: kept?.captions ?? null, avoid: kept?.avoid ?? [] };
   }
   if (!project.source.url) throw new Error("The video file is missing. Upload it again.");
   stage("fetching");
@@ -242,8 +242,9 @@ async function getSource(project: Project, dir: string, signal: AbortSignal, sta
   for (const name of readdirSync(dir)) {
     if (/^(source|captions|translated)\./.test(name)) rmSync(path.join(dir, name), { force: true });
   }
-  const fetched = await fetchLink(
-    project.source.url,
+  const url = project.source.url;
+  const fetched = await patiently(signal, () => fetchLink(
+    url,
     dir,
     project.options,
     signal,
@@ -254,7 +255,7 @@ async function getSource(project: Project, dir: string, signal: AbortSignal, sta
     (fraction) => {
       project.progress = fraction;
     },
-  );
+  ));
   project.source = fetched.source;
   writeJson(saved, { replay: fetched.replay, captions: fetched.captions, avoid: fetched.avoid, translated: fetched.translated });
   return fetched;
@@ -355,14 +356,16 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
         scratch = mkdtempSync(path.join(process.env.CLIPS_TEMP_DIR || tmpdir(), "clips-"));
         const reference = soundTrack(project.id);
         const began = Date.now();
-        const section = await fetchSection(
-          source.url,
-          scratch,
+        const from = source.url;
+        const into = scratch;
+        const section = await patiently(signal, () => fetchSection(
+          from,
+          into,
           clip,
           project.options.maxHeight,
           existsSync(reference) ? reference : null,
           signal,
-        );
+        ));
         console.info(`[clips] ${clip.id} fetched ${Math.round(clip.end - clip.start)}s in ${Math.round((Date.now() - began) / 1000)}s`);
         file = section.file;
         seek = section.seek;

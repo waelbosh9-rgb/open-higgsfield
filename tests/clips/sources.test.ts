@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ToolError } from "../../src/clips/server/exec.ts";
-import { chooseCaptions, explainFetchError, parseLink, translatedTrack } from "../../src/clips/server/source.ts";
+import { chooseCaptions, explainFetchError, firstThatWorks, isInside, parseLink, probe, translatedTrack } from "../../src/clips/server/source.ts";
 import { parseJson3, parseVtt, spread } from "../../src/clips/server/subtitles.ts";
 import { fromScribe } from "../../src/clips/server/voice.ts";
 
@@ -72,4 +72,47 @@ test("a typed language finds the site's own translation", () => {
   assert.equal(translatedTrack(info, "European Portuguese")!.lang, "pt-PT");
   assert.equal(translatedTrack(info, "Jamaican Patois"), null);
   assert.equal(translatedTrack(info, ""), null);
+});
+
+test("a site that says no once is asked another way", async () => {
+  const signal = new AbortController().signal;
+  const no = (text: string) => async () => { throw new ToolError("x", `ERROR: ${text}`); };
+  assert.equal(await firstThatWorks([no("HTTP Error 403: Forbidden"), async () => "in"], signal, 1), "in");
+  let asked = 0;
+  await assert.rejects(firstThatWorks([no("Private video"), async () => { asked += 1; }], signal, 1));
+  assert.equal(asked, 0);
+});
+
+test("inside addresses are known in every spelling", () => {
+  for (const ip of ["10.1.2.3", "127.0.0.1", "169.254.169.254", "172.20.0.1", "192.168.1.1", "::1", "fd12::1", "fe80::1", "::ffff:10.0.0.1"]) assert.ok(isInside(ip), ip);
+  for (const ip of ["8.8.8.8", "172.32.0.1", "2606:4700::1111"]) assert.ok(!isInside(ip), ip);
+});
+
+test("a playlist dressed up as a video is turned down", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const dir = mkdtempSync("/tmp/clips-evil-");
+  writeFileSync(`${dir}/a.mp4`, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10.0,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n");
+  await assert.rejects(probe(`${dir}/a.mp4`), /not a video/);
+});
+
+test("tools are not handed this server's secrets", async () => {
+  const { run } = await import("../../src/clips/server/exec.ts");
+  process.env.CLIPS_PASSWORD = "hidden";
+  process.env.ANTHROPIC_API_KEY = "hidden";
+  const seen = await run("env", []);
+  assert.ok(seen.includes("PATH=") && !seen.includes("hidden"));
+});
+
+test("the original is told from its dubs, and dub translations are not used", () => {
+  const url = (variant: string) => [{ ext: "json3", url: `https://x/?variant=${variant}` }];
+  const info = { automatic_captions: { "ar-orig": url("timing-optimized"), ar: url("timing-optimized"), "fr-FR-orig": url("timing-optimized"), "de-orig": url("unified"), de: url("unified"), "en-orig": url("timing-optimized") } };
+  assert.deepEqual(chooseCaptions(info), { lang: "de-orig", auto: true });
+  assert.equal(translatedTrack(info, "Arabic"), null);
+});
+
+test("lines that overlap on screen are not shuffled together", () => {
+  const line = (at: number, text: string) => ({ tStartMs: at, dDurationMs: 5000, segs: [{ utf8: text }] });
+  const { words } = parseJson3(JSON.stringify({ events: [line(0, "one two three"), line(1500, "four five six"), line(3000, "seven eight")] }));
+  assert.equal(words.map((w) => w.text).join(" "), "one two three four five six seven eight");
+  assert.ok(words.every((w, i) => i === 0 || w.start >= words[i - 1]!.end - 0.001));
 });

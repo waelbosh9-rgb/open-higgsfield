@@ -106,3 +106,23 @@ test("a password is asked for and checked", () => {
   assert.equal(ask(basic("no")), 401);
   assert.equal(ask(basic("p:w")), 200);
 });
+
+test("guessing passwords is cut off, for that address only", () => {
+  process.env.CLIPS_PASSWORD = "right";
+  const from = (ip: string, p: string) => ask({ host: "x.app", "x-forwarded-for": `1.1.1.1, ${ip}`, authorization: `Basic ${Buffer.from(`me:${p}`).toString("base64")}` });
+  for (let i = 0; i < 10; i += 1) assert.equal(from("9.9.9.9", `guess${i}`), 401);
+  assert.equal(from("9.9.9.9", "right"), 429);
+  assert.equal(from("8.8.8.8", "right"), 200);
+});
+
+test("keys are unreadable on disk and come back with the password", async () => {
+  const { mkdtempSync, readFileSync } = await import("node:fs");
+  const { readLocked, writeLocked } = await import("../../src/clips/server/config.ts");
+  const file = `${mkdtempSync("/tmp/clips-lock-")}/s.json`;
+  process.env.CLIPS_PASSWORD = "one";
+  writeLocked(file, { key: "sk-very-secret" });
+  assert.ok(!readFileSync(file, "utf8").includes("very-secret"));
+  assert.deepEqual(readLocked(file), { key: "sk-very-secret" });
+  process.env.CLIPS_PASSWORD = "two";
+  assert.equal(readLocked(file), null);
+});

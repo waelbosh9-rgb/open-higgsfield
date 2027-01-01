@@ -9,6 +9,29 @@ function same(a: string, b: string): boolean {
   return timingSafeEqual(digest(a), digest(b));
 }
 
+/* Wrong passwords are counted per address. Ten in a quarter of an hour and that
+   address has to wait, which makes guessing hopeless. */
+const TRIES = 10;
+const WINDOW = 15 * 60_000;
+const misses = new Map<string, { count: number; until: number }>();
+
+/** The address the host's own proxy saw. Earlier entries in the list are
+    whatever the caller wrote there. */
+function caller(request: Request): string {
+  return request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
+}
+
+function tooManyMisses(who: string): boolean {
+  const seen = misses.get(who);
+  if (seen && seen.until < Date.now()) misses.delete(who);
+  return (misses.get(who)?.count ?? 0) >= TRIES;
+}
+
+function countMiss(who: string): void {
+  if (misses.size > 5000) for (const [key, { until }] of misses) if (until < Date.now() || misses.size > 5000) misses.delete(key);
+  misses.set(who, { count: (misses.get(who)?.count ?? 0) + 1, until: Date.now() + WINDOW });
+}
+
 export function publicOrigin(request: Request): string {
   const fixed = process.env.CLIPS_PUBLIC_URL?.trim().replace(/\/+$/, "");
   if (fixed) return fixed;
@@ -26,12 +49,16 @@ export function refuse(status: number, message: string, headers?: Record<string,
 export function checkAccess(request: Request): Response | null {
   const password = process.env.CLIPS_PASSWORD;
   if (password) {
+    const who = caller(request);
+    if (tooManyMisses(who)) return refuse(429, "Too many wrong passwords. Wait 15 minutes.", { "Retry-After": "900" });
     const [scheme, encoded] = (request.headers.get("authorization") ?? "").split(" ");
     const given =
       scheme?.toLowerCase() === "basic" && encoded
         ? Buffer.from(encoded, "base64").toString("utf8").replace(/^[^:]*:/, "")
         : "";
     if (!same(given, password)) {
+      /* A browser always asks once without a password first. */
+      if (given) countMiss(who);
       return refuse(401, "Enter the studio password.", {
         "WWW-Authenticate": 'Basic realm="Clip studio", charset="UTF-8"',
       });
@@ -49,7 +76,7 @@ export function checkAccess(request: Request): Response | null {
     /* The browser attaches the password by itself, so a write must also prove
        it came from this site's own page. */
     const origin = request.headers.get("origin");
-    if (!origin || new URL(origin).host !== new URL(publicOrigin(request)).host) {
+    if (!origin || !URL.canParse(origin) || new URL(origin).host !== new URL(publicOrigin(request)).host) {
       return refuse(403, "This request came from another site.");
     }
   }

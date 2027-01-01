@@ -27,18 +27,26 @@ export function parseJson3(body: string): Parsed {
   } catch {
     return out;
   }
-  for (const event of data.events ?? []) {
-    if (!event.segs || event.tStartMs === undefined || event.aAppend) continue;
-    const start = event.tStartMs / 1000;
-    const end = start + (event.dDurationMs ?? 2000) / 1000;
-    const segs = event.segs.filter((s) => s.utf8?.trim());
+  const spoken = (data.events ?? [])
+    .filter((e) => !e.aAppend && e.tStartMs !== undefined && e.segs?.some((s) => s.utf8?.trim()))
+    .sort((a, b) => a.tStartMs! - b.tStartMs!);
+  spoken.forEach((event, n) => {
+    const start = event.tStartMs! / 1000;
+    /* A line stays on screen while the next is spoken. Its words end where the
+       next line starts, or the two would be shuffled into each other. */
+    const next = spoken[n + 1];
+    const end = Math.max(
+      start + 0.1,
+      Math.min(start + (event.dDurationMs ?? 2000) / 1000, next ? next.tStartMs! / 1000 : Infinity),
+    );
+    const segs = event.segs!.filter((s) => s.utf8?.trim());
     segs.forEach((seg, i) => {
       const from = start + (seg.tOffsetMs ?? 0) / 1000;
       const next = segs[i + 1];
       const to = next?.tOffsetMs !== undefined ? start + next.tOffsetMs / 1000 : segs.length === 1 ? end : Math.min(end, from + 0.6);
       push(out, seg.utf8!, from, Math.max(from + 0.05, to));
     });
-  }
+  });
   /* A rolling caption stays on screen while the next line is spoken, so its
      stated end runs over the start of the next word. */
   out.words.sort((a, b) => a.start - b.start);

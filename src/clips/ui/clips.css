@@ -178,7 +178,9 @@
 .clp-overlay > span { display: inline-block; }
 .clp-editor-side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
 .clp-editor-side footer { display: grid; gap: 8px; justify-content: stretch; }
-.clp-translate { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.clp-language { display: flex; flex-wrap: wrap; gap: 6px; }
+.clp-language input { flex: 1 1 150px; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--s1); font-size: 13.5px; }
+.clp-language input[data-on="true"] { border-color: var(--accent); }
 .clp-tabs { display: flex; gap: 6px; }
 .clp-editor-body { overflow-y: auto; padding: 4px 18px 18px; display: grid; align-content: start; gap: 14px; }
 .clp-lines { display: grid; gap: 4px; }

@@ -1,7 +1,11 @@
+import path from "node:path";
+
 import { defaultLook, groupWords } from "../engine/captions.ts";
 import { spread, toSentences } from "../engine/text.ts";
 import type { Clip, EditedCaptions, Project, Transcript, Word } from "../types.ts";
 import { translateLines } from "./brain.ts";
+import { readJson, secret } from "./config.ts";
+import { loadTranscript, projectDir } from "./store.ts";
 
 function look(project: Project, clip: Clip) {
   return clip.look ?? defaultLook(clip.captions, project.options.aspect === "9:16");
@@ -58,4 +62,42 @@ export function fromTranslatedTrack(project: Project, clip: Clip, track: Transcr
   if (words.length === 0) return null;
   const many = shortWords(look(project, clip).words, words.length > 1 ? "a b" : "");
   return { from: clip.start, to: clip.end, lines: groupWords(words, { words: many }) };
+}
+
+/** True when `wanted` names the language already spoken, with no dialect or
+    country added to it. */
+export function isSpoken(wanted: string, spokenCode: string | null | undefined): boolean {
+  if (!spokenCode) return false;
+  const ask = wanted.trim().toLowerCase();
+  try {
+    const code = spokenCode.split("-")[0]!;
+    return [new Intl.DisplayNames(["en"], { type: "language" }).of(code), new Intl.DisplayNames([code], { type: "language" }).of(code)]
+      .some((name) => name?.toLowerCase() === ask);
+  } catch {
+    return false;
+  }
+}
+
+/** A reason a person can act on, as opposed to a fault. */
+export class CannotTranslate extends Error {}
+
+/** Captions for these clips in the language asked for; null entries mean the
+    words as spoken. */
+export async function subtitlesFor(
+  project: Project,
+  clips: readonly Clip[],
+  language: string,
+  signal: AbortSignal,
+): Promise<(EditedCaptions | null)[]> {
+  const transcript = loadTranscript(project.id);
+  if (!language || isSpoken(language, transcript?.language)) return clips.map(() => null);
+  if (!transcript?.words.length) {
+    throw new CannotTranslate(`There are no spoken words to translate into ${language}. Hearing them needs an ElevenLabs key.`);
+  }
+  if (secret("anthropicApiKey")) return translateClips(project, clips, transcript.words, language, signal);
+  const site = readJson<{ translated?: Transcript | null }>(path.join(projectDir(project.id), "fetched.json"))?.translated;
+  if (site?.words.length && language === project.options.subtitles) {
+    return clips.map((clip) => fromTranslatedTrack(project, clip, site));
+  }
+  throw new CannotTranslate(`Subtitles in ${language} need a Claude key for this video. Add one in Settings.`);
 }
