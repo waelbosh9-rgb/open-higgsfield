@@ -24,6 +24,26 @@ export function isId(value: string): boolean {
   return /^[0-9a-f]{16}$/.test(value);
 }
 
+const unfinished = new Set<string>();
+
+/** Projects the last shutdown caught in the middle, handed out once. */
+export function takeUnfinished(): Project[] {
+  entries();
+  const ids = [...unfinished];
+  unfinished.clear();
+  return ids.flatMap((id) => getProject(id) ?? []);
+}
+
+function stopUploads(project: Project): void {
+  for (const { publications } of project.clips) {
+    for (const publication of publications) {
+      if (publication.state !== "uploading") continue;
+      publication.state = "failed";
+      publication.note = "The server restarted during the upload. Check the platform before sending it again.";
+    }
+  }
+}
+
 const root = () => path.join(DATA_DIR, "projects");
 
 export function projectDir(id: string): string {
@@ -40,23 +60,31 @@ function entries(): Map<string, Entry> {
     if (!isId(id)) continue;
     const project = readJson<Project>(path.join(root(), id, "project.json"));
     if (!project) continue;
-    /* Work in flight died with the old process. Saying so beats a progress bar
-       that never moves again. */
-    if (project.stage !== "ready" && project.stage !== "failed") {
-      project.stage = "failed";
-      project.error = "The server restarted during this video. Press Try again.";
+    /* Work in flight died with the old process. It is picked up again at start,
+       unless it keeps dying, which means it is what brings the server down. */
+    const moving = project.stage !== "ready" && project.stage !== "failed";
+    const cuts = project.clips.filter((c) => c.status === "queued" || c.status === "rendering");
+    if (moving || cuts.length > 0) {
+      project.resumes = (project.resumes ?? 0) + 1;
+      if (project.resumes <= 3) {
+        map.set(id, { project, abort: new AbortController() });
+        unfinished.add(id);
+        for (const clip of cuts) Object.assign(clip, { status: "queued", fetching: false, progress: 0 });
+        stopUploads(project);
+        continue;
+      }
+      if (moving) {
+        project.stage = "failed";
+        project.error = "The server restarted several times during this video. Press Try again.";
+      }
     }
     for (const clip of project.clips) {
       if (clip.status === "queued" || clip.status === "rendering") {
         clip.status = "failed";
         clip.error = "The server restarted during this cut. Cut it again.";
       }
-      for (const publication of clip.publications) {
-        if (publication.state !== "uploading") continue;
-        publication.state = "failed";
-        publication.note = "The server restarted during the upload. Check the platform before sending it again.";
-      }
     }
+    stopUploads(project);
     map.set(id, { project, abort: new AbortController() });
   }
   return map;

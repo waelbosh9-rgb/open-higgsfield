@@ -25,6 +25,7 @@ import {
   saveTranscript,
   shelveClips,
   sourceFile,
+  takeUnfinished,
 } from "./store.ts";
 import { CannotTranslate, subtitlesFor } from "./translate.ts";
 import { transcribe } from "./voice.ts";
@@ -94,7 +95,9 @@ export function startProject(project: Project): void {
   shelveClips(project);
   save(project);
   const signal = abortSignal(project.id);
-  void queues.projects(() => work(project, signal)).catch((error: unknown) => {
+  /* The slot covers finding the moments only. Cutting has a queue of its own, so
+     a slow download does not hold up the next video. */
+  void queues.projects(() => work(project, signal)).then(() => finish(project, signal)).catch((error: unknown) => {
     if (signal.aborted) return;
     console.error(`[clips] ${project.id}`, error instanceof ToolError ? `${error.message} ${error.stderr}` : error);
     project.stage = "failed";
@@ -190,11 +193,34 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
   }));
   if (options.subtitles) await subtitle(project, signal);
   stage("cutting");
-  await Promise.all(project.clips.map((clip) => cut(project, clip, signal)));
+}
+
+async function finish(project: Project, signal: AbortSignal): Promise<void> {
+  await Promise.all(project.clips.filter((c) => c.status === "queued").map((clip) => cut(project, clip, signal)));
   signal.throwIfAborted();
   project.stage = "ready";
   project.progress = 1;
+  project.resumes = 0;
   save(project);
+}
+
+/** Picks up what a restart interrupted: finished clips stay, the rest go on. */
+export function resumeAll(): void {
+  for (const project of takeUnfinished()) {
+    console.info(`[clips] ${project.id} goes on after a restart`);
+    const cutting = project.stage === "cutting" || project.stage === "ready";
+    if (!cutting) {
+      startProject(project);
+      continue;
+    }
+    const signal = abortSignal(project.id);
+    void finish(project, signal).catch((error: unknown) => {
+      if (signal.aborted) return;
+      project.stage = "failed";
+      project.error = explain(error);
+      save(project);
+    });
+  }
 }
 
 /** Puts every clip's captions in the language asked for. */

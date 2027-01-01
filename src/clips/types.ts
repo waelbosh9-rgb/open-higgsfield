@@ -211,6 +211,8 @@ export interface Project {
   topic: string | null;
   signals: Signals | null;
   clips: Clip[];
+  /** Times this was picked up again after a restart; cleared when done. */
+  resumes?: number;
   /** Clips from earlier picks, newest first. */
   earlier?: Clip[];
 }
