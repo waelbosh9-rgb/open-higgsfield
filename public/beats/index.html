@@ -31,7 +31,7 @@
   <div class="cell wideonly"><span>Next chord</span><strong id="nextchord"></strong></div>
   <div class="cell"><label for="qloop">Loop <span id="nowloop"></span></label><select id="qloop"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="8">8 bars</option></select></div>
 </div></div>
-<div id="front" role="group" aria-label="Front page"><button data-front="write">Write</button><button data-front="drums">Edit beat</button><button data-front="chords">Chords</button><button data-front="levels">Mix</button><button data-front="mine">My beats</button></div>
+<div id="front" role="group" aria-label="Front page"><button data-front="write">Write</button><button data-front="beats">Beats</button><button data-front="drums">Edit</button><button data-front="chords">Chords</button><button data-front="levels">Mix</button><button data-front="mine">My beats</button></div>
 <div hidden><select id="beat"></select><select id="line"></select><select id="comp"></select></div>
 
 <main>
@@ -93,6 +93,12 @@
   <div class="head"><h2 id="h-levels">Mix</h2><div class="row"><button data-keep aria-pressed="false">Keep my sounds</button><button id="flat">All back to normal</button></div></div>
   <div class="main"><span>Whole mix</span><i class="vu" data-vu="all"></i></div>
   <div id="levels"></div>
+</section>
+
+<section data-page="beats" class="band" aria-labelledby="h-beats" hidden>
+  <div class="head"><h2 id="h-beats">Beats</h2><div class="row"><button id="anybeat">Surprise me</button><button id="starbeat">Save this beat</button></div></div>
+  <div id="kinds" role="group" aria-label="Styles"></div>
+  <div id="ready"></div>
 </section>
 
 <section data-page="look" class="band" aria-labelledby="h-look" hidden>
