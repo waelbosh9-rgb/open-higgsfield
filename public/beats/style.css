@@ -222,3 +222,4 @@ body[data-theme]{background:var(--blue);color:var(--on)}h1,h2,h3{font-weight:var
 #looks [data-look=legends] .pic{background:var(--ground)}#looks{margin-top:10px}
 @media(max-width:600px){.beats>div{grid-template-columns:44px minmax(0,1fr) repeat(3,auto);row-gap:2px}.beats>div:has([data-a=words][data-m=saved]){grid-template-columns:44px repeat(3,auto) 1fr}.beats>div:has([data-a=words][data-m=saved]) span{grid-column:2/-1}.beats>div:has([data-a=words][data-m=saved]) [data-a=words]{grid-column:2}}
 .simple[data-theme=west] #hero{background-size:auto,auto,max(74vw,410px)}
+[data-page=credits] p{font-size:14px;color:var(--soft);margin-bottom:12px}[data-page=credits] a{color:inherit}#credits{min-height:36px;font-size:14px;color:var(--soft)}

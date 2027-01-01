@@ -11,12 +11,12 @@ let song, hist = [], at = -1, ui = { lyrics: SAMPLE, perline: 1, follow: true, c
 /* ---------- themes ---------- */
 // A theme is a set of colours (in style.css) and the picture at the top. The colours change at once, on every page.
 const THEMES = {
-  legends: { n: "2Pac and Biggie", bar: "#e7b23c", by: "2Pac: his United States passport photo, public domain. Biggie: portrait made of letters by urban_data, CC BY 2.0. Both printed here in black on gold." },
+  legends: { n: "2Pac and Biggie", bar: "#e7b23c" },
   club: { n: "Night club", bar: "#070f15", pic: "beat" }, york: { n: "New York night", bar: "#0b0d10", pic: "write" }, purple: { n: "Purple tape", bar: "#110a1c", pic: "save" }, west: { n: "West coast", bar: "#170c10", pic: "time" }, machine: { n: "Drum machine", bar: "#dcd7ca", pic: "drums" },
 };
 function dress(k) {
   if (!THEMES[k]) k = "legends"; const t = THEMES[k], at = (SHOT[t.pic]?.[1] ?? "50% 30%"); ui.theme = k; document.body.dataset.theme = k; document.querySelector("meta[name=theme-color]").content = t.bar;
-  $("hero").style.cssText = t.pic ? `--pic:url(photos/${t.pic}.webp);--at:${at};--aty:${at.split(" ")[1]}` : ""; $("lookby").textContent = `Picture: ${t.by ?? SHOT[t.pic][0]}`; for (const b of $("looks").children) press(b, b.dataset.look === k);
+  $("hero").style.cssText = t.pic ? `--pic:url(photos/${t.pic}.webp);--at:${at};--aty:${at.split(" ")[1]}` : ""; for (const b of $("looks").children) press(b, b.dataset.look === k);
 }
 /* ---------- state ---------- */
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set({ song, ui }), 250); };
@@ -123,7 +123,7 @@ function view(simple) {
   tab(simple ? ui.front : ui.tab); scrollTo(0, 0); persist();
 }
 function tab(k) {
-  if (!document.querySelector(`[data-page="${k}"]`)) k = "beat"; const moved = ui.tab !== k; if (!ui.simple) ui.tab = k;
+  if (!document.querySelector(`[data-page="${k}"]`)) k = "beat"; const moved = ui.tab !== k; if (!ui.simple && k !== "credits") ui.tab = k;
   for (const p of document.querySelectorAll("[data-page]")) p.hidden = p.dataset.page !== k;
   document.body.dataset.at = k; for (const b of document.querySelectorAll("[data-front]")) press(b, b.dataset.front === k);
   for (const b of $("tabs").children) { if (b.dataset.tab === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
@@ -571,6 +571,7 @@ function wire() {
   flip("flat", () => { edit((s) => { s.ctl = Object.fromEntries(Object.entries(s.ctl ?? {}).map(([k, c]) => { const { vol, ...rest } = c; return [k, rest]; })); const base = M.newSong({ seed: 1, style: s.style }); for (const t of M.TRACKS) s.tracks[t].vol = base.tracks[t].vol; s.layer = {}; }); say("Levels are back to normal"); });
   on("subgrid", "click", (e) => { const c = e.target.closest("[data-r]"); if (!c) return; const r = +c.dataset.r, i = half * 16 + +c.dataset.i; let on; edit((s) => { s.sub = M.sketchBass(song); on = s.sub[i] !== r; s.sub[i] = on ? r : 0; s.sublen ??= "mid"; s.mine = true; s.tracks.bass.on = true; }); if (on && !eng.playing) eng.wake().then(() => eng.load(song.tracks.bass.inst)).then(() => eng.note({ t: "bass", n: M.subNote(song, r), v: 0.9, d: 4 }, eng.ctx.currentTime + 0.01, 0.12)).catch(() => {}); });
   flip("themes", () => { const k = ui.simple && ui.front === "look" ? "write" : "look"; if (ui.simple) ui.front = k; tab(k); persist(); }); on("looks", "click", (e) => { const k = e.target.closest("[data-look]")?.dataset.look; if (k) { dress(k); persist(); say(`Theme: ${THEMES[k].n}`); } });
+  flip("credits", () => { tab("credits"); scrollTo(0, 0); }); flip("creditsback", () => tab("look"));
   flip("morelanes", () => { ui.lanes = !ui.lanes; drawEdit(); persist(); }); flip("bassname", () => setMute("bass"));
   flip("subnew", () => edit((s) => { const kick = (M.fromLoop(s, "kick") ? M.LOOPS[s.brk].hits.kick : s.drums.kick).map((v, i) => (v ? i : -1)).filter((i) => i >= 0); s.mine = false; s.sub = M.subFor(kick, (Math.random() * 1e9) | 0); s.sublen ??= "mid"; s.tracks.bass.on = true; })); flip("subclear", () => edit((s) => { s.sub = Array(32).fill(0); }));
   on("sublen", "change", (e) => edit((s) => { s.sub = M.sketchBass(song); s.sublen = e.target.value; })); on("subinst", "change", (e) => edit((s) => { s.tracks.bass.inst = e.target.value; s.tracks.bass.on = true; })); on("subvol", "input", (e) => setCtl("bass", "vol", +e.target.value));
