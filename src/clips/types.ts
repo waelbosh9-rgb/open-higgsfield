@@ -97,6 +97,9 @@ export interface Source {
   width: number;
   height: number;
   hasAudio: boolean;
+  /** Only a small preview was fetched; each clip's seconds come in full
+      quality when it is cut. */
+  preview?: boolean;
 }
 
 export type ClipStatus = "queued" | "rendering" | "ready" | "failed";

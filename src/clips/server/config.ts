@@ -13,7 +13,7 @@ export const FFPROBE = process.env.FFPROBE_PATH || "ffprobe";
 export const YTDLP = process.env.YTDLP_PATH || "yt-dlp";
 
 /** Longest source accepted. A day-long stream would fill the disk first. */
-export const MAX_SOURCE_SECONDS = 6 * 60 * 60;
+export const MAX_SOURCE_SECONDS = 12 * 60 * 60;
 export const MAX_UPLOAD_BYTES = 20 * 1024 ** 3;
 
 /** Processors this process may really use. In a container Node counts the whole
@@ -114,3 +114,7 @@ export function cookiesFile(): string | null {
   }
   return file;
 }
+
+/** Above this, a link is not fetched whole: a preview finds the moments and
+    only those are fetched in full quality. */
+export const WHOLE_LIMIT = Number(process.env.CLIPS_WHOLE_LIMIT_MB || 700) * 1e6;

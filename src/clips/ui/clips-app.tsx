@@ -159,6 +159,12 @@ export function ClipsApp({ fontClassName }: { fontClassName: string }) {
               </div>
             )}
             {project.error && <p className="clp-error" role="alert">{project.error}</p>}
+            {(/disk is full/.test(project.error ?? "") || project.clips.some((c) => /disk is full/.test(c.error ?? ""))) && settled(project.stage) && (
+              <button type="button" className="clp-btn clp-btn--go"
+                onClick={() => { if (confirm("Delete all your other videos and their clips, then try this one again? Download anything you want to keep first.")) void act(async () => { await api(`/projects?keep=${project.id}`, { method: "DELETE" }); await api(`/projects/${project.id}/retry`, { method: "POST" }); }); }}>
+                Free up space and try again
+              </button>
+            )}
             {project.notes.map((note) => <p key={note} className="clp-note">{note}</p>)}
             <Pulse project={project} active={active} onPick={setActive} />
             <div className="clp-grid">

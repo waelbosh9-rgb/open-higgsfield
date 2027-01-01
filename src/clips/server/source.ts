@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { ProjectOptions, Source, Transcript } from "../types.ts";
-import { cookiesFile, FFPROBE, MAX_SOURCE_SECONDS, YTDLP } from "./config.ts";
+import { cookiesFile, DECODE, FFMPEG, FFPROBE, LEAN, MAX_SOURCE_SECONDS, WHOLE_LIMIT, YTDLP } from "./config.ts";
 import { run, ToolError } from "./exec.ts";
 import { freeBytes, makeRoom } from "./store.ts";
+import { ALIGN_RATE, findOffset } from "../engine/align.ts";
 import { parseJson3, parseVtt } from "./subtitles.ts";
 
 /** Checks a pasted link. Addresses inside the server's own network are refused,
@@ -41,6 +42,8 @@ interface Info {
   automatic_captions?: Record<string, unknown>;
   filesize_approx?: number;
   filesize?: number;
+  width?: number;
+  height?: number;
   entries?: Info[];
 }
 
@@ -63,10 +66,16 @@ function baseArgs(): string[] {
     down for being 1920 tall. SDR first: HDR would need tone mapping. Within one
     size yt-dlp's own order stands, which takes the newer, smaller codecs. */
 function formatArgs(height: number): string[] {
-  return ["-f", "bv*[dynamic_range=SDR]+ba/bv*+ba/b", "-S", `res:${height},fps`];
+  /* A small server cannot decode 4K or 60 frames a second in useful time. */
+  const sort = LEAN ? `res:${Math.min(height, 1080)},fps:30` : `res:${height},fps`;
+  return ["-f", "bv*[dynamic_range=SDR]+ba/bv*+ba/b", "-S", sort];
 }
 
-const DISK_FULL = "The server's disk is full. Delete old videos here, or give the server a bigger disk.";
+/* Moments are found on a picture 96 pixels wide, so the smallest version does.
+   Language goes first, or the smallest sound could be a dubbed one. */
+const PREVIEW = ["-f", "bv*+ba/b", "-S", "lang,res:240,+br"];
+
+export const DISK_FULL = "The server's disk is full. Download the clips you want to keep, then free up space.";
 
 /** yt-dlp's last ERROR line, in words that say what to do about it. */
 export function explainFetchError(error: unknown): Error {
@@ -148,14 +157,11 @@ export async function fetchLink(
   };
   onInfo(about);
 
-  const size = info.filesize_approx ?? info.filesize ?? 0;
-  const megabytes = (bytes: number) => `${Math.ceil(bytes / 1e6)} MB`;
-  /* A little over, for the clips themselves. */
-  if (size && makeRoom(dir, size * 1.15 + 60e6) < size * 1.1) {
-    throw new Error(
-      `This video needs ${megabytes(size * 1.15)} and the server has ${megabytes(freeBytes(dir))} left. Delete old videos, choose 1080p, or give the server a bigger disk.`,
-    );
-  }
+  /* Sites that state no size get a guess from the length: about 5 Mbit/s. */
+  const size = info.filesize_approx ?? info.filesize ?? about.duration * 0.6e6;
+  const room = makeRoom(dir, size * 1.15 + 150e6);
+  const preview = about.duration > 0 && (size > WHOLE_LIMIT || room < size * 1.15 + 150e6);
+  if (room < 60e6) throw new Error(DISK_FULL);
 
   const track = chooseCaptions(info);
   /* Captions are fetched in a call of their own: a site that rate-limits them
@@ -195,7 +201,7 @@ export async function fetchLink(
       "8",
       "--progress-template",
       "download:@@%(progress.downloaded_bytes)s/%(progress.total_bytes,progress.total_bytes_estimate)s",
-      ...formatArgs(options.maxHeight),
+      ...(preview ? PREVIEW : formatArgs(options.maxHeight)),
       "--merge-output-format",
       "mp4/mkv",
       "-P",
@@ -230,10 +236,93 @@ export async function fetchLink(
   const probed = await probe(file, signal);
   return {
     file,
-    source: { kind: "link", ...about, ...probed },
+    source: {
+      kind: "link",
+      ...about,
+      ...probed,
+      ...(preview ? { preview, width: info.width ?? probed.width, height: info.height ?? probed.height } : {}),
+    },
     replay: info.heatmap?.length ? info.heatmap : null,
     captions: text,
   };
+}
+
+async function samples(file: string, start: number, length: number, signal: AbortSignal): Promise<Int16Array> {
+  const chunks: Buffer[] = [];
+  await run(
+    FFMPEG,
+    ["-v", "error", ...DECODE, "-ss", String(Math.max(0, start)), "-t", String(length), "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(ALIGN_RATE), "-f", "s16le", "pipe:1"],
+    { signal, onData: (chunk) => chunks.push(chunk) },
+  );
+  const all = Buffer.concat(chunks);
+  return new Int16Array(all.buffer.slice(all.byteOffset, all.byteOffset + (all.length & ~1)));
+}
+
+const LEAD = 8;
+const TAIL = 2;
+
+export interface Section {
+  file: string;
+  /** Where the clip's first second sits in the file. */
+  seek: number;
+  picture: Pick<Source, "width" | "height" | "hasAudio">;
+}
+
+/** Fetches only the seconds one clip needs, in full quality. */
+export async function fetchSection(
+  url: string,
+  into: string,
+  clip: { start: number; end: number },
+  height: number,
+  reference: string | null,
+  signal: AbortSignal,
+): Promise<Section> {
+  const from = Math.max(0, clip.start - LEAD);
+  const to = clip.end + TAIL;
+  try {
+    await run(
+      YTDLP,
+      [
+        ...baseArgs(),
+        ...formatArgs(height),
+        "--download-sections",
+        `*${from.toFixed(2)}-${to.toFixed(2)}`,
+        "--merge-output-format",
+        "mp4/mkv",
+        "-P",
+        into,
+        "-o",
+        "section.%(ext)s",
+        "--",
+        parseLink(url).toString(),
+      ],
+      { signal, timeoutMs: 8 * 60_000 },
+    );
+  } catch (error) {
+    throw signal.aborted ? error : explainFetchError(error);
+  }
+  const name = readdirSync(into).find((f) => /^section\.(mp4|mkv|webm|mov|m4v|ts|flv)$/.test(f));
+  if (!name) throw new Error("The site returned no video for this moment.");
+  const file = path.join(into, name);
+  const picture = await probe(file, signal);
+
+  /* The asked end is kept to, so counting back from it is right to within a
+     fraction of a second; the sound then settles it exactly. */
+  const length = clip.end - clip.start;
+  let seek = Math.max(0, Math.min(picture.duration - length, clip.start < LEAD ? clip.start : picture.duration - TAIL - length));
+  if (reference && picture.hasAudio) {
+    const hay = await samples(file, 0, picture.duration, signal);
+    const span = Math.min(6, length);
+    for (const into of [0, (length - span) / 2, length - span]) {
+      const { at, score } = findOffset(hay, await samples(reference, clip.start + into, span, signal));
+      const found = at / ALIGN_RATE - into;
+      if (score > 0.6 && found >= -0.05) {
+        seek = Math.max(0, found);
+        break;
+      }
+    }
+  }
+  return { file, seek, picture };
 }
 
 function readCaptions(dir: string, language: string): Transcript | null {

@@ -38,7 +38,7 @@ function videoCodec(): Promise<string[]> {
     { timeoutMs: 15_000 },
   ).then(
     () => ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "0"],
-    () => ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-threads", String(RENDER_THREADS), ...(LEAN ? ["-x264-params", "rc-lookahead=15"] : [])],
+    () => ["-c:v", "libx264", "-preset", LEAN ? "veryfast" : "fast", "-crf", LEAN ? "20" : "18", "-threads", String(RENDER_THREADS), ...(LEAN ? ["-x264-params", "rc-lookahead=15"] : [])],
   );
   return encoder;
 }
@@ -68,6 +68,11 @@ export function pictureFilter(
 
 export interface RenderJob {
   file: string;
+  /** Where the clip starts in `file`: its own start, unless the file holds only
+      a piece of the video. */
+  seek: number;
+  /** Most bits per second the disk has room for; null for no limit. */
+  maxRate: number | null;
   source: Source;
   clip: Clip;
   aspect: Aspect;
@@ -80,7 +85,7 @@ export interface RenderJob {
 }
 
 export async function renderClip(job: RenderJob): Promise<{ note: string | null }> {
-  const { file, source, clip, aspect, signal, workDir } = job;
+  const { file, seek, source, clip, aspect, signal, workDir } = job;
   const length = clip.end - clip.start;
   const { width, height } = SIZES[aspect];
   let note: string | null = null;
@@ -125,7 +130,7 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
       ? ["-f", "lavfi", "-t", String(length), "-i", "anullsrc=r=48000:cl=stereo"]
       : clean
         ? ["-i", clean]
-        : ["-ss", String(clip.start), "-t", String(length), "-i", file];
+        : ["-ss", String(seek), "-t", String(length), "-i", file];
     await run(
       FFMPEG,
       ["-v", "error", "-nostdin", "-y", ...soundInput, "-map", "0:a:0", "-af", filters, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-t", String(length), sound],
@@ -143,7 +148,7 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
           "-y",
           ...(light ? ["-filter_complex_threads", "1", "-threads", "1"] : LEAN ? ["-filter_complex_threads", "2", ...DECODE] : DECODE),
           "-ss",
-          String(clip.start),
+          String(seek),
           "-t",
           String(length),
           "-i",
@@ -157,12 +162,13 @@ export async function renderClip(job: RenderJob): Promise<{ note: string | null 
           "-map",
           "1:a:0",
           ...codec,
+          ...(job.maxRate ? ["-maxrate", String(job.maxRate), "-bufsize", String(job.maxRate * 2)] : []),
           "-profile:v",
           "high",
           "-fps_mode",
           "cfr",
           "-fpsmax",
-          light ? "30" : "60",
+          light || LEAN ? "30" : "60",
           "-force_key_frames",
           "expr:gte(t,n_forced*2)",
           "-c:a",
@@ -213,7 +219,7 @@ async function findSubject(job: RenderJob, share: number, length: number) {
   const frames: Uint8Array[] = [];
   await greyFrames(
     job.file,
-    { start: job.clip.start, length, fps: ANALYSIS.fps, signal: job.signal },
+    { start: job.seek, length, fps: ANALYSIS.fps, signal: job.signal },
     (frame) => frames.push(frame),
   );
   return { expression: holdExpression(planHolds(frames, share), job.source.width) };
@@ -226,7 +232,7 @@ async function cleanVoice(job: RenderJob, length: number): Promise<string | null
   const clean = path.join(job.workDir, "voice.mp3");
   await run(
     FFMPEG,
-    ["-v", "error", "-y", "-ss", String(job.clip.start), "-t", String(length), "-i", job.file, "-map", "0:a:0", "-ac", "1", "-ar", "44100", raw],
+    ["-v", "error", "-y", "-ss", String(job.seek), "-t", String(length), "-i", job.file, "-map", "0:a:0", "-ac", "1", "-ar", "44100", raw],
     { signal: job.signal },
   );
   await isolateVoice(raw, clean, job.signal);

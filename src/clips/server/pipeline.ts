@@ -1,4 +1,5 @@
-import { readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -6,15 +7,16 @@ import Anthropic from "@anthropic-ai/sdk";
 import { pickFromSignals, type Limits, type Moment } from "../engine/moments.ts";
 import type { Clip, Project, ProjectOptions, Source, Stage, Transcript } from "../types.ts";
 import { pickWithClaude } from "./brain.ts";
-import { FFMPEG, PROJECT_SLOTS, readJson, RENDER_SLOTS, secret, writeJson } from "./config.ts";
+import { FFMPEG, LEAN, PROJECT_SLOTS, readJson, RENDER_SLOTS, secret, writeJson } from "./config.ts";
 import { createLimiter, run, ToolError } from "./exec.ts";
 import { renderClip } from "./render.ts";
 import { condense, readSignals } from "./signals.ts";
-import { fetchLink, probe, type Fetched } from "./source.ts";
+import { DISK_FULL, fetchLink, fetchSection, probe, type Fetched } from "./source.ts";
 import {
   abortSignal,
   addProject,
   clipFile,
+  freeBytes,
   getProject,
   loadTranscript,
   newId,
@@ -26,10 +28,12 @@ import {
 import { transcribe } from "./voice.ts";
 
 const shared = globalThis as typeof globalThis & {
-  __clipsQueues?: { projects: ReturnType<typeof createLimiter>; renders: ReturnType<typeof createLimiter> };
+  __clipsQueues?: Record<"projects" | "cuts" | "renders", ReturnType<typeof createLimiter>>;
 };
 const queues = (shared.__clipsQueues ??= {
   projects: createLimiter(PROJECT_SLOTS),
+  /* One more than can render, so the next piece downloads meanwhile. */
+  cuts: createLimiter(RENDER_SLOTS + 1),
   renders: createLimiter(RENDER_SLOTS),
 });
 
@@ -71,7 +75,7 @@ function explain(error: unknown): string {
   if (error instanceof Anthropic.APIError) return `Claude answered with an error (${error.status ?? "unknown"}).`;
   if (error instanceof ToolError) {
     if (error.killed) return "The server ran out of memory. Give it more, or choose 1080p instead of 4K.";
-    if (/No space left/i.test(error.stderr)) return "The server's disk is full. Delete old videos and try again.";
+    if (/No space left/i.test(error.stderr)) return DISK_FULL;
     const last = error.stderr.trim().split("\n").at(-1);
     return last ? `${error.message}: ${last.slice(0, 200)}` : error.message;
   }
@@ -108,6 +112,9 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
 
   const { file, replay, captions } = await getSource(project, dir, signal, stage);
   checkRights(project);
+  if (LEAN && options.maxHeight > 1080) {
+    project.notes.push("This server is too small for 4K, so the clips are cut from 1080p.");
+  }
   signal.throwIfAborted();
 
   /* Listening, watching and transcribing do not need each other. */
@@ -119,7 +126,11 @@ async function work(project: Project, signal: AbortSignal): Promise<void> {
       return s;
     }),
     hear(project, file, dir, captions, signal),
+    project.source.kind === "link" && project.source.hasAudio ? keepSound(project, file, dir, signal) : null,
   ]);
+
+  /* Once the moments can be found, a preview has done its work. */
+  if (project.source.preview) rmSync(file, { force: true });
 
   stage("picking");
   const limits: Limits = {
@@ -216,18 +227,6 @@ async function getSource(project: Project, dir: string, signal: AbortSignal, sta
 export const NOT_CC =
   "The site does not list this video as Creative Commons, so publishing is locked. Change the rights if you have permission.";
 
-const refetching = new Map<string, Promise<string>>();
-
-function refetch(project: Project, signal: AbortSignal): Promise<string> {
-  const running = refetching.get(project.id);
-  if (running) return running;
-  const job = getSource(project, projectDir(project.id), signal, () => {})
-    .then(({ file }) => file)
-    .finally(() => refetching.delete(project.id));
-  refetching.set(project.id, job);
-  return job;
-}
-
 /** "Creative Commons" is a fact the site states, so it is checked, not taken on
     trust. The other answers are the person's own to give. */
 export function checkRights(project: Project): void {
@@ -235,6 +234,16 @@ export function checkRights(project: Project): void {
   if (/creative commons|cc[ -]by|public domain/i.test(project.source.license ?? "")) return;
   project.options.rights = "unsure";
   project.notes.push(NOT_CC);
+}
+
+const soundTrack = (id: string) => path.join(projectDir(id), "reference.ogg");
+
+/** A small copy of the sound outlives the video. It places the full-quality
+    pieces, now and when a clip is cut again after the video was dropped. */
+async function keepSound(project: Project, file: string, dir: string, signal: AbortSignal): Promise<void> {
+  const part = path.join(dir, "reference.part.ogg");
+  await run(FFMPEG, ["-v", "error", "-y", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-c:a", "libopus", "-b:a", "16k", "-compression_level", "0", part], { signal });
+  renameSync(part, soundTrack(project.id));
 }
 
 /** The sound on its own, lifted out as it is where the format allows. Encoding
@@ -286,29 +295,60 @@ async function hear(
 }
 
 async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<void> {
-  await queues.renders(async () => {
+  await queues.cuts(async () => {
     if (signal.aborted) return;
     clip.status = "rendering";
     clip.progress = 0;
     clip.error = null;
     save(project);
+    let scratch: string | null = null;
     try {
-      /* The source may have been dropped to make room; bring it back. */
-      const file = sourceFile(project.id) ?? (await refetch(project, signal));
-      const { note } = await renderClip({
-        file,
-        source: project.source,
-        clip,
-        aspect: project.options.aspect,
-        transcript: loadTranscript(project.id),
-        output: clipFile(project.id, clip.id, "mp4"),
-        poster: clipFile(project.id, clip.id, "jpg"),
-        workDir: path.join(projectDir(project.id), `work-${clip.id}`),
-        signal,
-        onProgress: (fraction) => {
-          clip.progress = fraction;
-        },
-      });
+      const dir = projectDir(project.id);
+      /* Every clip still to be cut gets its share of the disk. */
+      const waiting = project.clips
+        .filter((c) => c.status === "queued" || c.status === "rendering")
+        .reduce((sum, c) => sum + c.end - c.start, 0);
+      const rate = ((freeBytes(dir) - 30e6) * 0.9 * 8) / waiting - 200e3;
+      if (rate < 1e6) throw new Error(DISK_FULL);
+
+      let file = project.source.preview ? null : sourceFile(project.id);
+      let seek = clip.start;
+      let source = project.source;
+      if (!file) {
+        if (!source.url) throw new Error("The video file is missing. Upload it again.");
+        scratch = mkdtempSync(path.join(process.env.CLIPS_TEMP_DIR || tmpdir(), "clips-"));
+        const reference = soundTrack(project.id);
+        const section = await fetchSection(
+          source.url,
+          scratch,
+          clip,
+          project.options.maxHeight,
+          existsSync(reference) ? reference : null,
+          signal,
+        );
+        file = section.file;
+        seek = section.seek;
+        source = { ...source, ...section.picture, duration: source.duration };
+      }
+      const ready = file;
+      const { note } = await queues.renders(() =>
+        renderClip({
+          file: ready,
+          seek,
+          maxRate: rate < 16e6 ? Math.round(rate) : null,
+          source,
+          clip,
+          aspect: project.options.aspect,
+          transcript: loadTranscript(project.id),
+          output: clipFile(project.id, clip.id, "mp4"),
+          poster: clipFile(project.id, clip.id, "jpg"),
+          workDir: path.join(projectDir(project.id), `work-${clip.id}`),
+          signal,
+          onProgress: (fraction) => {
+            clip.progress = fraction;
+          },
+        }),
+      );
       if (note && !project.notes.includes(note)) project.notes.push(note);
       clip.status = "ready";
       clip.progress = 1;
@@ -318,6 +358,8 @@ async function cut(project: Project, clip: Clip, signal: AbortSignal): Promise<v
       console.error(`[clips] ${project.id}/${clip.id}`, error instanceof ToolError ? `${error.message} ${error.stderr}` : error);
       clip.status = "failed";
       clip.error = explain(error);
+    } finally {
+      if (scratch) rmSync(scratch, { recursive: true, force: true });
     }
     save(project);
   });

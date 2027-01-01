@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { findOffset } from "../../src/clips/engine/align.ts";
 import { buildAss, escapeAss, toPhrases } from "../../src/clips/engine/captions.ts";
 import { dedupe, pickFromSignals, replayPeaks, snap, surge } from "../../src/clips/engine/moments.ts";
 import { ANALYSIS, holdExpression, planHolds } from "../../src/clips/engine/reframe.ts";
@@ -151,4 +152,16 @@ test("a stray word is not used as a headline", () => {
   const [first] = pickFromSignals(flat(300, [98, 104]), transcript, limits, "My film");
   assert.equal(first!.hook, "");
   assert.match(first!.title, /^My film/);
+});
+
+test("a piece of sound is found where it was cut from", () => {
+  let seed = 7;
+  const noise = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  const hay = Int16Array.from({ length: 30_000 }, () => noise() * 20_000);
+  /* Another codec and level: quieter, with noise of its own. */
+  const needle = hay.slice(11_234, 17_234).map((v) => v * 0.4 + noise() * 1500);
+  const { at, score } = findOffset(hay, needle);
+  assert.equal(at, 11_234);
+  assert.ok(score > 0.9);
+  assert.equal(findOffset(hay, new Int16Array(4000)).score, 0);
 });

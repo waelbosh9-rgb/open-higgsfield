@@ -72,6 +72,9 @@ Next.js 16 App Router on Vercel · React 19 · plain CSS · Zustand · pnpm
 
 - **Any source.** Paste links from YouTube, Twitch, TikTok, Facebook or any site
   [yt-dlp](https://github.com/yt-dlp/yt-dlp) reads, or drop in a file.
+- **Any length, small disk.** A long video is not downloaded whole: a tiny preview
+  finds the moments, then only those seconds are fetched in full quality. Up to
+  12 hours.
 - **Finds the moments.** Sudden volume, movement, laughter, fast talking and
   YouTube's own "most replayed" curve. With a Claude key, Claude also reads the
   transcript and picks moments that make sense on their own.
